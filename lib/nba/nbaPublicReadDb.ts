@@ -40,6 +40,7 @@ const NBA_PUBLIC_DOC_CACHE_TTL: Readonly<Record<string, number>> = {
   nbaTeamSeasonRecords: DEFAULT_TTL_SEC,
   nbaStandings: DEFAULT_TTL_SEC,
   nbaCupStandings: DEFAULT_TTL_SEC,
+  nbaCupBracket: DEFAULT_TTL_SEC,
   nbaTeamAceOutRecords: DEFAULT_TTL_SEC,
   nbaLeagueHub: DEFAULT_TTL_SEC,
   nbaLeagueHubDetail: DEFAULT_TTL_SEC,

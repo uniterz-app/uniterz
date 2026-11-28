@@ -38,13 +38,22 @@ function CyberLine({ side }: { side: "left" | "right" }) {
 
 export function StandingsMetricColNative({
   width,
+  flex,
   children,
 }: {
-  width: number;
+  width?: number;
+  /** 指定時は残り幅を分け合う（CUP TABLE の横フィット用） */
+  flex?: number;
   children: ReactNode;
 }) {
   return (
-    <View style={[styles.metricCol, { width }]}>
+    <View
+      style={[
+        styles.metricCol,
+        width != null ? { width } : null,
+        flex != null ? { flex, minWidth: 0 } : null,
+      ]}
+    >
       <View pointerEvents="none" style={styles.vDash}>
         {DASH_TICKS.map((i) => (
           <View key={i} style={styles.vDashTick} />

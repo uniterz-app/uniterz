@@ -1,12 +1,14 @@
 /**
  * ルートのアプリ背景（AppPageBackground）の差し替え。
- * PRO LEAGUE ボード中は穴あきメタルを画面全体（ヘッダー下含む）に載せる。
+ * PRO LEAGUE ボード中は穴あきメタル。
+ * NBA Cup は通常メッシュ + NBA 青→白→赤グラデ。
  */
 
-export type AppPageAtmosphere = "default" | "pro-league";
+export type AppPageAtmosphere = "default" | "pro-league" | "nba-cup";
 
 let atmosphere: AppPageAtmosphere = "default";
-let acquireCount = 0;
+/** 後勝ち。同じ kind を複数 acquire してもよい */
+const stack: AppPageAtmosphere[] = [];
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -14,7 +16,7 @@ function emit() {
 }
 
 export function getAppPageAtmosphere(): AppPageAtmosphere {
-  return acquireCount > 0 ? "pro-league" : atmosphere;
+  return stack.length > 0 ? stack[stack.length - 1]! : atmosphere;
 }
 
 export function setAppPageAtmosphere(next: AppPageAtmosphere) {
@@ -23,20 +25,21 @@ export function setAppPageAtmosphere(next: AppPageAtmosphere) {
   emit();
 }
 
-/** PRO LEAGUE 画面マウント中だけ全体背景を差し替える */
+/** 画面マウント／フォーカス中だけ全体背景を差し替える */
 export function acquireAppPageAtmosphere(
   next: AppPageAtmosphere
 ): () => void {
   if (next === "default") {
     return () => {};
   }
-  acquireCount += 1;
+  stack.push(next);
   emit();
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    acquireCount = Math.max(0, acquireCount - 1);
+    const i = stack.lastIndexOf(next);
+    if (i >= 0) stack.splice(i, 1);
     emit();
   };
 }

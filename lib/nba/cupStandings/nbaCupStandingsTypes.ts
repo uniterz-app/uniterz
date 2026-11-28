@@ -23,6 +23,27 @@ export type NbaCupStandingsRow = {
   oppPts: number;
 };
 
+/** 総当たり表（行チーム視点）の1マス */
+export type NbaCupMatrixCell = {
+  kind: "self" | "empty" | "scheduled" | "final";
+  /** final 時のみ。行チームの勝敗 */
+  result: "W" | "L" | null;
+  /** final 時のみ。行チームの得点 */
+  pts: number | null;
+  /** final 時のみ。相手の得点 */
+  oppPts: number | null;
+  /** 東部暦の M/D（例: 11/24） */
+  dateLabel: string | null;
+  gameId: string | null;
+  opponentId: string | null;
+};
+
+export type NbaCupGroupMatrix = {
+  teams: Array<{ teamId: string; teamName: string }>;
+  /** cells[rowIndex][colIndex] */
+  cells: NbaCupMatrixCell[][];
+};
+
 export type NbaCupGroupBoard = {
   id: NbaCupGroupId;
   /** 表示用: EAST · GROUP A */
@@ -30,6 +51,8 @@ export type NbaCupGroupBoard = {
   /** BDL ist_stage 原文 */
   istStage: string;
   rows: NbaCupStandingsRow[];
+  /** ○×＋日付の対戦マトリクス（総当たり） */
+  matrix: NbaCupGroupMatrix;
 };
 
 export type NbaCupStandingsBoard = {
@@ -60,11 +83,14 @@ export const NBA_CUP_GROUP_DEFS: readonly {
   { id: "west-c", label: "WEST · GROUP C", istStage: "West Group C" },
 ] as const;
 
+export const EMPTY_CUP_MATRIX: NbaCupGroupMatrix = { teams: [], cells: [] };
+
 export const EMPTY_NBA_CUP_STANDINGS: NbaCupStandingsBoard = {
   groups: NBA_CUP_GROUP_DEFS.map((g) => ({
     id: g.id,
     label: g.label,
     istStage: g.istStage,
     rows: [],
+    matrix: EMPTY_CUP_MATRIX,
   })),
 };
