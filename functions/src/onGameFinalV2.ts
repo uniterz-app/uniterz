@@ -373,6 +373,33 @@ export const onGameFinalV2 = onDocumentWritten(
 
     await revalidateDailyScoreLeaders(gameId);
 
+    if (
+      becameFinal &&
+      String(game.league ?? "").toLowerCase() === "nba"
+    ) {
+      try {
+        const played =
+          game.playedAt && typeof game.playedAt.toDate === "function"
+            ? game.playedAt.toDate()
+            : null;
+        if (played) {
+          const { dateKeyET } = await import("./rankings/nbaPeriod");
+          const { isNbaChristmasEtDate, isNbaCupKnockoutEtDate } = await import(
+            "./rankings/nbaCupPeriod"
+          );
+          const day = dateKeyET(played);
+          if (isNbaCupKnockoutEtDate(day) || isNbaChristmasEtDate(day)) {
+            const { buildNbaCupPeriodRankingSnapshots } = await import(
+              "./rankings/buildNbaPeriodRankingSnapshots"
+            );
+            await buildNbaCupPeriodRankingSnapshots();
+          }
+        }
+      } catch (err) {
+        console.error("[onGameFinalV2] cup ranking snapshot failed", err);
+      }
+    }
+
     if (becameFinal && (await claimSettlementStep(firestore, gameId, "finalPush"))) {
       try {
         await notifyGameFinalPush({

@@ -2,14 +2,16 @@
 // NBA Weekly（月曜始まり US Eastern）/ Monthly（暦月 Eastern）の期間定義。
 // Next 側 lib/rankings/rankingPeriod.ts + rankingPeriodClock.ts と定義を同期すること。
 
-export type NbaRankingPeriod = "weekly" | "monthly";
+export type NbaRankingPeriod = "weekly" | "monthly" | "cup" | "christmas";
 
 export type NbaPeriodRange = {
   period: NbaRankingPeriod;
   startKey: string;
   endKey: string;
-  /** weekly: 週初め月曜の dateKey / monthly: YYYY-MM */
+  /** weekly: 週初め月曜の dateKey / monthly: YYYY-MM / cup: YYYY-MM-ko */
   labelKey: string;
+  /** cup のみ。間のレギュラー日を集計から外す */
+  dateKeys?: readonly string[];
 };
 
 export const RANKING_PERIOD_TIMEZONE = "America/New_York";
@@ -228,6 +230,7 @@ export function previousLabel(
   period: NbaRankingPeriod,
   label: string
 ): string {
+  if (period === "cup" || period === "christmas") return label;
   if (period === "weekly") return addDaysToDateKey(label, -7);
   const [y, m] = label.split("-").map(Number);
   const prev = new Date(Date.UTC(y, m - 2, 1));
@@ -236,7 +239,8 @@ export function previousLabel(
 
 /** 期間内の最小投稿数（一覧参加） */
 export function periodMinPosts(period: NbaRankingPeriod): number {
-  return period === "weekly" ? 1 : 10;
+  if (period === "cup" || period === "christmas" || period === "weekly") return 1;
+  return 10;
 }
 
 const MONTHLY_MIN_POSTS_PICKUP_RATE = 0.65;
@@ -259,6 +263,7 @@ export function monthlyMinPostsFromStartedPickups(
 
 /** 勝率タブの最小投稿数 */
 export function periodWinRateMinPosts(period: NbaRankingPeriod): number {
+  if (period === "cup" || period === "christmas") return 1;
   return period === "weekly" ? 3 : 10;
 }
 
