@@ -1,6 +1,7 @@
-import { officialNoGambling } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 export default function OfficialLpNoGambling() {
+  const officialNoGambling = useOfficialLp().copy.noGambling;
   return (
     <section id="no-betting" className="olp-section">
       <div className="olp-wrap">

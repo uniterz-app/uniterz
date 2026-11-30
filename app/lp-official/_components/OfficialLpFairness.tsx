@@ -1,6 +1,7 @@
-import { officialFairness } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 export default function OfficialLpFairness() {
+  const officialFairness = useOfficialLp().copy.fairness;
   return (
     <section id="fairness" className="olp-section">
       <div className="olp-wrap">

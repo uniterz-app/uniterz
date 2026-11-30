@@ -9,7 +9,7 @@ import {
   Trophy,
   type LucideIcon,
 } from "lucide-react";
-import { officialFeatures } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 const FEATURE_ICONS: Record<string, LucideIcon> = {
   prediction: Pencil,
@@ -23,6 +23,7 @@ const FEATURE_ICONS: Record<string, LucideIcon> = {
 };
 
 export default function OfficialLpFeatures() {
+  const officialFeatures = useOfficialLp().copy.features;
   return (
     <section id="features" className="olp-section">
       <div className="olp-wrap">

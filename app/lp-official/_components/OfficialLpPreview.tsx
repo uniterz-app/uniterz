@@ -1,7 +1,8 @@
-import { officialPreview } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpShot from "./OfficialLpShot";
 
 export default function OfficialLpPreview() {
+  const officialPreview = useOfficialLp().copy.preview;
   return (
     <section id="preview" className="olp-section">
       <div className="olp-wrap">

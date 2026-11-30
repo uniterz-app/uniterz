@@ -1,6 +1,8 @@
-import { officialWhat } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 export default function OfficialLpWhat() {
+  const { copy } = useOfficialLp();
+  const officialWhat = copy.what;
   return (
     <section id="about" className="olp-section">
       <div className="olp-wrap">

@@ -1,6 +1,8 @@
-import { officialLegal } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 export default function OfficialLpLegal() {
+  const { copy } = useOfficialLp();
+  const officialLegal = copy.legal;
   return (
     <section id="legal" className="olp-section">
       <div className="olp-wrap">
@@ -12,7 +14,7 @@ export default function OfficialLpLegal() {
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <nav className="olp-legal-links" aria-label="法務関連ページ">
+        <nav className="olp-legal-links" aria-label={copy.legalNavAria}>
           {officialLegal.links.map((link) => (
             <a key={link.href} href={link.href}>
               {link.label}

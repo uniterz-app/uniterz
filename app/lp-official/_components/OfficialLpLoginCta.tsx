@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { officialHero } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 const MOBILE_MAX = 767;
 
@@ -10,10 +10,8 @@ type OfficialLpLoginCtaProps = {
   onClick?: () => void;
 };
 
-function loginHref(width: number) {
-  return width <= MOBILE_MAX
-    ? officialHero.ctaHrefMobile
-    : officialHero.ctaHrefWeb;
+function loginHref(width: number, mobile: string, web: string) {
+  return width <= MOBILE_MAX ? mobile : web;
 }
 
 /** `/mobile/login` と `/web/login` を幅 768px で切り替える */
@@ -21,14 +19,22 @@ export default function OfficialLpLoginCta({
   className = "",
   onClick,
 }: OfficialLpLoginCtaProps) {
+  const officialHero = useOfficialLp().copy.hero;
   const [href, setHref] = useState<string>(officialHero.ctaHrefWeb);
 
   useEffect(() => {
-    const sync = () => setHref(loginHref(window.innerWidth));
+    const sync = () =>
+      setHref(
+        loginHref(
+          window.innerWidth,
+          officialHero.ctaHrefMobile,
+          officialHero.ctaHrefWeb
+        )
+      );
     sync();
     window.addEventListener("resize", sync);
     return () => window.removeEventListener("resize", sync);
-  }, []);
+  }, [officialHero.ctaHrefMobile, officialHero.ctaHrefWeb]);
 
   return (
     <a

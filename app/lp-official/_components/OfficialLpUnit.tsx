@@ -1,6 +1,7 @@
-import { officialUnit } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 export default function OfficialLpUnit() {
+  const officialUnit = useOfficialLp().copy.unit;
   return (
     <section id="unit" className="olp-section">
       <div className="olp-wrap">

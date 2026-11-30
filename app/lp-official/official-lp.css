@@ -291,19 +291,70 @@
   height: 68px;
 }
 
+.olp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
 .olp-header-login {
   display: inline-flex;
+  flex-shrink: 0;
+}
+
+.olp-header .olp-btn,
+.olp-header .olp-menu-btn {
+  white-space: nowrap;
+}
+
+.olp-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--olp-border);
+  overflow: hidden;
+}
+
+.olp-lang button {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--olp-dim);
+  font-family: var(--olp-metric), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.55rem;
+  cursor: pointer;
+  min-width: 2.4rem;
+}
+
+.olp-lang button + button {
+  border-left: 1px solid var(--olp-border);
+}
+
+.olp-lang button.is-on {
+  color: var(--olp-bg);
+  background: var(--olp-accent);
+}
+
+.olp-lang button:hover:not(.is-on),
+.olp-lang button:focus-visible:not(.is-on) {
+  color: var(--olp-ink);
 }
 
 @media (max-width: 1023px) {
   .olp-header .olp-btn {
-    min-height: 42px;
-    padding: 0 0.85rem;
-    font-size: 0.78rem;
+    min-height: 38px;
+    padding: 0 0.7rem;
+    font-size: 0.72rem;
   }
 
   .olp-header .olp-logo {
-    width: min(140px, 36vw);
+    width: min(118px, 28vw);
   }
 }
 

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { parseOfficialLpLang } from "@/lib/lp/officialLpLang";
 
 export function middleware(req: NextRequest) {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-pathname", req.nextUrl.pathname);
+  const lpLang = parseOfficialLpLang(req.nextUrl.searchParams.get("lang"));
+  if (lpLang) requestHeaders.set("x-uniterz-lp-lang", lpLang);
   return NextResponse.next({
     request: { headers: requestHeaders },
   });

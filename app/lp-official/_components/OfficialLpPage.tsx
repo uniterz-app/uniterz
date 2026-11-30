@@ -2,6 +2,11 @@
 
 import { useEffect } from "react";
 import { nameOxanium } from "@/lib/fonts";
+import {
+  OfficialLpLangProvider,
+  useOfficialLp,
+} from "@/lib/lp/OfficialLpLangContext";
+import type { OfficialLpLang } from "@/lib/lp/officialLpLang";
 import OfficialLpHeader from "./OfficialLpHeader";
 import OfficialLpHero from "./OfficialLpHero";
 import OfficialLpWhat from "./OfficialLpWhat";
@@ -18,16 +23,19 @@ import OfficialLpFaq from "./OfficialLpFaq";
 import OfficialLpContact from "./OfficialLpContact";
 import OfficialLpFooter from "./OfficialLpFooter";
 
-export default function OfficialLpPage() {
+function OfficialLpPageInner() {
+  const { lang, copy } = useOfficialLp();
+
   useEffect(() => {
     const html = document.documentElement;
+    html.lang = lang === "en" ? "en" : "ja";
     const previous = html.style.scrollBehavior;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!reduce) html.style.scrollBehavior = "smooth";
     return () => {
       html.style.scrollBehavior = previous;
     };
-  }, []);
+  }, [lang]);
 
   return (
     <div
@@ -41,7 +49,7 @@ export default function OfficialLpPage() {
         <div className="olp-stage-grain" />
       </div>
       <a href="#about" className="olp-skip">
-        本文へスキップ
+        {copy.skip}
       </a>
       <OfficialLpHeader />
       <main>
@@ -61,5 +69,17 @@ export default function OfficialLpPage() {
       </main>
       <OfficialLpFooter />
     </div>
+  );
+}
+
+export default function OfficialLpPage({
+  initialLang = "ja",
+}: {
+  initialLang?: OfficialLpLang;
+}) {
+  return (
+    <OfficialLpLangProvider initialLang={initialLang}>
+      <OfficialLpPageInner />
+    </OfficialLpLangProvider>
   );
 }

@@ -1,9 +1,11 @@
-import { officialHero, officialHeroScreens, officialSite } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpLogo from "./OfficialLpLogo";
 import OfficialLpLoginCta from "./OfficialLpLoginCta";
 import OfficialLpShot from "./OfficialLpShot";
 
 export default function OfficialLpHero() {
+  const { copy } = useOfficialLp();
+  const { hero: officialHero, heroScreens: officialHeroScreens, site: officialSite } = copy;
   const { left, leftBack, right } = officialHeroScreens;
   const mobileShots = [left, leftBack, right];
 
@@ -40,7 +42,7 @@ export default function OfficialLpHero() {
           <div className="olp-hero-cta">
             <OfficialLpLoginCta />
             <a href="#contact" className="olp-btn olp-btn-ghost">
-              Contact
+              {copy.contact.heading}
             </a>
           </div>
         </div>

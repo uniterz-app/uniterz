@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { officialSite } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpLogo from "./OfficialLpLogo";
 import OfficialLpLoginCta from "./OfficialLpLoginCta";
 
 export default function OfficialLpHeader() {
+  const { lang, copy, setLang } = useOfficialLp();
+  const officialSite = copy.site;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function OfficialLpHeader() {
           <OfficialLpLogo priority />
         </a>
 
-        <nav className="olp-nav olp-metric" aria-label="ページ内">
+        <nav className="olp-nav olp-metric" aria-label={copy.navAria}>
           {officialSite.nav.map((item) => (
             <a key={item.id} href={`#${item.id}`}>
               {item.label}
@@ -32,7 +34,23 @@ export default function OfficialLpHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="olp-header-actions">
+          <div className="olp-lang" role="group" aria-label={copy.langAria}>
+            <button
+              type="button"
+              className={lang === "ja" ? "is-on" : undefined}
+              onClick={() => setLang("ja")}
+            >
+              {copy.langJa}
+            </button>
+            <button
+              type="button"
+              className={lang === "en" ? "is-on" : undefined}
+              onClick={() => setLang("en")}
+            >
+              {copy.langEn}
+            </button>
+          </div>
           <OfficialLpLoginCta className="olp-header-login" />
           <button
             type="button"
@@ -41,14 +59,14 @@ export default function OfficialLpHeader() {
             aria-controls="olp-mobile-nav"
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? "Close" : "Menu"}
+            {open ? copy.menuClose : copy.menuOpen}
           </button>
         </div>
       </div>
 
       {open ? (
         <div id="olp-mobile-nav" className="olp-mobile-nav lg:hidden">
-          <nav className="olp-wrap flex flex-col py-2" aria-label="モバイル">
+          <nav className="olp-wrap flex flex-col py-2" aria-label={copy.mobileNavAria}>
             {officialSite.nav.map((item) => (
               <a
                 key={item.id}

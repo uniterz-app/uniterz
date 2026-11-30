@@ -1,6 +1,7 @@
-import { officialSports } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 
 export default function OfficialLpSports() {
+  const officialSports = useOfficialLp().copy.sports;
   return (
     <section id="leagues" className="olp-section">
       <div className="olp-wrap">

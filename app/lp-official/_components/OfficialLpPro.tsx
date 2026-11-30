@@ -2,10 +2,11 @@ import {
   ProCyberBadge,
   proBadgeStaticMotion,
 } from "@/app/component/common/ProCyberBadge";
-import { officialPro } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpShot from "./OfficialLpShot";
 
 export default function OfficialLpPro() {
+  const officialPro = useOfficialLp().copy.pro;
   return (
     <section id="pro" className="olp-section">
       <div className="olp-wrap">

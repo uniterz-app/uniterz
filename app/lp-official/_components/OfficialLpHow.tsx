@@ -1,8 +1,8 @@
 import { CalendarDays, Pencil, Shirt, Trophy, type LucideIcon } from "lucide-react";
-import { officialHow } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpShot from "./OfficialLpShot";
 
-const STEP_ICONS: Record<(typeof officialHow.steps)[number]["icon"], LucideIcon> = {
+const STEP_ICONS: Record<"match" | "predict" | "rank" | "exchange", LucideIcon> = {
   match: CalendarDays,
   predict: Pencil,
   rank: Trophy,
@@ -10,6 +10,8 @@ const STEP_ICONS: Record<(typeof officialHow.steps)[number]["icon"], LucideIcon>
 };
 
 export default function OfficialLpHow() {
+  const { copy } = useOfficialLp();
+  const officialHow = copy.how;
   return (
     <section id="how" className="olp-section">
       <div className="olp-wrap">
