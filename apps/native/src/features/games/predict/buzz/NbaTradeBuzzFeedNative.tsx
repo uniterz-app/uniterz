@@ -4,6 +4,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   NBA_TRADE_BUZZ_KIND_LABEL,
   formatNbaTradeBuzzEventWhen,
+  nbaTradeBuzzEventMs,
   nbaTradeBuzzLatestMs,
   type NbaTradeBuzzConfidence,
   type NbaTradeBuzzEvent,
@@ -58,6 +59,37 @@ function buzzPlayerNameLines(name: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
   return parts.length > 0 ? parts : [name];
+}
+
+/** 最新出来事の `YYYY-MM-DD`（JST）。無いときは null */
+function itemLatestDay(item: NbaTradeBuzzItem): string | null {
+  let bestMs = -1;
+  let day: string | null = null;
+  for (const e of item.events) {
+    const ms = nbaTradeBuzzEventMs(e);
+    if (Number.isFinite(ms) && ms > bestMs) {
+      bestMs = ms;
+      day = e.day;
+    }
+  }
+  return day;
+}
+
+/** `2026-11-29` → `11/29` */
+function formatDayLabel(day: string): string {
+  const [, m, d] = day.split("-");
+  if (!m || !d) return day;
+  return `${Number(m)}/${Number(d)}`;
+}
+
+function DayDivider({ day }: { day: string }) {
+  return (
+    <View style={styles.dayDivider} accessibilityRole="header">
+      <View style={styles.dayMark} />
+      <Text style={styles.dayLabel}>{formatDayLabel(day)}</Text>
+      <View style={styles.dayLine} />
+    </View>
+  );
 }
 
 function EventRow({
@@ -139,7 +171,7 @@ function BuzzCard({
       </View>
 
       <View style={styles.nameRow}>
-        <View style={styles.nameSlant}>
+        <View style={styles.nameStack}>
           {buzzPlayerNameLines(item.playerName).map((line) => (
             <Text key={line} style={styles.name}>
               {line}
@@ -234,23 +266,30 @@ export default function NbaTradeBuzzFeedNative({
         </Text>
       ) : null}
 
-      {sorted.map((item, index) => (
-        <View key={item.id}>
-          <BuzzCard item={item} nowMs={nowMs} ja={ja} />
-          {showAdSlot && index === 1 ? (
-            <Pressable
-              onPress={onPressAd}
-              style={styles.adSlot}
-              accessibilityRole="button"
-              accessibilityLabel={ja ? "広告（任意）" : "Optional ad"}
-            >
-              <Text style={styles.adTitle}>
-                {ja ? "動画で Pro Insight を 1 回" : "Watch for 1 Pro Insight"}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ))}
+      {sorted.map((item, index) => {
+        const day = itemLatestDay(item);
+        const prevDay =
+          index > 0 ? itemLatestDay(sorted[index - 1]!) : null;
+        const showDay = day != null && day !== prevDay;
+        return (
+          <View key={item.id}>
+            {showDay ? <DayDivider day={day} /> : null}
+            <BuzzCard item={item} nowMs={nowMs} ja={ja} />
+            {showAdSlot && index === 1 ? (
+              <Pressable
+                onPress={onPressAd}
+                style={styles.adSlot}
+                accessibilityRole="button"
+                accessibilityLabel={ja ? "広告（任意）" : "Optional ad"}
+              >
+                <Text style={styles.adTitle}>
+                  {ja ? "動画で Pro Insight を 1 回" : "Watch for 1 Pro Insight"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -263,6 +302,31 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     color: "rgba(255,255,255,0.42)",
     marginBottom: 4,
+  },
+  dayDivider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 10,
+    marginBottom: 8,
+    paddingVertical: 2,
+  },
+  dayMark: {
+    width: 3,
+    height: 14,
+    backgroundColor: "#00F5FF",
+  },
+  dayLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "rgba(0,245,255,0.45)",
+  },
+  dayLabel: {
+    fontFamily: OX,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+    color: "#00F5FF",
   },
   empty: {
     fontSize: 13,
@@ -315,12 +379,11 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     minHeight: 24,
   },
-  nameSlant: {
+  nameStack: {
     flex: 1,
     minWidth: 0,
     marginRight: 8,
     gap: 2,
-    transform: [{ skewX: "-6deg" }],
   },
   name: {
     fontFamily: "Oxanium_600SemiBold",
@@ -331,6 +394,8 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     lineHeight: 22,
     flexShrink: 1,
+    // コンテナごと skew すると行の Y で左端が階段になるので、1行ずつ同じ角度にする
+    transform: [{ skewX: "-6deg" }],
   },
   headline: {
     fontSize: 13,

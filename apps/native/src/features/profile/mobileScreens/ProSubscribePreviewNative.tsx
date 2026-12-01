@@ -90,7 +90,7 @@ import {
 import { JP_600, JP_700, OXANIUM_700, OXANIUM_800 } from "../reports/reportThemeNative";
 import { UNITERZ_PRO_BADGE_GOLD } from "../../../../../../lib/units/uniterzProBadge";
 
-const GET_PRO_HERO = require("../../../assets/pro/get-pro-hero.jpg") as ImageSourcePropType;
+const GET_PRO_HERO = require("../../../../assets/pro/get-pro-hero.jpg") as ImageSourcePropType;
 const GET_PRO_HERO_MAX_H = 96;
 const GET_PRO_HERO_WIDTH_RATIO = 0.28;
 

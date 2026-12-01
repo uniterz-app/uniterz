@@ -52,7 +52,7 @@ import { UNITERZ_PRO_BADGE_GOLD } from "../../../../../../lib/units/uniterzProBa
 const GATE_KIT_SAMPLE = PRO_INSIGHT_PREDICT_KIT_SAMPLES[0]!;
 const GATE_HERO_MAX_H = 128;
 const GATE_HERO_WIDTH_RATIO = 0.44;
-const GATE_HERO = require("../../../assets/pro/pro-pick-hero.jpg") as ImageSourcePropType;
+const GATE_HERO = require("../../../../assets/pro/pro-pick-hero.jpg") as ImageSourcePropType;
 
 type Props = {
   brief?: PredictProBrief | null;
