@@ -1,0 +1,29 @@
+---
+description: NBA Cup（GROUPS/BRACKET）を触ったらデプロイ後に standings/bracket ingest を回す。プッシュだけでは本番データは揃わない。
+globs: lib/nba/cup*/**/*,app/api/nba/cup-*/**/*,app/api/admin/nba-cup-*/**/*,apps/native/src/features/games/standings/NbaCup*
+alwaysApply: true
+---
+
+# NBA Cup — デプロイ後に ingest
+
+Cup の GROUPS / BRACKET を直した・マージした・本番に載せたときは **コードのデプロイだけでは足りない**。
+
+## やること（この順）
+
+1. プッシュ → 本番デプロイ（Vercel）。`GET /api/nba/cup-bracket` が 404 のままなら未デプロイ
+2. デプロイ成功後、今すぐ揃えたいなら手で:
+   - `POST /api/admin/nba-cup-standings-ingest`
+   - `POST /api/admin/nba-cup-bracket-ingest`
+3. 日次 18:00 JST の `nba-stats-daily-ingest`（`cup-standings` → `cup-bracket`）でも更新される。待ってよいなら 2 は省略可
+
+## エージェントが守ること
+
+- Cup 変更をコミット／PR／デプロイの話をしたら、**ingest が必要か**を必ず一文で伝える
+- 「プッシュすれば終わる」とは言わない（公開 API は Firestore スナップショットのみ）
+- グループ順位のタイブレークは **勝率 → 直接対決 → 得失点差 → 得点**（`buildNbaCupStandingsFromGames`）。勝手に Diff だけに戻さない
+- Native のブラケットは API が空／未デプロイのとき公式面子フォールバックを出すが、**本番の正は ingest 済み Firestore**
+
+## 公開 API（Firestore のみ・BDL ライブ禁止）
+
+- `GET /api/nba/cup-standings`
+- `GET /api/nba/cup-bracket`

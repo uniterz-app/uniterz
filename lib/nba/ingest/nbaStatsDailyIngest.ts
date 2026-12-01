@@ -13,6 +13,7 @@ import { ingestNbaLeagueStatsFromProvider } from "@/lib/nba/ingest/nbaLeagueStat
 import { ingestNbaTeamGameLogsFromGames } from "@/lib/nba/ingest/nbaTeamGameLogsIngest";
 import { ingestNbaStandingsFromBdl } from "@/lib/nba/ingest/nbaStandingsIngest";
 import { ingestNbaCupStandings } from "@/lib/nba/ingest/nbaCupStandingsIngest";
+import { ingestNbaCupBracket } from "@/lib/nba/ingest/nbaCupBracketIngest";
 import { ingestNbaPlayerShotZonesFromBdl } from "@/lib/nba/ingest/nbaPlayerShotZonesIngest";
 import { ingestNbaTeamRostersFromBdl } from "@/lib/nba/ingest/nbaTeamRostersIngest";
 import { ingestNbaPlayerGameLogsFromBdl } from "@/lib/nba/ingest/nbaPlayerGameLogsIngest";
@@ -105,6 +106,11 @@ export async function runNbaStatsSnapshotSteps(
   steps.push(
     await runStep("cup-standings", () =>
       ingestNbaCupStandings(db, { seasonKey, seasonGames })
+    )
+  );
+  steps.push(
+    await runStep("cup-bracket", () =>
+      ingestNbaCupBracket(db, { seasonKey, seasonGames })
     )
   );
   steps.push(
