@@ -106,8 +106,10 @@ export async function GET(req: Request) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(slate)) {
         return NextResponse.json({ ok: false, error: "slate required" }, { status: 400 });
       }
+      const subjectRaw = url.searchParams.get("uid")?.trim() ?? "";
+      const subjectUid = /^[A-Za-z0-9]{10,128}$/.test(subjectRaw) ? subjectRaw : uid;
       const wcStageRaw = url.searchParams.get("wcStage")?.trim();
-      const posts = await loadSettledTodayPosts(db, uid, slate, {
+      const posts = await loadSettledTodayPosts(db, subjectUid, slate, {
         rankingLeague: "nba",
         wcStage:
           wcStageRaw && isWcRankingStage(wcStageRaw) ? wcStageRaw : undefined,
