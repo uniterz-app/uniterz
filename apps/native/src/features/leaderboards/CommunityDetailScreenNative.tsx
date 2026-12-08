@@ -112,7 +112,7 @@ export default function CommunityDetailScreenNative() {
         title="GROUP"
         eyebrow="LEADERBOARDS"
         onClose={() => navigation.goBack()}
-        backgroundColor="#000000"
+        appBackground
       >
         <Text style={styles.signIn}>
           {language === "en" ? "Sign in to view this group." : "グループを表示するにはログインしてください。"}
@@ -127,7 +127,7 @@ export default function CommunityDetailScreenNative() {
         title="GROUP"
         eyebrow="LEADERBOARDS"
         onClose={() => navigation.goBack()}
-        backgroundColor="#000000"
+        appBackground
       >
         <ScrollView
           ref={scrollRef}
@@ -240,13 +240,13 @@ function LeaveGroupConfirmModalNative({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: "transparent",
   },
   content: {
     paddingHorizontal: 0,
     paddingTop: 0,
     flexGrow: 1,
-    backgroundColor: "#000000",
+    backgroundColor: "transparent",
   },
   signIn: {
     marginTop: 24,

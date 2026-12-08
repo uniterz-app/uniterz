@@ -68,6 +68,8 @@ type TabProps = {
   compact?: boolean;
   /** 本体の高さ（px）。省略時は compact 30 / 通常 34 */
   bodyHeight?: number;
+  /** ラベルのフォントサイズ（px）。省略時は compact 9 / 通常 10 */
+  labelFontSize?: number;
   /** 省略時は親 `CyberSlantedTabBarNative` の fill を使う */
   fill?: boolean;
   fontWeight?: "500" | "600" | "700";
@@ -257,6 +259,7 @@ export function CyberSlantedTabNative({
   onPress,
   compact = false,
   bodyHeight,
+  labelFontSize,
   fill: fillProp,
   fontWeight = "700",
   theme,
@@ -269,7 +272,10 @@ export function CyberSlantedTabNative({
   const bodyH = bodyHeight ?? tabBodyHeight(compact);
   const imageH = chromeImageHeight(bodyH);
   const jaLabel = hasJaScript(label);
-  const fontSize = rankingFontSizePx(compact ? 9 : 10, label);
+  const fontSize = rankingFontSizePx(
+    labelFontSize ?? (compact ? 9 : 10),
+    label
+  );
   const letterSpacing = jaLabel
     ? fontSize * 0.06
     : fontSize * tabMeta.letterSpacingEm;

@@ -102,6 +102,7 @@ type Props = {
     | "seasonPreview"
     | "tradeBallotPreview"
     | "tradeBuzzPreview"
+    | "tradeMachinePreview"
     | "weeklyReportPreview"
     | "monthlyReportPreview"
     | "squadBattlePreview"
@@ -305,6 +306,7 @@ export default function ProfileSideMenuModal({
       | "seasonPreview"
       | "tradeBallotPreview"
       | "tradeBuzzPreview"
+      | "tradeMachinePreview"
       | "weeklyReportPreview"
       | "monthlyReportPreview"
       | "squadBattlePreview"
@@ -771,6 +773,14 @@ export default function ProfileSideMenuModal({
                           onPress={() => openUserPage("tradeBuzzPreview")}
                         >
                           トレード Buzz
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="swap-horizontal-bold"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("tradeMachinePreview")}
+                        >
+                          トレードマシン
                         </SideMenuItemButtonNative>
                         <SideMenuItemButtonNative
                           icon="flask-outline"

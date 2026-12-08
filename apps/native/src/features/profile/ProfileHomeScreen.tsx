@@ -2008,6 +2008,8 @@ export default function ProfileHomeScreen({
           navigation.navigate("TradeBallotPreview");
         else if (page === "tradeBuzzPreview" && __DEV__)
           navigation.navigate("TradeBuzzPreview");
+        else if (page === "tradeMachinePreview" && __DEV__)
+          navigation.navigate("TradeMachinePreview");
         else if (page === "weeklyReportPreview" && __DEV__)
           navigation.navigate("MonthlyReportPreview", { tab: "weekly" });
         else if (page === "monthlyReportPreview" && __DEV__)

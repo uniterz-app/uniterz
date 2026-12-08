@@ -13,6 +13,7 @@ import ProSubscribePreviewNative from "../mobileScreens/ProSubscribePreviewNativ
 import SeasonPredictPreviewScreenNative from "../mobileScreens/SeasonPredictPreviewScreenNative";
 import TradeBallotPreviewScreenNative from "../../games/predict/tradeBallot/TradeBallotPreviewScreenNative";
 import TradeBuzzPreviewScreenNative from "../../games/predict/buzz/TradeBuzzPreviewScreenNative";
+import TradeMachinePreviewScreenNative from "../../games/predict/tradeMachine/TradeMachinePreviewScreenNative";
 import MonthlyReportPreviewScreenNative from "../mobileScreens/MonthlyReportPreviewScreenNative";
 import LeagueStatsRailPreviewScreenNative from "../../games/stats/LeagueStatsRailPreviewScreenNative";
 import TeamStatsPreviewScreenNative from "../../games/teamStats/TeamStatsPreviewScreenNative";
@@ -170,6 +171,14 @@ export function TradeBuzzPreviewScreenWrapper() {
     useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
   return (
     <TradeBuzzPreviewScreenNative onClose={() => navigation.goBack()} />
+  );
+}
+
+export function TradeMachinePreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  return (
+    <TradeMachinePreviewScreenNative onClose={() => navigation.goBack()} />
   );
 }
 

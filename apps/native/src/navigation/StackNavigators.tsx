@@ -552,6 +552,15 @@ function ProfileStackScreen() {
         ) : null}
         {__DEV__ ? (
           <ProfileStack.Screen
+            name="TradeMachinePreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .TradeMachinePreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
             name="SquadBattlePreview"
             getComponent={() =>
               require("../features/squads/SquadBattleScreenNative").default

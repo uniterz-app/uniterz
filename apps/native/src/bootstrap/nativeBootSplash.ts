@@ -10,12 +10,13 @@ let splashVideoGateActive = false;
 export function ensureNativeSplashHeld() {
   if (preventCalled) return;
   preventCalled = true;
-  if (!NATIVE_SPLASH_VIDEO_ENABLED) {
-    /** 動画オフ時は握らずすぐ消す（フォント待ちの黒画面を伸ばさない） */
-    void SplashScreen.hideAsync().catch(() => {});
-    return;
-  }
+  /**
+   * フォント読み込み・Firebase Auth 判定中は RootNavigator が null を返す。
+   * ここで握っておかないと OS スプラッシュが先に消え、真っ黒のまま固まる。
+   * 解除は Landing / Main / Onboarding 側の hideNativeBootSplash。
+   */
   void SplashScreen.preventAutoHideAsync().catch(() => {});
+  if (!NATIVE_SPLASH_VIDEO_ENABLED) return;
   try {
     SplashScreen.setOptions({ fade: true, duration: 420 });
   } catch {

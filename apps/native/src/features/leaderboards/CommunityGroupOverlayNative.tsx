@@ -5,6 +5,8 @@ import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from "react
 import { useFocusEffect } from "@react-navigation/native";
 import type { Language } from "../../../../../lib/i18n/language";
 import { t } from "../../../../../lib/i18n/t";
+import { APP_MESH_BG_FALLBACK } from "../../../../../lib/app/appMeshBackground";
+import GamesPageBackgroundNative from "../background/GamesPageBackgroundNative";
 import CommunityGroupDetailViewNative from "./CommunityGroupDetailViewNative";
 import type { CommunityGroupListPreview } from "./communityApiNative";
 import { communityApiUrl, communityAuthHeader } from "./communityApiNative";
@@ -138,6 +140,7 @@ export default function CommunityGroupOverlayNative({
       >
         <SafeAreaProvider initialMetrics={initialWindowMetrics}>
           <View style={styles.overlay}>
+            <GamesPageBackgroundNative lite />
             <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={m.common.close} />
             <ScrollView
               style={styles.scroll}
@@ -246,7 +249,7 @@ function LeaveGroupConfirmModalNative({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: APP_MESH_BG_FALLBACK,
   },
   scroll: {
     flex: 1,
