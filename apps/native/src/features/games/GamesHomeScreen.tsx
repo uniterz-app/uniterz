@@ -292,6 +292,9 @@ import NbaStatsWindowCoachNative from "./stats/NbaStatsWindowCoachNative";
 import ProfileBackEdgeHandleNative from "../profile/ProfileBackEdgeHandleNative";
 import { useTodayUniterzUnreadNative } from "./stats/useTodayUniterzUnreadNative";
 import { TODAY_UNITERZ_POLL_MS } from "../../../../../lib/rankings/dailyScoreLeaders/todayUniterzUnread";
+import { useTradeBuzzUnreadNative } from "./predict/buzz/useTradeBuzzUnreadNative";
+import FirstPostUnitModalNative from "../tutorial/FirstPostUnitModalNative";
+import { takeFirstPostUnitPendingNative } from "../tutorial/firstPostUnitNative";
 import UniterzBrandShelfNative from "../UniterzBrandShelfNative";
 import GamesHeaderFilterButtonNative from "./GamesHeaderFilterButtonNative";
 import GamesCalendarSheetNative from "./GamesCalendarSheetNative";
@@ -666,6 +669,7 @@ export default function GamesHomeScreen({
   const isFocusedRef = useRef(isFocused);
   isFocusedRef.current = isFocused;
   const { unread: todayUniterzUnread } = useTodayUniterzUnreadNative(TODAY_UNITERZ_POLL_MS);
+  const { unread: tradeBuzzUnread } = useTradeBuzzUnreadNative();
   const { topContentPadY } = useBottomTabBarInsets();
   const { fUser, status: authStatus } = useFirebaseUser();
   const { isPro: isProUser, loading: planLoading } = useNativeUserPlan(fUser?.uid);
@@ -2906,6 +2910,14 @@ export default function GamesHomeScreen({
       setIsPredictModalOpen(false);
       setSelectedGame(null);
 
+      /** 新規登録の初期設定を終えた人の最初の投稿だけ、UNIT の案内を 1 回出す */
+      const showFirstPostUnit =
+        !isEditing &&
+        !tutorialActive &&
+        gameId !== TUTORIAL_NBA_GAME_ID &&
+        fUser?.uid != null &&
+        (await takeFirstPostUnitPendingNative(fUser.uid));
+
       scheduleAfterPredictModalDismissed(() => {
         const continueAfterPostUi = () => {
           if (isEditing) {
@@ -3764,7 +3776,9 @@ export default function GamesHomeScreen({
       <GamesRightEdgeTabsNative
         onOpenStanding={() => navigation.navigate("Standings")}
         onOpenToday={() => navigation.navigate("DailyLeaders")}
+        onOpenBuzz={() => navigation.navigate("TradeBuzz")}
         todayUnread={todayUniterzUnread}
+        buzzUnread={tradeBuzzUnread}
         statsTutorialTargetId="games-stats-edge"
         hidden={tutorialPhase === "welcome" || (batchMode && isProUser)}
         fadeIn
