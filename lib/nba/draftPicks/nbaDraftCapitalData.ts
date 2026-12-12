@@ -5163,6 +5163,26 @@ const TEAM_CUSTOM_PICKS: Record<string, NbaDraftPickEntry[]> = {
       conditionsJa: ["PHXとHOUの2巡目のうち順位の低い方（またはCHI絡みで分配）"],
       conditionsEn: ["Lesser of PHX and HOU 2nd via CHI trade arrangements"],
     },
+    {
+      id: "phx-2032-2-swap-nop",
+      year: 2032,
+      round: 2,
+      kind: "incoming",
+      badgeType: "swap",
+      isSwap: true,
+      fromTeamId: "NOP",
+      protectionTag: "SWAP NOP",
+      shortLabelJa: "NOP 2巡目スワップ",
+      shortLabelEn: "NOP 2nd swap",
+      detailsJa: "2032年 NOP 2巡目との入れ替え権（Green–Murray）",
+      detailsEn: "Right to swap 2032 2nd with NOP (Green–Murray)",
+      conditionsJa: [
+        "2026年12月の Green–Murray トレードで、PHX が NOP の2032年2巡目と入れ替えできる",
+      ],
+      conditionsEn: [
+        "PHX may swap its 2032 2nd for NOP's 2032 2nd via the Dec 2026 Green–Murray trade",
+      ],
+    },
 
     // 2033
     {
@@ -5194,6 +5214,20 @@ const TEAM_CUSTOM_PICKS: Record<string, NbaDraftPickEntry[]> = {
       detailsEn: "Own 2nd (Traded to NYK)",
       conditionsJa: ["ニューヨーク・ニックス（NYK）へトレード放出済み"],
       conditionsEn: ["Traded to New York Knicks"],
+    },
+    {
+      id: "phx-2033-2-nop",
+      year: 2033,
+      round: 2,
+      kind: "incoming",
+      badgeType: "from",
+      fromTeamId: "NOP",
+      shortLabelJa: "NOP",
+      shortLabelEn: "NOP",
+      detailsJa: "NOP 2巡目（Green–Murray）",
+      detailsEn: "via NOP 2nd (Green–Murray)",
+      conditionsJa: ["2026年12月の Green–Murray トレードで NOP の2033年2巡目を取得"],
+      conditionsEn: ["NOP 2033 2nd acquired in the Dec 2026 Green–Murray trade"],
     },
   ],
 
@@ -8275,9 +8309,11 @@ const TEAM_CUSTOM_PICKS: Record<string, NbaDraftPickEntry[]> = {
       detailsEn: "NOP Own 2nd (Subject to MEM swap vs best of MEM/PHI/UTA)",
       conditionsJa: [
         "メンフィスが MEM/PHI/UTA の最良 2巡目とこの NOP 自前をスワップする権利を保有（2026 MEM–NOP）",
+        "PHX も 2026年12月の Green–Murray で、この2032年2巡目との入れ替え権を持つ",
       ],
       conditionsEn: [
         "MEM may swap the most favorable of MEM/PHI/UTA 2032 2nds for this NOP own 2nd (2026 MEM–NOP)",
+        "PHX also holds a swap right on this 2032 2nd from the Dec 2026 Green–Murray trade",
       ],
     },
 
@@ -8296,15 +8332,19 @@ const TEAM_CUSTOM_PICKS: Record<string, NbaDraftPickEntry[]> = {
       conditionsEn: ["Own guaranteed 1st round pick"],
     },
     {
-      id: "nop-2033-2-own",
+      id: "nop-2033-2-own-out",
       year: 2033,
       round: 2,
-      kind: "own",
-      badgeType: "own",
-      shortLabelJa: "自前",
-      shortLabelEn: "OWN",
-      detailsJa: "NOP 自前 2巡目",
-      detailsEn: "NOP Own 2nd",
+      kind: "outgoing",
+      badgeType: "outgoing",
+      isOutgoing: true,
+      toTeamId: "PHX",
+      shortLabelJa: "自前 (PHXへ放出)",
+      shortLabelEn: "Own (to PHX)",
+      detailsJa: "NOP 自前 2巡目 (PHXへ放出・Green–Murray)",
+      detailsEn: "Own 2nd (Traded to PHX in Green–Murray)",
+      conditionsJa: ["2026年12月の Green–Murray トレードでフェニックス・サンズ（PHX）へ放出"],
+      conditionsEn: ["Traded to Phoenix Suns in the Dec 2026 Green–Murray trade"],
     },
   ],
 

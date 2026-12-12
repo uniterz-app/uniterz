@@ -128,8 +128,8 @@ export async function GET(req: Request, ctx: Ctx) {
     const { groupId } = await ctx.params;
     const groupSnap = await assertMember(adminDb, groupId, uid);
     const ensuredInvite = await ensureGroupInviteCode(groupSnap);
-    const d: DocumentData = {
-      ...(groupSnap.data() ?? {}),
+    const d = {
+      ...groupSnap.data()!,
       ...(ensuredInvite ? { inviteCode: ensuredInvite } : {}),
     };
     const group = buildCommunityGroupSummaryPayload(groupId, d, uid);

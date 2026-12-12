@@ -1,5 +1,6 @@
 import { L, resolveLocalizedLang, type LocalizedLang } from "@/lib/i18n/localize";
 import type { UiStrings } from "@/lib/i18n/ui";
+import { DECEMBER_2026_MONTHLY_PRIZE_LINES } from "@/lib/campaigns/december2026Campaign";
 
 /**
  * 起動シートに載せるもののルール。
@@ -165,40 +166,13 @@ export const WHATS_NEW_EVENT_PREVIEW_NOTES: readonly WhatsNewNote[] = [
       ja: "12月のピックアップ試合",
       en: "December pickup games",
     },
-    prizes: [
-      {
-        place: { ja: "1位", en: "1st" },
-        prize: { ja: "NBA Mega Mystery Box", en: "NBA Mega Mystery Box" },
-      },
-      {
-        place: { ja: "2位", en: "2nd" },
-        prize: { ja: "NBA Ballers ×2", en: "NBA Ballers ×2" },
-      },
-      {
-        place: { ja: "3位", en: "3rd" },
-        prize: {
-          ja: "NBA Mega Mystery Box パック ×5",
-          en: "NBA Mega Mystery Box pack ×5",
-        },
-      },
-      {
-        place: { ja: "100位ぴったり", en: "Exact 100th" },
-        prize: {
-          ja: "NBA Mega Mystery Box パック ×3",
-          en: "NBA Mega Mystery Box pack ×3",
-        },
-      },
-      {
-        place: { ja: "500位ぴったり", en: "Exact 500th" },
-        prize: {
-          ja: "NBA Mega Mystery Box パック ×3",
-          en: "NBA Mega Mystery Box pack ×3",
-        },
-      },
-    ],
+    prizes: DECEMBER_2026_MONTHLY_PRIZE_LINES.map((row) => ({
+      place: { ja: row.placeJa, en: row.placeEn },
+      prize: { ja: row.prizeJa, en: row.prizeEn },
+    })),
     footnote: {
-      ja: "同点は最多得点者的中が多い人。賞品は登録メールでご連絡します。",
-      en: "Ties go to whoever hit more top scorers. Prizes emailed.",
+      ja: "賞品は登録メールでご連絡します。",
+      en: "Prizes will be sent to your registered email.",
     },
     action: {
       label: {

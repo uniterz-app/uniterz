@@ -23,6 +23,10 @@ import type { NbaPlayerGameLogsApiPayload } from "@/lib/nba/playerGameLogs/playe
 import type { NbaPlayerShotZonesApiPayload } from "@/lib/nba/playerShotZones/playerShotZonesTypes";
 import type { NbaPlayerSeasonMetricsApiPayload } from "@/lib/nba/playerSeasonMetrics/playerSeasonMetricsTypes";
 import { loadOffRosterIdentityFromLeagueStats } from "@/lib/nba/playerDetail/loadOffRosterIdentityFromLeagueStats";
+import {
+  loadNbaPlayerKanaNames,
+  displayKanaForPlayer,
+} from "@/lib/nba/ask/nbaPlayerKanaNames";
 import type { OffRosterPlayerIdentity } from "@/lib/nba/playerDetail/resolveOffRosterPlayerIdentity";
 import { loadTeamPayroll } from "@/lib/nba/teamPayroll/loadTeamPayrollSnapshot";
 import {
@@ -65,6 +69,8 @@ export type NbaPlayerDetailApiPayload = {
   offRosterIdentity: OffRosterPlayerIdentity | null;
   /** TECH / FLAG / EJECT / FINES（スタッツ表示シーズン） */
   discipline: NbaDisciplineDetailSlice | null;
+  /** 日本語表記（カタカナ）。辞書に無い選手は null */
+  nameKana: string | null;
   source: NbaStatsSnapshotSource;
   updatedAt: string | null;
 };
@@ -264,6 +270,14 @@ export async function loadPlayerDetailBundle(
     attachStartersToPlayerGameLogs(db, playerId, gameLogs.gameLogs),
   ]);
 
+  const englishName = (
+    roster.hit
+      ? `${roster.hit.player.firstName} ${roster.hit.player.lastName}`
+      : (offRosterIdentity?.playerName ?? "")
+  ).trim();
+  const kanaNames = await loadNbaPlayerKanaNames(db).catch(() => ({}));
+  const nameKana = displayKanaForPlayer(kanaNames, playerId, englishName);
+
   return {
     ok: true,
     season: statsSeason,
@@ -277,6 +291,7 @@ export async function loadPlayerDetailBundle(
     seasonMetrics,
     offRosterIdentity,
     discipline,
+    nameKana,
     source,
     updatedAt: newestIso(
       roster.updatedAt,

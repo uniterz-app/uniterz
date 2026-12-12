@@ -12,6 +12,7 @@ import {
   loadMyPostsForGameIds,
   loadMyResultPosts,
   loadRecentWinFlags,
+  loadLiveLockedPosts,
   loadSettledTodayPosts,
   MINE_MAX_IDS,
 } from "@/lib/posts/loadMyPosts";
@@ -114,6 +115,17 @@ export async function GET(req: Request) {
         wcStage:
           wcStageRaw && isWcRankingStage(wcStageRaw) ? wcStageRaw : undefined,
       });
+      return NextResponse.json({ ok: true, posts }, NO_STORE);
+    }
+
+    if (view === "liveLocked") {
+      const slate = url.searchParams.get("slate")?.trim() ?? "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(slate)) {
+        return NextResponse.json({ ok: false, error: "slate required" }, { status: 400 });
+      }
+      const subjectRaw = url.searchParams.get("uid")?.trim() ?? "";
+      const subjectUid = /^[A-Za-z0-9]{10,128}$/.test(subjectRaw) ? subjectRaw : uid;
+      const posts = await loadLiveLockedPosts(db, subjectUid, slate);
       return NextResponse.json({ ok: true, posts }, NO_STORE);
     }
 

@@ -600,7 +600,7 @@ export default function NbaTeamStatsPanelNative({
   );
 }
 
-const OXANIUM = "Oxanium_700Bold";
+const OXANIUM = "Oxanium_600SemiBold";
 
 const styles = StyleSheet.create({
   shell: {
@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
   metricValue: {
     fontFamily: OXANIUM,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     fontVariant: ["tabular-nums"],
     transform: [{ skewX: "-6deg" }],
   },
@@ -868,7 +868,7 @@ const styles = StyleSheet.create({
   formScore: {
     fontFamily: OXANIUM,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "600",
     color: "rgba(255,255,255,0.85)",
     fontVariant: ["tabular-nums"],
   },

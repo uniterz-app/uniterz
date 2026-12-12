@@ -15,6 +15,8 @@ const NBA_PLAYER_LIST_ALIAS_BY_ID: Record<string, string> = {
   "666400": "NAW",
   // Kentavious Caldwell-Pope
   "81": "KCP",
+  // Victor Wembanyama
+  "56677822": "WEMBY",
 };
 
 const NBA_PLAYER_LIST_ALIAS_BY_NAME: Record<string, string> = {
@@ -30,6 +32,10 @@ const NBA_PLAYER_LIST_ALIAS_BY_NAME: Record<string, string> = {
   "kentavious caldwell-pope": "KCP",
   "k. caldwell-pope": "KCP",
   "k caldwell-pope": "KCP",
+  "victor wembanyama": "WEMBY",
+  "v. wembanyama": "WEMBY",
+  "v.wembanyama": "WEMBY",
+  "v wembanyama": "WEMBY",
 };
 
 function normalizeNameKey(fullName: string): string {

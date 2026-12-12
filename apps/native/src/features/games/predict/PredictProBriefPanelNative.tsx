@@ -574,50 +574,6 @@ export default function PredictProBriefPanelNative({
                       : gate.trialKicker}
                   </Text>
                 </View>
-                <TitleWithBrandFontsNative
-                  title={firstFreeAvailable ? gate.firstFreeAskTitle : gate.title}
-                />
-                {homeTeamId || awayTeamId ? (
-                  <View style={styles.gateMatch}>
-                    <Text
-                      style={[styles.gateMatchTeam, { color: homeColor }]}
-                      numberOfLines={1}
-                    >
-                      {homeNick}
-                    </Text>
-                    <Text style={styles.gateMatchVs}>vs</Text>
-                    <Text
-                      style={[styles.gateMatchTeam, { color: awayColor }]}
-                      numberOfLines={1}
-                    >
-                      {awayNick}
-                    </Text>
-                  </View>
-                ) : null}
-                <View style={[styles.gateHero, { height: gateHeroH }]}>
-                  <Image
-                    source={GATE_HERO}
-                    style={styles.gateHeroImg}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
-                </View>
-                <View style={styles.gatePeek}>
-                  <GatePeekCell
-                    label={gate.bullets[0]?.title ?? ""}
-                    veil="??%"
-                  />
-                  <View style={styles.gatePeekRule} />
-                  <GatePeekCell
-                    label={gate.bullets[1]?.title ?? ""}
-                    veil="??–??"
-                  />
-                  <View style={styles.gatePeekRule} />
-                  <GatePeekCell
-                    label={(gate.bullets[2]?.title ?? "").replace(/の候補$/, "")}
-                    veil="???"
-                  />
-                </View>
                 <Text style={styles.gateBody}>
                   {firstFreeAvailable ? gate.firstFreeAskBody : gate.body}
                 </Text>

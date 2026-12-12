@@ -11,6 +11,7 @@ import RankingRowCommentNative from "./RankingRowCommentNative";
 import RankingsPodiumEntranceRowNative from "./RankingsPodiumEntranceRowNative";
 import { rankingDisplayRank } from "../../../../../lib/rankings/rankingDisplayRank";
 import { rankingsUiStyles as styles } from "./rankingsUiStyles";
+import type { EventModalPrizeKind } from "../../../../../lib/events/eventModalLayout";
 
 function RankingRowCard({
   row,
@@ -23,6 +24,7 @@ function RankingRowCard({
   reduceMotion = false,
   frameFallback = false,
   metricTagOverride = null,
+  prizeKind = null,
 }: {
   row: RankingRowWithCountry;
   rank: number;
@@ -34,6 +36,7 @@ function RankingRowCard({
   reduceMotion?: boolean;
   frameFallback?: boolean;
   metricTagOverride?: string | null;
+  prizeKind?: EventModalPrizeKind | null;
 }) {
   const countryCode = getCountryCode(row);
   const { n } = metricNum(row, metric);
@@ -70,6 +73,7 @@ function RankingRowCard({
       proSkinIntensity="subtle"
       frameFallback={frameFallback}
       metricTagOverride={metricTagOverride}
+      prizeKind={prizeKind}
     />
     <RankingRowCommentNative comment={row.rankingComment} align="list" />
     </>
@@ -83,6 +87,7 @@ export function RankingsTopPodiumNative({
   onPressProfile,
   entranceKey,
   entranceActive = true,
+  prizeKindForRank,
 }: {
   rows: RankingRowWithCountry[];
   metric: MobileMetric;
@@ -91,6 +96,7 @@ export function RankingsTopPodiumNative({
   entranceKey: string | number;
   /** false のあいだ入場を始めない（常時マウントのタブ用） */
   entranceActive?: boolean;
+  prizeKindForRank?: (rank: number) => EventModalPrizeKind | null;
 }) {
   const reduced = useReducedMotion() ?? false;
   if (rows.length === 0) return null;
@@ -117,6 +123,7 @@ export function RankingsTopPodiumNative({
               animateCrown={rank === 1}
               pageKey={pageKey}
               reduceMotion={reduced}
+              prizeKind={prizeKindForRank?.(rank) ?? null}
             />
           </RankingsPodiumEntranceRowNative>
         );
@@ -136,6 +143,7 @@ export function RankingListCardNative({
   reduceMotion = false,
   frameFallback = false,
   metricTagOverride = null,
+  prizeKind = null,
 }: {
   row: RankingRowWithCountry;
   rank: number;
@@ -149,6 +157,7 @@ export function RankingListCardNative({
   frameFallback?: boolean;
   /** グループ最高連勝など — 指標タグ上書き */
   metricTagOverride?: string | null;
+  prizeKind?: EventModalPrizeKind | null;
 }) {
   return (
     <RankingRowCard
@@ -162,6 +171,7 @@ export function RankingListCardNative({
       reduceMotion={reduceMotion}
       frameFallback={frameFallback}
       metricTagOverride={metricTagOverride}
+      prizeKind={prizeKind}
     />
   );
 }

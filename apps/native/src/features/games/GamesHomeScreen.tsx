@@ -15,7 +15,7 @@ import { markPushPermissionPrimerDismissedNative } from "../../notifications/pus
 import { registerNativePushTokenFlow } from "../../notifications/registerPushTokenNative";
 import {
   InteractionManager,
-  AppState, Platform, Pressable, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View,
+  Platform, Pressable, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ListRenderItemInfo,
@@ -97,6 +97,11 @@ import PredictModal, {
   type PredictToolsTab,
 } from "./PredictModal";
 import { useNativeUserPlan } from "../../hooks/useNativeUserPlan";
+import ResultFeedBannerNative from "../ads/ResultFeedBannerNative";
+import {
+  RESULT_FEED_ADS_ENABLED,
+  shouldInsertResultFeedAdAfter,
+} from "../ads/resultFeedAdPlacementNative";
 import { buildPredictModalMergedFinalPreview } from "./buildPredictModalMergedFinal";
 import {
   createPredictionPostApi,
@@ -107,17 +112,21 @@ import {
 } from "./submitPredictionApi";
 import { fetchMyPostsForGameIdsNative } from "../../lib/myPostsApiNative";
 import PredictNextGameNativeModal from "./PredictNextGameNativeModal";
+import PostPredictSponsorModalNative from "./predict/PostPredictSponsorModalNative";
 import PredictOverlaySubmitButtonNative from "./PredictOverlaySubmitButtonNative";
 import {
   CyberSlantedTabBarNative,
   CyberSlantedTabNative,
 } from "../rankings/CyberSlantedTabNative";
+import CyberHelpMarkNative from "../../ui/CyberHelpMarkNative";
+import { CyberHelpOverlayNative } from "../../ui/CyberSubpageShellNative";
 import {
   batchPredictRowFromGame,
   buildBatchPredictItems,
   keepSingleBatchGameDay,
 } from "../../../../../lib/predict/batchPredict";
 import { batchPredictCopy } from "../../../../../lib/predict/batchPredictCopy";
+import { nbaAskCopy } from "../../../../../lib/nba/ask/nbaAskCopy";
 import BatchDayEntryNative, {
   type BatchDayEntryRow,
 } from "./BatchDayEntryNative";
@@ -150,6 +159,7 @@ import {
   GameCardListRow,
   type GameCardListProps,
 } from "./GameCardList";
+import { WowDevGamesListInsertNative } from "./predict/WowDevListInsertNative";
 import {
   ScrollVisibilityProvider,
   useScrollVisibilityOnScroll,
@@ -283,11 +293,16 @@ import SeasonPredictInviteModalNative, {
 import { invalidateResultPostsListCache } from "../../../../../lib/result/resultPostsListCache";
 import { subscribeScheduleMyPostDeleted } from "../../../../../lib/games/scheduleMyPostSyncEvents";
 import { resolveGameMarketBiasDisplay, readGamePredictorCount } from "../../../../../lib/predict/gameMarketDistribution";
+import {
+  marginPickPercents,
+  readMarginPickCounts,
+} from "../../../../../lib/predict/marginPickCounts";
 import type { GameCardCenterBlock } from "./gameCardCenterTypes";
 import { formatTeamRecordForCard } from "./teamRecordDisplay";
 import { useTeamRecordMap } from "./useTeamRecordMap";
 import GamesRightEdgeTabsNative from "./GamesRightEdgeTabsNative";
-import ProfileMenuEdgeHandleNative from "../profile/ProfileMenuEdgeHandleNative";
+import NbaStatsWindowCoachNative from "./stats/NbaStatsWindowCoachNative";
+import ProfileBackEdgeHandleNative from "../profile/ProfileBackEdgeHandleNative";
 import { useTodayUniterzUnreadNative } from "./stats/useTodayUniterzUnreadNative";
 import { TODAY_UNITERZ_POLL_MS } from "../../../../../lib/rankings/dailyScoreLeaders/todayUniterzUnread";
 import { useTradeBuzzUnreadNative } from "./predict/buzz/useTradeBuzzUnreadNative";
@@ -539,9 +554,9 @@ const DISPLAY_FONT_FAMILY = Platform.select({
   default: "BebasNeue_400Regular",
 });
 const NUMERIC_FONT_FAMILY = Platform.select({
-  ios: "Oxanium_700Bold",
-  android: "Oxanium_700Bold",
-  default: "Oxanium_700Bold",
+  ios: "Oxanium_600SemiBold",
+  android: "Oxanium_600SemiBold",
+  default: "Oxanium_600SemiBold",
 });
 function draftStorageKey(userId: string, gameId: string): string {
   return `predictDraft:${userId}:${gameId}`;
@@ -813,6 +828,9 @@ export default function GamesHomeScreen({
   const [postPromptOpen, setPostPromptOpen] = useState<PostPrompt | null>(null);
   /** 新規登録後の最初の予想の直後に出す UNIT 案内 */
   const [firstPostUnitOpen, setFirstPostUnitOpen] = useState(false);
+  /** __DEV__ のみ。新規予想の直後にスポンサー案内を挟む（本番には出さない） */
+  const [sponsorAfterPostOpen, setSponsorAfterPostOpen] = useState(false);
+  const afterSponsorContinueRef = useRef<(() => void) | null>(null);
   /** 予想ページを開いたときの PRO PICK 初回無料案内 */
   const [proPickFirstFreeNotice, setProPickFirstFreeNotice] = useState<
     Record<string, unknown> | null
@@ -861,6 +879,7 @@ export default function GamesHomeScreen({
   >({});
   const [myPredictionsReloadNonce, setMyPredictionsReloadNonce] = useState(0);
   const [batchMode, setBatchMode] = useState(false);
+  const [batchHelpOpen, setBatchHelpOpen] = useState(false);
   const batchHeaderOpened = useRef(false);
   if (batchMode) batchHeaderOpened.current = true;
   const [batchPickupOnly, setBatchPickupOnly] = useState(false);
@@ -989,10 +1008,25 @@ export default function GamesHomeScreen({
         awayTeamId,
         homePpg: homeTeamId ? teamPpg[homeTeamId] : undefined,
         awayPpg: awayTeamId ? teamPpg[awayTeamId] : undefined,
+        startLabel: game
+          ? formatKickoffTime(resolveGameStartAt(game), dayTimeZone)
+          : undefined,
         overrideCandidates: game?.topScorerCandidates,
+        marginPercentsBySide: game
+          ? {
+              home: marginPickPercents(
+                readMarginPickCounts(game as Record<string, unknown>),
+                "home"
+              ),
+              away: marginPickPercents(
+                readMarginPickCounts(game as Record<string, unknown>),
+                "away"
+              ),
+            }
+          : null,
       };
     });
-  }, [batchListGames, batchPredictRows, teamPpg]);
+  }, [batchListGames, batchPredictRows, teamPpg, dayTimeZone]);
   const batchBuilt = useMemo(
     () => buildBatchPredictItems(batchPredictRows, batchScores, batchScorers),
     [batchPredictRows, batchScores, batchScorers]
@@ -1000,7 +1034,7 @@ export default function GamesHomeScreen({
   const batchReady = batchBuilt.items.length >= 2;
 
   useEffect(() => {
-    if (!batchMode) return;
+    if (selectedLeague !== "nba") return;
     let cancelled = false;
     fetchLeagueTeamStats({
       apiBaseUrl: getUniterzApiBaseUrl(),
@@ -1020,7 +1054,7 @@ export default function GamesHomeScreen({
     return () => {
       cancelled = true;
     };
-  }, [batchMode]);
+  }, [selectedLeague]);
 
   function setBatchSide(gameId: string, side: "home" | "away", value: string) {
     setBatchScores((prev) => ({
@@ -2093,7 +2127,7 @@ export default function GamesHomeScreen({
 
   useEffect(() => {
     mainScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [selectedDate, selectedLeague, loading]);
+  }, [selectedDate, selectedLeague]);
 
   /**
    * 今日がすべて終了なら翌日へ（手動で今日に戻した直後など、窓内再フェッチなしのケース）。
@@ -2986,6 +3020,28 @@ export default function GamesHomeScreen({
           }
         };
 
+        /** DEV の掲載イメージ。新規1試合の送信直後。本番の予想完了には出さない。 */
+        if (
+          __DEV__ &&
+          !isEditing &&
+          !tutorialActive &&
+          gameId !== TUTORIAL_NBA_GAME_ID
+        ) {
+          afterSponsorContinueRef.current = () => {
+            if (showFirstPostUnit) {
+              setFirstPostUnitOpen(true);
+              return;
+            }
+            if (nextGame && !skipNextModal) {
+              setNextGameAfterPost(nextGame);
+              return;
+            }
+            if (postPrompt) setPostPromptWanted(postPrompt);
+          };
+          setSponsorAfterPostOpen(true);
+          return;
+        }
+
         // 新規投稿の直後だけ通知プリマー（編集・チュートリアルは出さない）
         if (
           !isEditing &&
@@ -3025,6 +3081,7 @@ export default function GamesHomeScreen({
     isPredictModalOpen ||
     nextGameAfterPost != null ||
     firstPostUnitOpen ||
+    sponsorAfterPostOpen ||
     preseasonNoticeGame != null ||
     postPromptWanted != null ||
     postPromptOpen != null;
@@ -3399,34 +3456,11 @@ export default function GamesHomeScreen({
               setBatchMessage(null);
               setBatchMode(true);
             }}
-            style={{
-              marginBottom: 12,
-              borderWidth: 1,
-              borderColor: "rgba(0,245,255,0.7)",
-              paddingVertical: 10,
-              alignItems: "center",
-              flexDirection: "row",
-              justifyContent: "center",
-              gap: 8,
-            }}
+            style={styles.batchEnter}
+            accessibilityRole="button"
           >
-            <Text style={{ color: "#00F5FF", fontWeight: "700", fontSize: 13 }}>
-              {batchCopy.enter}
-            </Text>
-            {!isProUser ? (
-              <Text
-                style={{
-                  color: "#050508",
-                  backgroundColor: "#00F5FF",
-                  fontWeight: "800",
-                  fontSize: 10,
-                  letterSpacing: 1,
-                  paddingHorizontal: 4,
-                }}
-              >
-                PRO
-              </Text>
-            ) : null}
+            <Text style={styles.batchEnterLabel}>{batchCopy.enter}</Text>
+            {!isProUser ? <Text style={styles.batchEnterPro}>PRO</Text> : null}
           </Pressable>
           </Animated.View>
       ) : null}
@@ -3441,6 +3475,9 @@ export default function GamesHomeScreen({
           !showInitialSkeleton && !predictionPaintPending && !error
         }
         cardListProps={cardListProps}
+        showGameCardAds={
+          RESULT_FEED_ADS_ENABLED && !planLoading && !isProUser
+        }
       />
       </View>
       </GestureDetector>
@@ -3504,6 +3541,7 @@ export default function GamesHomeScreen({
         setScoreAway={setScoreAway}
         scoreHome={scoreHome}
         setScoreHome={setScoreHome}
+        teamPpg={teamPpg}
         predictSubmitting={predictSubmitting}
         isEditingPrediction={isEditingPrediction}
         hideWithExitAnimation={predictModalHideAnimated}
@@ -3676,6 +3714,21 @@ export default function GamesHomeScreen({
           tabNavigation.navigate("RankingsTab", { screen: "RankingsHome" });
         }}
       />
+      {__DEV__ ? (
+        <PostPredictSponsorModalNative
+          visible={sponsorAfterPostOpen}
+          onCta={() => {
+            afterSponsorContinueRef.current = null;
+            setSponsorAfterPostOpen(false);
+          }}
+          onClose={() => {
+            const next = afterSponsorContinueRef.current;
+            afterSponsorContinueRef.current = null;
+            setSponsorAfterPostOpen(false);
+            next?.();
+          }}
+        />
+      ) : null}
       <DayCompleteInviteModalNative
         visible={postPromptOpen === "invite"}
         language={language}
@@ -3719,18 +3772,7 @@ export default function GamesHomeScreen({
         />
       ) : null}
       {batchMode && isProUser ? (
-        <View style={styles.batchPredictBackdrop} pointerEvents="box-none">
-          <BlurView
-            intensity={Platform.OS === "android" ? 64 : 28}
-            tint="dark"
-            {...nativeBlurViewExtraProps()}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-          <View style={styles.batchPredictDim} pointerEvents="none" />
-          {Platform.OS === "android" ? (
-            <View style={styles.batchPredictFrost} pointerEvents="none" />
-          ) : null}
+        <View style={styles.batchPredictBackdrop}>
           <ScrollView
             style={styles.batchPredictScroll}
             contentContainerStyle={{
@@ -3741,20 +3783,34 @@ export default function GamesHomeScreen({
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.batchPredictTabs}>
-              <CyberSlantedTabBarNative fill>
-                <CyberSlantedTabNative
-                  label="ALL"
-                  active={!batchPickupOnly}
-                  compact
-                  onPress={() => setBatchPickupOnly(false)}
-                />
-                <CyberSlantedTabNative
-                  label="PICK UP"
-                  active={batchPickupOnly}
-                  compact
-                  onPress={() => setBatchPickupOnly(true)}
-                />
-              </CyberSlantedTabBarNative>
+              <View style={styles.batchPredictTabsFill}>
+                <CyberSlantedTabBarNative fill>
+                  <CyberSlantedTabNative
+                    label="ALL"
+                    active={!batchPickupOnly}
+                    compact
+                    onPress={() => setBatchPickupOnly(false)}
+                  />
+                  <CyberSlantedTabNative
+                    label="PICK UP"
+                    active={batchPickupOnly}
+                    compact
+                    onPress={() => setBatchPickupOnly(true)}
+                  />
+                </CyberSlantedTabBarNative>
+              </View>
+              <Pressable
+                onPress={() => setBatchHelpOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="説明"
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.batchHelpBtn,
+                  pressed ? styles.batchHelpBtnPressed : null,
+                ]}
+              >
+                <CyberHelpMarkNative active={batchHelpOpen} />
+              </Pressable>
             </View>
             <BatchDayEntryNative
               rows={batchEntryRows}
@@ -3781,6 +3837,11 @@ export default function GamesHomeScreen({
               />
             </View>
           </ScrollView>
+          <CyberHelpOverlayNative
+            open={batchHelpOpen}
+            text={batchCopy.help}
+            onClose={() => setBatchHelpOpen(false)}
+          />
         </View>
       ) : null}
       <GamesCalendarSheetNative
@@ -3801,7 +3862,6 @@ export default function GamesHomeScreen({
       />
       <GamesRightEdgeTabsNative
         onOpenStanding={() => navigation.navigate("Standings")}
-        onOpenStats={() => navigation.navigate("LeagueStats", { tab: "team" })}
         onOpenToday={() => navigation.navigate("DailyLeaders")}
         onOpenBuzz={() => navigation.navigate("TradeBuzz")}
         todayUnread={todayUniterzUnread}
@@ -3810,11 +3870,23 @@ export default function GamesHomeScreen({
         hidden={tutorialPhase === "welcome" || (batchMode && isProUser)}
         fadeIn
       />
+      <NbaStatsWindowCoachNative
+        measureTargetId="nav-leaderboards"
+        active
+        language={String(language ?? "en")}
+        seenId="nba-stats-moved-to-nav"
+        centerCard
+        title={language === "ja" ? "STATS はここに移しました" : "STATS moved here"}
+        body={
+          language === "ja"
+            ? "試合一覧の右端からは開けなくなりました。下のナビから開きます。"
+            : "It no longer opens from the edge of the games list. Use the tab below."
+        }
+      />
       {batchMode && isProUser ? (
         <View style={styles.batchPredictBack} pointerEvents="box-none">
-          <ProfileMenuEdgeHandleNative
-            label="BACK"
-            onOpen={() => {
+          <ProfileBackEdgeHandleNative
+            onPress={() => {
               setBatchMessage(null);
               setBatchPickupOnly(false);
               setBatchMode(false);
@@ -3844,6 +3916,7 @@ type GamesMainScrollNativeProps = {
   games: Array<Record<string, unknown>>;
   showGameCards: boolean;
   cardListProps: GameCardListProps;
+  showGameCardAds: boolean;
 };
 
 function GamesListItemSeparator() {
@@ -3852,6 +3925,7 @@ function GamesListItemSeparator() {
 
 const gamesListSepStyles = StyleSheet.create({
   sep: { height: 10 },
+  ad: { marginTop: 10 },
 });
 
 function GamesMainScrollNative({
@@ -3866,6 +3940,7 @@ function GamesMainScrollNative({
   games,
   showGameCards,
   cardListProps,
+  showGameCardAds,
 }: GamesMainScrollNativeProps) {
   const onVisScroll = useScrollVisibilityOnScroll();
   const tutorialPickupGameId = resolveTutorialPickupGameId(games);
@@ -3873,16 +3948,24 @@ function GamesMainScrollNative({
 
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<Record<string, unknown>>) => (
-      <GameCardListRow
-        {...cardListProps}
-        enteringAnimationEnabled={cardListProps.enteringAnimationEnabled ?? true}
-        entranceVariant={cardListProps.entranceVariant ?? "full"}
-        game={item}
-        rowIndex={index}
-        tutorialPickupGameId={tutorialPickupGameId}
-      />
+      <View>
+        <GameCardListRow
+          {...cardListProps}
+          enteringAnimationEnabled={cardListProps.enteringAnimationEnabled ?? true}
+          entranceVariant={cardListProps.entranceVariant ?? "full"}
+          game={item}
+          rowIndex={index}
+          tutorialPickupGameId={tutorialPickupGameId}
+        />
+        {__DEV__ ? <WowDevGamesListInsertNative afterIndex={index} /> : null}
+        {showGameCardAds && shouldInsertResultFeedAdAfter(index) ? (
+          <View style={gamesListSepStyles.ad}>
+            <ResultFeedBannerNative compactSpacing placement="games_list" />
+          </View>
+        ) : null}
+      </View>
     ),
-    [cardListProps, tutorialPickupGameId]
+    [cardListProps, showGameCardAds, tutorialPickupGameId]
   );
 
   return (
@@ -3929,7 +4012,8 @@ function GamesMainScrollNative({
       maxToRenderPerBatch={5}
       windowSize={7}
       updateCellsBatchingPeriod={50}
-      removeClippedSubviews={Platform.OS === "android"}
+      // 画面外の行を捨てると、中のバナーがアンマウントされて広告を取り直す
+      removeClippedSubviews={false}
       ItemSeparatorComponent={GamesListItemSeparator}
     />
   );
@@ -3946,15 +4030,7 @@ const styles = StyleSheet.create({
   batchPredictBackdrop: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 20,
-  },
-  batchPredictDim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor:
-      Platform.OS === "android" ? "rgba(0,0,0,0.72)" : "rgba(0,0,0,0.35)",
-  },
-  batchPredictFrost: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(8,10,18,0.28)",
+    backgroundColor: "#050508",
   },
   batchPredictScroll: {
     flex: 1,
@@ -3972,12 +4048,52 @@ const styles = StyleSheet.create({
   batchPredictTabs: {
     marginHorizontal: 12,
     marginBottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
-  /** まとめて入力中の右端。ぼかしより手前 */
+  batchPredictTabsFill: {
+    flex: 1,
+    minWidth: 0,
+  },
+  batchHelpBtn: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  batchHelpBtnPressed: {
+    opacity: 0.85,
+  },
+  /** まとめて入力中の左端 BACK。ぼかしより手前 */
   batchPredictBack: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 40,
     elevation: 12,
+  },
+  /** 試合一覧の入口。細いシアン枠 */
+  batchEnter: {
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "rgba(0,245,255,0.7)",
+    paddingVertical: 10,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+  },
+  batchEnterLabel: {
+    color: "#00F5FF",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  batchEnterPro: {
+    color: "#050508",
+    backgroundColor: "#00F5FF",
+    fontWeight: "800",
+    fontSize: 10,
+    letterSpacing: 1,
+    paddingHorizontal: 4,
   },
   card: {
     width: "100%",
@@ -4839,7 +4955,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     color: "#ffffff",
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     lineHeight: 20,
     includeFontPadding: false,
@@ -4857,7 +4973,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     color: "rgba(255,255,255,0.7)",
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     lineHeight: 20,
     fontFamily: MATCH_CARD_SCORE_FONT,

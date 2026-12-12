@@ -26,6 +26,7 @@ export type ProfileSideMenuLabels = {
   adsConsent: string;
   commercialLaw: string;
   password: string;
+  email: string;
   notifications: string;
   displaySettings: string;
   themeSettings: string;
@@ -227,6 +228,15 @@ export function profileSideMenuLabels(
       es: "Cambiar contraseña",
       pt: "Alterar senha",
       fr: "Changer le mot de passe",
+    }),
+    email: L(lang, {
+      ja: "メールアドレス変更",
+      en: "Change Email",
+      ko: "이메일 변경",
+      zh: "更改邮箱",
+      es: "Cambiar correo",
+      pt: "Alterar e-mail",
+      fr: "Changer l’e-mail",
     }),
     notifications: L(lang, {
       ja: "通知設定",

@@ -14,6 +14,13 @@ type DocCacheEntry = {
 };
 
 const DOC_TTL_MS = 3 * 60 * 1000;
+/** 終了試合の full は全員同じ集計。ライブ ingest がタグを捨てるまで端末に残す */
+const DOC_SETTLED_TTL_MS = 24 * 60 * 60 * 1000;
+
+function docIsLive(game: Record<string, unknown> | null): boolean {
+  const status = String(game?.status ?? "").toLowerCase();
+  return status.includes("progress") || status === "live";
+}
 const docCache = new Map<string, DocCacheEntry>();
 const docInflight = new Map<string, Promise<DocCacheEntry>>();
 
@@ -36,7 +43,11 @@ function cacheKey(
 }
 
 function asEntry(hit: DocCacheEntry, wantFull: boolean): DocCacheEntry | null {
-  if (Date.now() - hit.at >= DOC_TTL_MS) return null;
+  const ttl =
+    hit.view === "full" && hit.exists && !docIsLive(hit.game)
+      ? DOC_SETTLED_TTL_MS
+      : DOC_TTL_MS;
+  if (Date.now() - hit.at >= ttl) return null;
   if (wantFull && hit.view !== "full") return null;
   return hit;
 }

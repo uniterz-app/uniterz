@@ -23,7 +23,7 @@ import { NBA_PLAYER_ADVANCED_LEADER_METRICS } from "@/lib/predict/nbaPlayerStatL
 import { NBA_PLAYER_COUNT_LEADER_METRIC_IDS } from "@/lib/predict/nbaPlayerCountLeaderMetrics";
 
 const LAST10_WINDOW = 10;
-const LEADER_BOARD_LIMIT = 30;
+const LEADER_BOARD_LIMIT = 50;
 /** ノイズ抑制。開幕直後は 1 でも載せる */
 const MIN_GAMES = 1;
 
@@ -277,6 +277,28 @@ export function buildLast10LeadersFromGameLogs(
   );
 
   // advanced — ログに無いので空
+  const mpgById = new Map<string, number>();
+  for (const agg of aggs) {
+    if (agg.gp <= 0 || !Number.isFinite(agg.min)) continue;
+    mpgById.set(agg.playerId, Math.round((agg.min / agg.gp) * 10) / 10);
+  }
+  for (const id of [
+    "pts",
+    "reb",
+    "oreb",
+    "dreb",
+    "ast",
+    "stl",
+    "blk",
+    "tov",
+    "pf",
+    "fg3m",
+  ] as const) {
+    for (const row of board[id] ?? []) {
+      const mpg = mpgById.get(row.playerId);
+      if (mpg != null) row.mpg = mpg;
+    }
+  }
   return board;
 }
 

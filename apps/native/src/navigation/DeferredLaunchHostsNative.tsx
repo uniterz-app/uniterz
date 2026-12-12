@@ -7,6 +7,7 @@ import SquadBattleLaunchPromptHostNative from "../features/squads/SquadBattleLau
 import ProSkinUnlockLaunchHostNative from "../features/profile/reports/ProSkinUnlockLaunchHostNative";
 import MonthlyBadgeUnlockLaunchHostNative from "../features/profile/MonthlyBadgeUnlockLaunchHostNative";
 import StoreReviewLaunchHostNative from "../features/games/StoreReviewLaunchHostNative";
+import FeatureAskLaunchHostNative from "../features/feedback/FeatureAskLaunchHostNative";
 import UnitEarnLaunchHostNative from "../features/units/UnitEarnLaunchHostNative";
 import SeasonPredictCrowdLaunchHostNative from "../features/games/predict/season/SeasonPredictCrowdLaunchHostNative";
 
@@ -20,6 +21,7 @@ export default function DeferredLaunchHostsNative() {
       <ProSkinUnlockLaunchHostNative />
       <MonthlyBadgeUnlockLaunchHostNative />
       <StoreReviewLaunchHostNative />
+      <FeatureAskLaunchHostNative />
     </>
   );
 }

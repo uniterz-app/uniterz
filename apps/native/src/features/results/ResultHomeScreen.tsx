@@ -15,6 +15,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useFirebaseUser } from "../../auth/FirebaseUserProvider";
 import { useNativeUserPlan } from "../../hooks/useNativeUserPlan";
 import ResultFeedBannerNative from "../ads/ResultFeedBannerNative";
+import { WOW_DEV_INSERT_FORMAT, WowDevListAdNative } from "../games/predict/WowDevListInsertNative";
 import {
   RESULT_FEED_ADS_ENABLED,
   shouldInsertResultFeedAdAfter,
@@ -237,9 +238,6 @@ export default function ResultHomeScreen({
   const { language } = useNativeUserLanguageFromAuth();
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const uid = fUser?.uid ?? null;
-  const { isPro: isProUser, loading: planLoading } = useNativeUserPlan(uid);
-  const showResultFeedAds =
-    RESULT_FEED_ADS_ENABLED && !planLoading && !isProUser;
 
   const t = useMemo(() => {
     const lang = resolveLocalizedLang(language);
@@ -862,6 +860,7 @@ export default function ResultHomeScreen({
                   listEnterIndex={flatIndex}
                   entranceEnabled={entranceArmed}
                   siblingOverlayOpen={detailPostId != null}
+                  compactFace
                   compactSpacing={isLastInSection && !showAd}
                   tutorialTargetId={
                     flatIndex === 0 ? "result-card" : undefined
@@ -873,7 +872,9 @@ export default function ResultHomeScreen({
                     jumpSpotlight?.id === item.id ? jumpSpotlight.play : 0
                   }
                 />
-                {showAd ? (
+                {__DEV__ && WOW_DEV_INSERT_FORMAT !== "off" && flatIndex === 0 ? (
+                  <WowDevListAdNative format="slim" />
+                ) : showAd ? (
                   <ResultFeedBannerNative compactSpacing={isLastInSection} />
                 ) : null}
               </View>
@@ -977,7 +978,8 @@ function ResultSectionListWithVisibility({
       initialNumToRender={4}
       maxToRenderPerBatch={4}
       windowSize={7}
-      removeClippedSubviews={Platform.OS === "android"}
+      // 画面外の行を捨てると、中のバナーがアンマウントされて広告を取り直す
+      removeClippedSubviews={false}
       contentContainerStyle={contentContainerStyle}
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={ListEmptyComponent}
@@ -1404,7 +1406,7 @@ const styles = StyleSheet.create({
   predictedScoreFallback: {
     fontSize: 30,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(255,255,255,0.85)",
     fontFamily: MATCH_CARD_SCORE_FONT,
     textAlign: "center",

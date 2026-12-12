@@ -15,6 +15,7 @@ import {
 } from "@/lib/result/buildResultStatRows";
 
 export type NbaTopScorerResultInfo = {
+  playerId: string;
   playerName: string;
   teamTag: string;
   teamId: string;
@@ -85,6 +86,7 @@ export function resolveNbaTopScorerResultInfo(
   }
 
   return {
+    playerId: pick.playerId,
     playerName: resolvePlayerName(pick, candidates, leaders),
     teamTag: teamTagFromId(pick.teamId),
     teamId: pick.teamId,

@@ -32,6 +32,7 @@ function avg(values: number[]): number {
 export type LeagueHubSeasonGame = {
   homeTeamId: string;
   awayTeamId: string;
+  startMs: number;
   final: boolean;
   homeScore: number | null;
   awayScore: number | null;
@@ -39,22 +40,50 @@ export type LeagueHubSeasonGame = {
   picks: { home: number; away: number } | null;
 };
 
-/** 相手の今の勝率の平均。終わった試合と残り試合を分ける */
+/**
+ * 終わった試合は相手の試合前勝率、残り試合は相手の今の勝率。
+ * 試合前に相手が未出場なら、その試合は平均に入れない。
+ */
 export function buildLeagueHubSchedules(
   games: LeagueHubSeasonGame[],
   winPctByTeam: Map<string, number>
 ): Map<string, LeagueHubTeamSchedule> {
   const acc = new Map<string, { p: number[]; r: number[] }>();
-  const add = (teamId: string, oppId: string, final: boolean) => {
-    const pct = winPctByTeam.get(oppId);
-    if (pct == null) return;
+  const record = new Map<string, { w: number; l: number }>();
+  const add = (teamId: string, pct: number | null, played: boolean) => {
+    if (pct == null || !Number.isFinite(pct)) return;
     const a = acc.get(teamId) ?? { p: [], r: [] };
-    (final ? a.p : a.r).push(pct);
+    (played ? a.p : a.r).push(pct);
     acc.set(teamId, a);
   };
-  for (const g of games) {
-    add(g.homeTeamId, g.awayTeamId, g.final);
-    add(g.awayTeamId, g.homeTeamId, g.final);
+  const pregame = (teamId: string): number | null => {
+    const r = record.get(teamId);
+    if (!r) return null;
+    const n = r.w + r.l;
+    return n > 0 ? r.w / n : null;
+  };
+  const bump = (teamId: string, win: boolean) => {
+    const r = record.get(teamId) ?? { w: 0, l: 0 };
+    if (win) r.w += 1;
+    else r.l += 1;
+    record.set(teamId, r);
+  };
+  for (const g of [...games].sort((a, b) => a.startMs - b.startMs)) {
+    const scored =
+      g.final &&
+      g.homeScore != null &&
+      g.awayScore != null &&
+      g.homeScore !== g.awayScore;
+    if (scored) {
+      add(g.homeTeamId, pregame(g.awayTeamId), true);
+      add(g.awayTeamId, pregame(g.homeTeamId), true);
+      const homeWon = g.homeScore! > g.awayScore!;
+      bump(g.homeTeamId, homeWon);
+      bump(g.awayTeamId, !homeWon);
+    } else if (!g.final) {
+      add(g.homeTeamId, winPctByTeam.get(g.awayTeamId) ?? null, false);
+      add(g.awayTeamId, winPctByTeam.get(g.homeTeamId) ?? null, false);
+    }
   }
   return new Map(
     [...acc].map(([teamId, a]) => [

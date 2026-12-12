@@ -30,6 +30,8 @@ type Props = {
   showWhenSingle?: boolean;
   /** true ならシートを開かず、呼び出し側で切替だけする */
   onActivate?: () => boolean;
+  /** リーグ表の上段。他画面の期間チップはそのまま */
+  large?: boolean;
 };
 
 const SECTION_LABEL = {
@@ -47,6 +49,7 @@ export default function NbaStatsWindowChipsNative({
   filled = false,
   showWhenSingle = false,
   onActivate,
+  large = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   if (windows.length === 0) return null;
@@ -96,6 +99,7 @@ export default function NbaStatsWindowChipsNative({
         }}
         style={[
           styles.trigger,
+          large ? styles.triggerLarge : null,
           { borderColor: accent },
           filled ? { backgroundColor: accent } : null,
         ]}
@@ -103,12 +107,19 @@ export default function NbaStatsWindowChipsNative({
         <Text
           style={[
             styles.triggerLabel,
+            large ? styles.triggerLabelLarge : null,
             { color: filled ? "#050508" : accent },
           ]}
         >
           {nbaStatsWindowChipLabel(value, lang)}
         </Text>
-        <Text style={[styles.chev, { color: filled ? "#050508" : accent }]}>
+        <Text
+          style={[
+            styles.chev,
+            large ? styles.chevLarge : null,
+            { color: filled ? "#050508" : accent },
+          ]}
+        >
           ▾
         </Text>
       </Pressable>
@@ -221,6 +232,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
+  triggerLarge: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
   triggerLabel: {
     fontFamily: METRIC_FONT,
     fontSize: 10,
@@ -228,10 +243,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     textTransform: "uppercase",
   },
+  triggerLabelLarge: {
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
   chev: {
     fontFamily: METRIC_FONT,
     fontSize: 9,
     fontWeight: "700",
+  },
+  chevLarge: {
+    fontSize: 10,
   },
   backdrop: {
     flex: 1,

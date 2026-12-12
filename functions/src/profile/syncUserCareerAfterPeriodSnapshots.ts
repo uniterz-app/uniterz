@@ -10,13 +10,12 @@ import {
   monthLabelJST,
   previousLabel,
   weekStartDateKeyJST,
-  type NbaRankingPeriod,
 } from "../rankings/nbaPeriod";
 import { nbaSeasonKeyFromDateJST } from "../rankings/nbaSeason";
 import { syncUserCareerPeriodRank } from "./syncUserCareer";
 
 function periodStandardSnapshotDocId(
-  period: NbaRankingPeriod,
+  period: "weekly" | "monthly",
   label: string,
   metric: string
 ): string {
@@ -49,7 +48,7 @@ function loadRankEntries(data: {
 }
 
 function seasonKeyFromPeriodLabel(
-  period: NbaRankingPeriod,
+  period: "weekly" | "monthly",
   label: string
 ): string {
   if (period === "monthly") {
@@ -67,7 +66,7 @@ function seasonKeyFromPeriodLabel(
 }
 
 export async function syncUserCareerForPeriod(opts: {
-  period: NbaRankingPeriod;
+  period: "weekly" | "monthly";
   labelKey: string;
   now?: Date;
 }): Promise<{ updated: number }> {

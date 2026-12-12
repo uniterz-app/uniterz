@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   scoreNum: {
     color: "#ffffff",
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     lineHeight: 20,
     includeFontPadding: false,
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   scoreDash: {
     color: "rgba(255,255,255,0.7)",
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     lineHeight: 20,
     fontFamily: MATCH_CARD_SCORE_FONT,

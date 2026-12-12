@@ -9,6 +9,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import Animated from "react-native-reanimated";
+import { DATE_LOCALE, type Language } from "../../../../../lib/i18n/language";
 import { toDateKeyInTimeZone } from "../../utils/date";
 import DayStripChipNative from "./DayStripChipNative";
 import {
@@ -25,6 +26,7 @@ type GamesDayStripNativeProps = {
   dates: Date[];
   selectedDate: Date;
   timeZone: string;
+  language: Language | string;
   onSelect: (date: Date) => void;
   entranceEnabled: boolean;
   reduceMotion: boolean;
@@ -38,6 +40,7 @@ export default function GamesDayStripNative({
   dates,
   selectedDate,
   timeZone,
+  language,
   onSelect,
   entranceEnabled,
   reduceMotion,
@@ -201,6 +204,16 @@ export default function GamesDayStripNative({
         const dayNum = Number(
           new Intl.DateTimeFormat("en-US", { timeZone, day: "numeric" }).format(day)
         );
+        const locale =
+          DATE_LOCALE[language as Language] ?? DATE_LOCALE.en;
+        const weekdayStyle =
+          language === "ja" || language === "zh" || language === "ko"
+            ? "narrow"
+            : "short";
+        const weekday = new Intl.DateTimeFormat(locale, {
+          timeZone,
+          weekday: weekdayStyle,
+        }).format(day);
 
         return (
           <Animated.View
@@ -211,6 +224,7 @@ export default function GamesDayStripNative({
           >
             <DayStripChipNative
               dayNum={dayNum}
+              weekday={weekday}
               selected={selected}
               isToday={isTodayChip}
               onPress={() => handleChipPress(day)}

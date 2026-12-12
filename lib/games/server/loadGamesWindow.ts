@@ -81,6 +81,7 @@ export const NBA_GAMES_WINDOW_FIELDS = [
   "market",
   "marketBias",
   "marketPickCounts",
+  "marginPickCounts",
   "topScorerMarket",
   "predictorCount",
   "pointsSummary.n",

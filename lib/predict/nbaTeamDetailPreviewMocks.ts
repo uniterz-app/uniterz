@@ -46,6 +46,8 @@ export type NbaTeamRecentGame = {
   teamScore: number;
   oppScore: number;
   result: "W" | "L";
+  /** 試合前の相手勝率。相手が未出場、または古い doc には無い */
+  oppWinPct?: number;
   conferenceGame: boolean;
 };
 

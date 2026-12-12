@@ -14,6 +14,7 @@ import { ingestNbaTeamGameLogsFromGames } from "@/lib/nba/ingest/nbaTeamGameLogs
 import { ingestNbaStandingsFromBdl } from "@/lib/nba/ingest/nbaStandingsIngest";
 import { ingestNbaCupStandings } from "@/lib/nba/ingest/nbaCupStandingsIngest";
 import { ingestNbaCupBracket } from "@/lib/nba/ingest/nbaCupBracketIngest";
+
 import { ingestNbaPlayerShotZonesFromBdl } from "@/lib/nba/ingest/nbaPlayerShotZonesIngest";
 import { ingestNbaTeamRostersFromBdl } from "@/lib/nba/ingest/nbaTeamRostersIngest";
 import { ingestNbaPlayerGameLogsFromBdl } from "@/lib/nba/ingest/nbaPlayerGameLogsIngest";

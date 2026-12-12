@@ -1,40 +1,38 @@
 /**
- * リザルトカードのあいだに出すバナー。画面近傍になるまでリクエストしない。
+ * リザルトカードのあいだに出すバナー。
+ * 行がマウントされたらすぐリクエストする（高さ 0 のまま near 待ちすると永遠に飛ばない）。
  * 読み込み失敗・SDK なし・同意不可は枠ごと消す（空箱を残さない）。
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { useNearViewportNative } from "../games/ScrollVisibilityNative";
+import { useIsFocused } from "@react-navigation/native";
+import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import {
   MOBILE_RESULT_CARD_GAP,
   MOBILE_RESULT_CARD_MAX_W,
-  MOBILE_RESULT_LIST_PAD_X,
 } from "../results/resultMobileUiNative";
 import { ensureAdsReadyNative, loadAdsModuleNative } from "./adsConsentNative";
-import { resultFeedBannerUnitId } from "./resultFeedAdPlacementNative";
+import {
+  bannerUnitId,
+  type BannerPlacement,
+} from "./resultFeedAdPlacementNative";
 
-/** インライン適応バナーの上限。カードより低く抑える */
-const BANNER_MAX_H = 100;
+/** 標準バナー。INLINE_ADAPTIVE は在庫が無く no-fill になりやすい */
+const BANNER_H = 50;
 
 export default function ResultFeedBannerNative({
   compactSpacing = false,
+  placement = "result_feed",
 }: {
   compactSpacing?: boolean;
+  placement?: BannerPlacement;
 }) {
-  const hostRef = useRef<View>(null);
-  const { near, onLayout } = useNearViewportNative(hostRef);
-  const screenW = useWindowDimensions().width;
-  const [armed, setArmed] = useState(false);
+  const focused = useIsFocused();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (near) setArmed(true);
-  }, [near]);
-
-  useEffect(() => {
-    if (!armed || failed) return;
+    if (!focused || failed) return;
     let cancelled = false;
     void ensureAdsReadyNative().then((ok) => {
       if (cancelled) return;
@@ -44,7 +42,7 @@ export default function ResultFeedBannerNative({
     return () => {
       cancelled = true;
     };
-  }, [armed, failed]);
+  }, [failed, focused]);
 
   const ads = ready && !failed ? loadAdsModuleNative() : null;
   useEffect(() => {
@@ -53,39 +51,37 @@ export default function ResultFeedBannerNative({
 
   const unitId = useMemo(() => {
     if (!ads) return "";
-    return resultFeedBannerUnitId(ads.TestIds.ADAPTIVE_BANNER);
-  }, [ads]);
+    return bannerUnitId(placement, ads.TestIds.BANNER);
+  }, [ads, placement]);
 
-  const width = Math.max(
-    1,
-    Math.floor(
-      Math.min(MOBILE_RESULT_CARD_MAX_W, screenW - MOBILE_RESULT_LIST_PAD_X * 2)
-    )
-  );
-
-  if (failed) return null;
+  // タブは一度開くと裏に残る。見えていない画面のバナーは広告の自動更新が続く
+  if (!focused || (failed && !__DEV__)) return null;
 
   const Banner = ads?.BannerAd;
-  const size = ads?.BannerAdSize.INLINE_ADAPTIVE_BANNER;
+  const size = ads?.BannerAdSize.BANNER;
+  const showDevFallback = __DEV__ && (failed || !Banner || !size || !unitId);
 
   return (
     <View
-      ref={hostRef}
-      onLayout={onLayout}
+      collapsable={false}
       style={[styles.wrap, compactSpacing ? styles.wrapCompact : null]}
       pointerEvents={loaded ? "auto" : "none"}
     >
-      {loaded ? <Text style={styles.adLabel}>AD</Text> : null}
-      {Banner && size && unitId ? (
+      {loaded || showDevFallback ? <Text style={styles.adLabel}>AD</Text> : null}
+      {showDevFallback ? (
+        <View style={styles.devFallback}>
+          <Text style={styles.devFallbackText}>TEST AD</Text>
+        </View>
+      ) : Banner && size && unitId ? (
         <Banner
           unitId={unitId}
           size={size}
-          width={width}
-          maxHeight={BANNER_MAX_H}
           onAdLoaded={() => setLoaded(true)}
           onAdFailedToLoad={() => setFailed(true)}
         />
-      ) : null}
+      ) : (
+        <View style={styles.slot} />
+      )}
     </View>
   );
 }
@@ -102,6 +98,10 @@ const styles = StyleSheet.create({
   wrapCompact: {
     marginBottom: 0,
   },
+  slot: {
+    width: 320,
+    height: BANNER_H,
+  },
   adLabel: {
     alignSelf: "flex-start",
     marginBottom: 4,
@@ -111,5 +111,20 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1.2,
     color: "rgba(226,232,240,0.55)",
+  },
+  devFallback: {
+    width: "100%",
+    height: 72,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(148,163,184,0.35)",
+    backgroundColor: "rgba(15,23,42,0.55)",
+  },
+  devFallbackText: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+    color: "rgba(226,232,240,0.45)",
   },
 });

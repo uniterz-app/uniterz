@@ -1022,6 +1022,10 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
     viaTradeJa: "2026年 MEM–NOP 取引で放出（元は2025年 TOR–NOP で獲得）",
     viaTradeEn: "Sent out via 2026 MEM–NOP trade (originally acquired via 2025 TOR–NOP)",
   },
+  "nop-2033-2-own-out": {
+    viaTradeJa: "2026年12月 Green–Murray で PHX へ放出",
+    viaTradeEn: "Sent to PHX in the Dec 2026 Green–Murray trade",
+  },
   "nop-2032-2-own": {
     viaTradeJa: "2026年 MEM–NOP スワップ対象",
     viaTradeEn: "Subject to swap via 2026 MEM–NOP trade",
@@ -1331,6 +1335,14 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
   "phx-2033-2-own-out": {
     viaTradeJa: "2026年 PHX–DAL 取引で放出",
     viaTradeEn: "Sent out via 2026 PHX–DAL trade",
+  },
+  "phx-2032-2-swap-nop": {
+    viaTradeJa: "2026年12月 Green–Murray で取得",
+    viaTradeEn: "Acquired in the Dec 2026 Green–Murray trade",
+  },
+  "phx-2033-2-nop": {
+    viaTradeJa: "2026年12月 Green–Murray で取得",
+    viaTradeEn: "Acquired in the Dec 2026 Green–Murray trade",
   },
   "por-2027-2-min": {
     viaTradeJa: "2024年 POR–NYK 取引で獲得",

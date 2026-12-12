@@ -13,7 +13,10 @@ import type { NbaTeamRecentGame, NbaTeamStreak } from "@/lib/predict/nbaTeamDeta
 export type NbaMatchupTrendSource = Pick<
   NbaTeamDetailApiPayload,
   "season" | "gameLog" | "gameLogDetail" | "standingsRow"
->;
+> & {
+  /** 直近10試合の相手の試合前勝率の平均（0–1）。無ければ null */
+  last10OppWinPct?: number | null;
+};
 
 export type NbaTrendWl = { wins: number; losses: number };
 
@@ -41,6 +44,8 @@ export type NbaTrendSide = {
   situation: NbaTrendSituation;
   streak: NbaTeamStreak | null;
   last10: NbaTrendWl | null;
+  /** 直近10試合の相手の今季勝率の平均（0–1）。無ければ null */
+  last10OppWinPct: number | null;
 };
 
 export type NbaMatchupTrend = {
@@ -208,7 +213,22 @@ function side(
     },
     streak: row?.streak && row.streak.count > 0 ? row.streak : null,
     last10: row ? row.last10 : games.length ? wl(games.slice(0, 10)) : null,
+    last10OppWinPct: detail?.last10OppWinPct ?? null,
   };
+}
+
+/** 直近10試合の、試合前の相手勝率の平均。付いていない試合は除く */
+export function averageLast10OpponentWinPct(
+  games: readonly { oppWinPct?: number | null }[]
+): number | null {
+  const pcts: number[] = [];
+  for (const game of games.slice(0, 10)) {
+    const pct = game.oppWinPct;
+    if (pct == null || !Number.isFinite(pct)) continue;
+    pcts.push(pct);
+  }
+  if (pcts.length === 0) return null;
+  return pcts.reduce((sum, pct) => sum + pct, 0) / pcts.length;
 }
 
 export function buildMatchupTrend(input: {

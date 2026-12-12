@@ -4,10 +4,31 @@ import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useFirebaseUser } from "../../../auth/FirebaseUserProvider";
 import { useNativeUserLanguage } from "../../../hooks/useNativeUserLanguage";
-import type { GamesStackParamList } from "../../../navigation/types";
+import type { GamesStackParamList, LeaderboardsStackParamList } from "../../../navigation/types";
 import LeagueStatsHubScreenNative from "../stats/LeagueStatsHubScreenNative";
 import TeamDetailPreviewScreenNative from "../teamDetail/TeamDetailPreviewScreenNative";
 import PlayerDetailPreviewScreenNative from "../playerDetail/PlayerDetailPreviewScreenNative";
+
+/** 下ナビのスタッツ入口。戻るは出さない */
+export function StatsTabHomeWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<LeaderboardsStackParamList>>();
+  const { fUser } = useFirebaseUser();
+  const { language } = useNativeUserLanguage(fUser?.uid);
+  return (
+    <LeagueStatsHubScreenNative
+      language={language === "ja" ? "ja" : "en"}
+      showBack={false}
+      onClose={() => undefined}
+      onSelectTeam={(teamId) =>
+        navigation.navigate("TeamDetailPreview", { teamId })
+      }
+      onSelectPlayer={(playerId) =>
+        navigation.navigate("PlayerDetailPreview", { playerId })
+      }
+    />
+  );
+}
 
 export function LeagueStatsScreenWrapper() {
   const navigation =
@@ -23,7 +44,7 @@ export function LeagueStatsScreenWrapper() {
           ? "player"
           : route.params?.tab === "league"
             ? "league"
-            : "team"
+            : "player"
       }
       onClose={() => navigation.goBack()}
       onSelectTeam={(teamId) =>

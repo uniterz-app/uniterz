@@ -1,7 +1,7 @@
 /**
  * BDL season averages → Player Stat Leaders。
  *
- * - 全選手 averages を取り、資格で絞ってから各チップ上位 30
+ * - 全選手 averages を取り、資格で絞ってから各チップ上位 50
  * - FG% / FT% / 3P% / TS% / eFG% 等: NBA.com Statistical Minimums（決め本数）
  * - counting / その他 Advanced: チーム試合数の 70% 出場
  * - 所属チームは `/nba/v1/stats` のそのシーズン出場分（現役ロスターは使わない）
@@ -42,7 +42,7 @@ import { NBA_PLAYER_COUNT_LEADER_METRIC_IDS } from "@/lib/predict/nbaPlayerCount
 import type { NbaPlayerSeasonMetricsWrite } from "@/lib/nba/playerSeasonMetrics/playerSeasonMetricsTypes";
 
 /** リーグ表チップ: 全選手から資格絞り → ソート後の上位 */
-const LEADER_BOARD_LIMIT = 30;
+const LEADER_BOARD_LIMIT = 50;
 
 type MergedPlayer = {
   ref: BdlPlayerTeamRef;
@@ -1027,6 +1027,27 @@ export async function buildPlayerStatLeadersBundleFromBdl(input: {
   fillAdv("opp_gt15_pct", false, (p) =>
     rate(n(p.defGt15, "gt_15_pct", "fg_pct", "d_fg_pct"))
   );
+
+  const boxWithMpg = [
+    "pts",
+    "reb",
+    "oreb",
+    "dreb",
+    "ast",
+    "stl",
+    "blk",
+    "tov",
+    "pf",
+    "fg3m",
+  ] as const;
+  for (const id of boxWithMpg) {
+    for (const row of season[id] ?? []) {
+      const mpg = playerMetricsAccum.get(row.playerId)?.metrics.min?.value;
+      if (mpg != null && Number.isFinite(mpg)) {
+        row.mpg = Math.round(mpg * 10) / 10;
+      }
+    }
+  }
 
   const playerMetrics: NbaPlayerSeasonMetricsWrite[] = [];
   if (seasonType === "regular") {

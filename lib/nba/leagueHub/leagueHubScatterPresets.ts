@@ -1208,8 +1208,8 @@ export const LEAGUE_HUB_TEAM_SCHEDULE_SOS: LeagueHubScatterPreset<LeagueHubTeamM
   id: "scheduleSos",
   label: { ja: "日程の厳しさ", en: "SCHEDULE" },
   hint: {
-    ja: "右ほどこれまで当たった相手の今の勝率が高い。上ほど自分も勝っている。右上はキツい日程なのに勝っている。",
-    en: "Right = tougher opponents so far (their current win %). Up = more wins. Top right = winning through a hard schedule.",
+    ja: "右ほどこれまで当たった相手の試合前の勝率が高い。上ほど自分も勝っている。右上はキツい日程なのに勝っている。",
+    en: "Right = tougher opponents so far (their win % before each game). Up = more wins. Top right = winning through a hard schedule.",
   },
   x: {
     metric: "scheduleSos",

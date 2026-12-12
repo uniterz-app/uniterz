@@ -117,6 +117,25 @@ export async function userMayAppearInRankings(uid: string): Promise<boolean> {
   return snap.exists;
 }
 
+/** 期間スナップショット書き込み後。一覧 CDN `?g=` を進める */
+export async function bumpNbaRankingSnapshotGeneration(): Promise<{
+  updatedAtMs: number;
+}> {
+  const updatedAtMs = Date.now();
+  await getAdminDb()
+    .collection("cumulative_ranking_snapshots")
+    .doc("_generation")
+    .set(
+      {
+        updatedAt: FieldValue.serverTimestamp(),
+        nba: { updatedAtMs },
+      },
+      { merge: true }
+    );
+  clearRankingSnapshotGenerationMemCache();
+  return { updatedAtMs };
+}
+
 export async function bumpRankingUiGeneration(): Promise<{
   updatedAtMs: number;
 }> {

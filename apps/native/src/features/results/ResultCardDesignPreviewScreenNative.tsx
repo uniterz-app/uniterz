@@ -737,8 +737,7 @@ function UpsetScoreD({
             {upsetValue}
           </Text>
         </View>
-        {/* 左右の高さ揃え用プレースホルダ */}
-        <Text style={styles.splitRelSpacer}> </Text>
+        {compact ? null : <Text style={styles.splitRelSpacer}> </Text>}
       </View>
       <View style={styles.splitRule} />
       <View style={sideStyle}>
@@ -755,7 +754,7 @@ function UpsetScoreD({
           >
             {rel}
           </Text>
-        ) : (
+        ) : compact ? null : (
           <Text style={styles.splitRelSpacer}> </Text>
         )}
       </View>
@@ -1033,7 +1032,7 @@ export function ResultCardDesignFaceNative({
   deferJerseys?: boolean;
   /** 共有キャプチャ中は start（上辺右にロゴをはめ込むため） */
   topLabelAlign?: "center" | "start";
-  /** 余白・文字を一段詰める（プロフィール Result Drop） */
+  /** 余白・文字を一段詰める（リザルト一覧・プロフィール Result Drop） */
   compact?: boolean;
   /** 他ユーザーの投稿（「あなたの予想」ではなく「予想」） */
   othersCall?: boolean;
@@ -1554,7 +1553,7 @@ const styles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 19,
     lineHeight: 28,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(255,255,255,0.95)",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.5,
@@ -1564,7 +1563,7 @@ const styles = StyleSheet.create({
   finalDash: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(255,255,255,0.7)",
   },
   predCaption: {
@@ -1575,7 +1574,7 @@ const styles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 22,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(253,224,71,0.95)",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.5,
@@ -1589,7 +1588,7 @@ const styles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(253,224,71,0.95)",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.4,
@@ -1602,7 +1601,7 @@ const styles = StyleSheet.create({
   predDash: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(253,224,71,0.95)",
   },
 
@@ -1689,7 +1688,7 @@ const styles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 22,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "700",
     includeFontPadding: false,
     paddingTop: 2,
     fontVariant: ["tabular-nums"],
@@ -1855,32 +1854,32 @@ const styles = StyleSheet.create({
 const compactStyles = StyleSheet.create({
   topLeftSlot: { transform: [{ scale: 0.85 }], transformOrigin: "left center" },
   topBadgeSlot: { transform: [{ scale: 0.85 }], transformOrigin: "right center" },
-  pad: { paddingHorizontal: 8, paddingTop: 16, paddingBottom: 6 },
-  layerDivider: { marginTop: 6, marginBottom: 5 },
+  pad: { paddingHorizontal: 8, paddingTop: 14, paddingBottom: 6 },
+  layerDivider: { marginTop: 4, marginBottom: 4 },
   matchRow: { paddingHorizontal: 10 },
-  matchSide: { width: 84, gap: 2, paddingTop: 8 },
+  matchSide: { width: 84, gap: 2, paddingTop: 6 },
   homeAwayLabel: { fontSize: 8 },
   teamNameSlant: { marginTop: 2, fontSize: 12 },
-  matchCenterPending: { paddingTop: 8 },
-  matchCenterLive: { paddingTop: 18 },
-  matchCenterLiveScore: { paddingTop: 4 },
-  finalStatus: { fontSize: 10 },
-  finalScore: { fontSize: 17, lineHeight: 26 },
+  matchCenterPending: { paddingTop: 6 },
+  matchCenterLive: { paddingTop: 16 },
+  matchCenterLiveScore: { paddingTop: 2 },
+  finalStatus: { fontSize: 10, marginBottom: 0 },
+  finalScore: { fontSize: 17, lineHeight: 24 },
   finalDash: { fontSize: 14 },
   predCaption: { fontSize: 9 },
-  predScoreMain: { fontSize: 19, lineHeight: 28 },
-  predScore: { fontSize: 13, lineHeight: 20 },
+  predScoreMain: { fontSize: 19, lineHeight: 26 },
+  predScore: { fontSize: 13, lineHeight: 18 },
   predDash: { fontSize: 11 },
-  biasRoot: { marginBottom: 2 },
-  biasPctHeader: { marginBottom: 3 },
+  biasRoot: { marginBottom: 0 },
+  biasPctHeader: { marginBottom: 2 },
   biasPctHeaderNum: { fontSize: 12 },
   biasSegFace: { height: 8 },
-  statBlock: { gap: 1 },
-  scorerBlock: { paddingVertical: 2 },
+  statBlock: { gap: 0 },
+  scorerBlock: { paddingVertical: 1 },
   scorerLabel: { fontSize: 11, width: 80 },
   scorerName: { fontSize: 11 },
   scorerHitCluster: { width: 80 },
   splitRow: { paddingVertical: 0 },
-  splitSide: { gap: 2, paddingVertical: 1 },
-  splitValue: { fontSize: 19, lineHeight: 28 },
+  splitSide: { gap: 1, paddingVertical: 0 },
+  splitValue: { fontSize: 19, lineHeight: 24 },
 });

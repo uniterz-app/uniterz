@@ -1,12 +1,12 @@
 /**
  * AdMob メディエーションに Meta Audience Network を入れる。
- * invertase GMA 16.5.0 の SDK ピンに合わせる（Android GMA 25.4.0 / iOS GMA 13.5.0）。
+ * invertase GMA 16.3.4 の SDK ピンに合わせる（Android GMA 25.0.0 / iOS GMA 13.1.0）。
+ * 16.5.0 の play-services-ads 25.4.0 は Kotlin 2.3 メタデータで Expo 54（Kotlin 2.1）の Android ビルドが落ちる。
  * `@react-native-google-mobile-ads/facebook` は GMA 17 専用なので使わない。
  *
  * バージョン出典:
- * - Android adapter 6.22.0.1 … Google が GMA 25.4.0 で検証
- * - iOS adapter 6.22.0.0 … CocoaPods が Google-Mobile-Ads-SDK `~> 13.3`（13.5.0 含む）。
- *   6.21.1.1 は `~> 13.3.0`（13.3.x のみ）なので RNGoogleMobileAds 16.5.0 の 13.5.0 ピンと衝突する
+ * - Android adapter 6.21.0.1 … POM が play-services-ads 24.9.0。6.22.0.1 は 25.4.0 固定で Kotlin 2.3 を引き込む
+ * - iOS adapter 6.21.1.0 … GMA 13.0.0 で検証。6.22.0.0 は `~> 13.3` で 16.3.4 の 13.1.0 と衝突する
  */
 const fs = require("fs");
 const path = require("path");
@@ -18,9 +18,18 @@ const {
 } = require("expo/config-plugins");
 
 const MARKER = "withAdMobMetaMediation";
-const ANDROID_DEP = "com.google.ads.mediation:facebook:6.22.0.1";
+const ANDROID_DEP = "com.google.ads.mediation:facebook:6.21.0.1";
+const ANDROID_GMA = "25.0.0";
 const IOS_POD = "GoogleMobileAdsMediationFacebook";
-const IOS_POD_VERSION = "6.22.0.0";
+const IOS_POD_VERSION = "6.21.1.0";
+const GMA_FORCE = `
+    configurations.configureEach {
+        resolutionStrategy {
+            force "com.google.android.gms:play-services-ads:${ANDROID_GMA}"
+            force "com.google.android.gms:play-services-ads-lite:${ANDROID_GMA}"
+        }
+    }
+`;
 
 const PROGUARD = `
 # ${MARKER} Meta Audience Network (AdMob mediation)
@@ -32,16 +41,18 @@ function withAdMobMetaMediation(config) {
   config = withAppBuildGradle(config, (cfg) => {
     if (cfg.modResults.language !== "groovy") return cfg;
     let contents = cfg.modResults.contents;
-    if (contents.includes(ANDROID_DEP) || contents.includes("com.google.ads.mediation:facebook")) {
-      return cfg;
+    if (!contents.includes("com.google.ads.mediation:facebook")) {
+      if (!/dependencies\s*\{/.test(contents)) {
+        throw new Error("[withAdMobMetaMediation] android/app/build.gradle に dependencies がありません");
+      }
+      contents = contents.replace(
+        /dependencies\s*\{/,
+        `dependencies {\n    // ${MARKER}\n    implementation "${ANDROID_DEP}"`
+      );
     }
-    if (!/dependencies\s*\{/.test(contents)) {
-      throw new Error("[withAdMobMetaMediation] android/app/build.gradle に dependencies がありません");
+    if (!contents.includes(`play-services-ads:${ANDROID_GMA}`)) {
+      contents += `\n// ${MARKER} pin GMA (Kotlin 2.1)\n${GMA_FORCE}\n`;
     }
-    contents = contents.replace(
-      /dependencies\s*\{/,
-      `dependencies {\n    // ${MARKER}\n    implementation "${ANDROID_DEP}"`
-    );
     cfg.modResults.contents = contents;
     return cfg;
   });

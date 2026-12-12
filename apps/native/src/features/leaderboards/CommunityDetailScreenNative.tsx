@@ -240,13 +240,13 @@ function LeaveGroupConfirmModalNative({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: "transparent",
+    backgroundColor: "#000000",
   },
   content: {
     paddingHorizontal: 0,
     paddingTop: 0,
     flexGrow: 1,
-    backgroundColor: "transparent",
+    backgroundColor: "#000000",
   },
   signIn: {
     marginTop: 24,

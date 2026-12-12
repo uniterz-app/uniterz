@@ -26,6 +26,7 @@ import {
   DECEMBER_2026_CHRISTMAS_ET_DATE,
   DECEMBER_2026_COMBO_NOTICE_ID,
   DECEMBER_2026_COSTS_DOC,
+  DECEMBER_2026_EVENT_NOTICES,
   DECEMBER_2026_MONTH_KEY,
   DECEMBER_2026_MONTHLY_BODY_JA,
   DECEMBER_2026_NOTICE_TITLE_JA,
@@ -315,7 +316,7 @@ export async function loadChallengeMetrics(
     christmas,
     costs,
     granted,
-    noticeSnap,
+    noticeSnaps,
     proPick,
     tradeBuzz,
   ] = await Promise.all([
@@ -332,7 +333,11 @@ export async function loadChallengeMetrics(
     }),
     loadCosts(db),
     loadGrantedMonthlyUnits(db),
-    db.doc(`announcements/${DECEMBER_2026_CAMPAIGN_ID}`).get(),
+    Promise.all(
+      DECEMBER_2026_EVENT_NOTICES.map((e) =>
+        db.doc(`announcements/${e.id}`).get()
+      )
+    ),
     monthRange
       ? countAdRewards(
           db,
@@ -351,8 +356,20 @@ export async function loadChallengeMetrics(
       : Promise.resolve({ completions: 0, uniqueUids: 0 }),
   ]);
 
-  const noticeData = noticeSnap.exists
-    ? (noticeSnap.data() as { postedAt?: { toMillis?: () => number } })
+  const notices = DECEMBER_2026_EVENT_NOTICES.map((event, i) => {
+    const snap = noticeSnaps[i];
+    const data = snap?.exists ? snap.data() : undefined;
+    return {
+      id: event.id,
+      title: event.title,
+      visible: data?.visible === true,
+      showModal: data?.showModal === true,
+    };
+  });
+  const monthlyNotice = notices.find((n) => n.id === DECEMBER_2026_CAMPAIGN_ID);
+  const monthlySnap = noticeSnaps[0];
+  const monthlyData = monthlySnap?.exists
+    ? (monthlySnap.data() as { postedAt?: { toMillis?: () => number } })
     : null;
 
   return {
@@ -380,12 +397,13 @@ export async function loadChallengeMetrics(
     },
     notice: {
       id: DECEMBER_2026_CAMPAIGN_ID,
-      published: noticeSnap.exists && noticeSnap.data()?.visible === true,
+      published: monthlyNotice?.visible === true,
       publishedAtMs:
-        typeof noticeData?.postedAt?.toMillis === "function"
-          ? noticeData.postedAt.toMillis()
+        typeof monthlyData?.postedAt?.toMillis === "function"
+          ? monthlyData.postedAt.toMillis()
           : null,
     },
+    notices,
   };
 }
 
@@ -461,4 +479,56 @@ export async function hideDecember2026Notice(
   }
   await Promise.all(writes);
   return { id: DECEMBER_2026_CAMPAIGN_ID, hidden: existing.exists };
+}
+
+export async function setDecember2026EventNoticeFlags(
+  db: Firestore,
+  id: string,
+  flags: { visible?: boolean; showModal?: boolean }
+): Promise<{
+  id: string;
+  title: string;
+  visible: boolean;
+  showModal: boolean;
+}> {
+  const event = DECEMBER_2026_EVENT_NOTICES.find((e) => e.id === id);
+  if (!event) {
+    const err = new Error("unknown_event") as Error & { status: number };
+    err.status = 400;
+    throw err;
+  }
+  if (flags.visible === undefined && flags.showModal === undefined) {
+    const err = new Error("missing_flags") as Error & { status: number };
+    err.status = 400;
+    throw err;
+  }
+
+  const ref = db.doc(`announcements/${id}`);
+  const existing = await ref.get();
+  const patch: Record<string, unknown> = {
+    title: event.title,
+    body: event.description,
+    type: "event",
+    league: "all",
+    pinned: true,
+    priority: 10,
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+  if (flags.visible !== undefined) patch.visible = flags.visible;
+  if (flags.showModal !== undefined) patch.showModal = flags.showModal;
+  if (!existing.exists) {
+    patch.visible = flags.visible ?? false;
+    patch.showModal = flags.showModal ?? false;
+    patch.heroImageURL = null;
+    patch.postedAt = FieldValue.serverTimestamp();
+  }
+  await ref.set(patch, { merge: true });
+  const after = await ref.get();
+  const data = after.data() ?? {};
+  return {
+    id,
+    title: event.title,
+    visible: data.visible === true,
+    showModal: data.showModal === true,
+  };
 }

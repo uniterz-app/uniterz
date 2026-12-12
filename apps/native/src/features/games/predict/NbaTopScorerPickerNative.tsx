@@ -26,6 +26,8 @@ import {
 import { useNbaMatchupInjuryReport } from "../../../../../../lib/nba/predict/useNbaMatchupInjuryReport";
 import { getUniterzApiBaseUrl } from "../submitPredictionApi";
 import { matchupTeamUiAccent } from "../../../../../../lib/team-colors";
+import { PlayerFormIconNative, PlayerFormLegendNative } from "../leagueHub/PlayerFormIconNative";
+import { usePlayerFormMapNative } from "../leagueHub/useNbaLeagueHubNative";
 
 const TOP_N = 5;
 const OXANIUM_800 = "Oxanium_800ExtraBold";
@@ -105,6 +107,7 @@ export default function NbaTopScorerPickerNative({
   compact = false,
 }: Props) {
   const t = getGamesTexts(language);
+  const formMap = usePlayerFormMapNative();
   const apiBaseUrl = getUniterzApiBaseUrl();
   const { candidates, loading: candidatesLoading } = useNbaTopScorerCandidates({
     homeTeamId,
@@ -141,7 +144,7 @@ export default function NbaTopScorerPickerNative({
     if (expanded) {
       return sorted.map((row, index) => ({ row, rank: index + 1 }));
     }
-    if (value) {
+    if (compact && value) {
       const index = sorted.findIndex((row) => isSamePick(value, row));
       if (index >= 0) return [{ row: sorted[index], rank: index + 1 }];
     }
@@ -178,6 +181,11 @@ export default function NbaTopScorerPickerNative({
           <Text style={[styles.hint, compact ? styles.hintCompact : null]}>
             {t.nbaTopScorerBonusHint}
           </Text>
+          <PlayerFormLegendNative
+            ja={language === "ja"}
+            style={[styles.hint, compact ? styles.hintCompact : null]}
+            iconSize={11}
+          />
         </View>
         {value ? (
           <Pressable
@@ -260,15 +268,18 @@ export default function NbaTopScorerPickerNative({
                         compact ? styles.playerColCompact : null,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.tdPlayer,
-                          compact ? styles.tdPlayerCompact : null,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {row.name}
-                      </Text>
+                      <View style={styles.nameLine}>
+                        <Text
+                          style={[
+                            styles.tdPlayer,
+                            compact ? styles.tdPlayerCompact : null,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {row.name}
+                        </Text>
+                        <PlayerFormIconNative form={formMap.get(String(row.playerId))} />
+                      </View>
                       {injuryStatus ? (
                         <View style={compact ? styles.injuryChipCompactWrap : null}>
                           <InjuryChip status={injuryStatus} />
@@ -514,7 +525,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: 4,
   },
+  nameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minWidth: 0,
+  },
   tdPlayer: {
+    flexShrink: 1,
     fontFamily: METRIC_FONT,
     color: "#fff",
     fontSize: 13,

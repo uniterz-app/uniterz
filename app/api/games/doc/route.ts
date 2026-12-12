@@ -33,7 +33,7 @@ export async function GET(req: Request) {
         loadPublicGameDoc(getAdminDb(), gameId, { view, includePeers }),
       ["games-doc", gameId, view, includePeers ? "peers" : "nopeers"],
       {
-        revalidate: 120,
+        revalidate: view === "full" ? 60 * 60 * 24 : 120,
         tags: ["games-doc", `games-doc:${gameId}`, "games-window", "games-window:nba"],
       }
     )();
@@ -50,7 +50,9 @@ export async function GET(req: Request) {
       String(payload.game.status ?? "").toLowerCase().includes("progress");
     const cacheControl = live
       ? "public, s-maxage=30, stale-while-revalidate=60"
-      : "public, s-maxage=120, stale-while-revalidate=300";
+      : view === "full"
+        ? "public, s-maxage=86400, stale-while-revalidate=86400"
+        : "public, s-maxage=120, stale-while-revalidate=300";
 
     return NextResponse.json(payload, {
       headers: { "Cache-Control": cacheControl },

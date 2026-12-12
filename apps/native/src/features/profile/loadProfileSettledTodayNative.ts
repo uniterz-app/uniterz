@@ -15,6 +15,7 @@ export async function loadProfileSettledTodayResultPostsNative(
   const wcStage = typeof ctx.wcStage === "string" ? ctx.wcStage : undefined;
   return fetchSettledTodayPostsNative({
     slate: slateDateKey,
+    uid: safeUid,
     wcStage,
   }) as Promise<PostWithMillis[]>;
 }

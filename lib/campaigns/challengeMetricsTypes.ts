@@ -50,4 +50,10 @@ export type ChallengeMetricsPayload = {
     published: boolean;
     publishedAtMs: number | null;
   };
+  notices: Array<{
+    id: string;
+    title: string;
+    visible: boolean;
+    showModal: boolean;
+  }>;
 };

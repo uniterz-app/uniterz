@@ -77,6 +77,7 @@ export function isNbaPeriodFinalForProSkinGrants(
   now: Date = new Date()
 ): boolean {
   const todayKey = dateKeyJST(now);
+  if (period === "cup" || period === "christmas") return false;
   if (period === "weekly") {
     const current = weekStartDateKeyJST(now);
     if (labelKey >= current) return false;

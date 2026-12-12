@@ -88,26 +88,21 @@ export default function AdminChallengeMetricsPage() {
     void load();
   }, [load]);
 
-  const post = async (action: "saveCosts" | "publishNotice") => {
+  const post = async (
+    body: Record<string, unknown>,
+    ok: string
+  ) => {
     setBusy(true);
     setError(null);
     setSaved(null);
     try {
       const next = await adminFetch("/api/admin/challenge-metrics", {
         method: "POST",
-        body: JSON.stringify(
-          action === "saveCosts" ? { action, costs } : { action }
-        ),
+        body: JSON.stringify(body),
       });
       setData(next);
       setCosts(next.physical.costs);
-      setSaved(
-        action === "publishNotice"
-          ? next.published?.created
-            ? "お知らせを掲載しました。アプリ内にすぐ出ます。"
-            : "お知らせを更新しました。"
-          : "実費を保存しました。"
-      );
+      setSaved(ok);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -151,23 +146,78 @@ export default function AdminChallengeMetricsPage() {
             <section className="rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4">
               <h3 className="font-semibold">周知</h3>
               <p className="mt-1 text-sm text-white/65">
-                アプリ内はイベントごとに分ける。いまはまだ出さない。カップは 12/4 から、クリスマスは 12/20 から出す想定。
-                「掲載」は月間お知らせ。YouTube と X は下の文をコピーして使う。
+                起動モーダルとお知らせ一覧は Firestore で出す。ストアビルド不要。出したいときに下のボタン。
+                YouTube と X は文をコピーして使う。
               </p>
-              <p className="mt-2 text-xs text-white/45">
-                お知らせ{" "}
-                {data.notice.published
-                  ? "掲載中"
-                  : "まだ Firestore に無い"}
-              </p>
+              <div className="mt-3 space-y-2">
+                {(data.notices ?? []).map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2"
+                  >
+                    <p className="text-sm">
+                      {row.title}
+                      <span className="ml-2 text-xs text-white/45">
+                        一覧 {row.visible ? "掲載中" : "オフ"} · モーダル{" "}
+                        {row.showModal ? "出している" : "オフ"}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void post(
+                            {
+                              action: "setEventNotice",
+                              id: row.id,
+                              showModal: !row.showModal,
+                            },
+                            row.showModal
+                              ? `${row.title} のモーダルを止めた`
+                              : `${row.title} のモーダルを出した`
+                          )
+                        }
+                        className="rounded-lg bg-cyan-400 px-3 py-1.5 text-xs font-semibold text-black disabled:opacity-50"
+                      >
+                        {row.showModal ? "モーダルを止める" : "モーダルを出す"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void post(
+                            {
+                              action: "setEventNotice",
+                              id: row.id,
+                              visible: !row.visible,
+                            },
+                            row.visible
+                              ? `${row.title} の一覧を外した`
+                              : `${row.title} を一覧に出した`
+                          )
+                        }
+                        className="rounded-lg border border-white/15 px-3 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        {row.visible ? "一覧から外す" : "一覧に出す"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void post("publishNotice")}
-                  className="rounded-lg bg-cyan-400 px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+                  onClick={() =>
+                    void post(
+                      { action: "publishNotice" },
+                      "月間お知らせを一覧に掲載した"
+                    )
+                  }
+                  className="rounded-lg border border-white/15 px-3 py-2 text-sm disabled:opacity-50"
                 >
-                  アプリ内お知らせに掲載
+                  月間を一覧に掲載
                 </button>
                 <button
                   type="button"
@@ -290,7 +340,9 @@ export default function AdminChallengeMetricsPage() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void post("saveCosts")}
+                onClick={() =>
+                  void post({ action: "saveCosts", costs }, "実費を保存しました。")
+                }
                 className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm disabled:opacity-50"
               >
                 実費を保存

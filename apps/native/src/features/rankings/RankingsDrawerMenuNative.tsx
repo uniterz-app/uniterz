@@ -22,9 +22,7 @@ type Props = {
   nbaBoard?: NbaRankingBoard;
   onSelectNbaRegular?: () => void;
   onSelectNbaPlayoffs?: () => void;
-  /** Cup / Christmas イベント期間中だけ出す */
-  onSelectNbaEvent?: () => void;
-  showNbaEvent?: boolean;
+  onSelectNbaEvents?: () => void;
   /** SQUAD BATTLE プレビュー（仮入口） */
   onOpenSquadBattlePreview?: () => void;
 };
@@ -51,8 +49,7 @@ export default function RankingsDrawerMenuNative({
   nbaBoard = "regular",
   onSelectNbaRegular,
   onSelectNbaPlayoffs,
-  onSelectNbaEvent,
-  showNbaEvent = false,
+  onSelectNbaEvents,
   onOpenSquadBattlePreview,
 }: Props) {
   const t = rankingsTexts(language);
@@ -61,9 +58,9 @@ export default function RankingsDrawerMenuNative({
   const regularActive =
     league === "nba" && (nbaBoard === "regular" || nbaBoard === "open");
   const playoffsActive = league === "nba" && nbaBoard === "playoffs";
-  const eventActive = league === "nba" && nbaBoard === "event";
+  const eventsActive = league === "nba" && nbaBoard === "events";
   const showNbaBranch = Boolean(onSelectNbaRegular && onSelectNbaPlayoffs);
-  const showEventBranch = Boolean(showNbaEvent && onSelectNbaEvent);
+  const showEventsBranch = Boolean(onSelectNbaEvents);
 
   return (
     <View style={styles.root}>
@@ -99,7 +96,7 @@ export default function RankingsDrawerMenuNative({
                   {t.nbaBoardRegular}
                 </SideMenuItemButtonNative>
               </BranchRow>
-              <BranchRow last={!showEventBranch}>
+              <BranchRow last={!showEventsBranch}>
                 <SideMenuItemButtonNative
                   icon="trophy-outline"
                   dense
@@ -113,19 +110,19 @@ export default function RankingsDrawerMenuNative({
                   {t.nbaBoardPlayoffs}
                 </SideMenuItemButtonNative>
               </BranchRow>
-              {showEventBranch ? (
+              {showEventsBranch ? (
                 <BranchRow last>
                   <SideMenuItemButtonNative
-                    icon="star-outline"
+                    icon="flag-outline"
                     dense
-                    active={eventActive}
+                    active={eventsActive}
                     labelStyle={{
                       ...SIDE_MENU_LABEL_FONT,
                       textTransform: "uppercase",
                     }}
-                    onPress={() => onSelectNbaEvent?.()}
+                    onPress={() => onSelectNbaEvents?.()}
                   >
-                    {t.nbaBoardEvent}
+                    {t.nbaBoardEvents}
                   </SideMenuItemButtonNative>
                 </BranchRow>
               ) : null}

@@ -8,10 +8,15 @@ import { db } from "../../lib/firebase";
  */
 export async function initNewUserDocNative(
   uid: string,
-  photoURL: string | null | undefined
+  photoURL: string | null | undefined,
+  displayName?: string | null
 ): Promise<void> {
   const ref = doc(db, "users", uid);
-  const profile = { displayName: "", bio: "", photoURL: photoURL ?? "" };
+  const profile = {
+    displayName: displayName?.trim() || "",
+    bio: "",
+    photoURL: photoURL ?? "",
+  };
   try {
     await setDoc(
       ref,

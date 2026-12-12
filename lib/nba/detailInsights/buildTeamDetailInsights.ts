@@ -4,11 +4,7 @@ import type {
   TeamDetailSummary,
 } from "@/lib/nba/detailInsights/detailInsightTypes";
 import { teamFieldValue } from "@/lib/nba/detailInsights/leagueRankUtils";
-import {
-  rankBucket,
-  rankBucketLabelEn,
-  rankBucketLabelJa,
-} from "@/lib/nba/detailInsights/rankBuckets";
+import { rankBucket } from "@/lib/nba/detailInsights/rankBuckets";
 import {
   buildTeamIdentityChips,
   type TeamIdentityInput,
@@ -16,6 +12,7 @@ import {
 import { buildScheduleDifficulty } from "@/lib/nba/detailInsights/buildScheduleDifficulty";
 import type { NbaTeamAceOutRecord } from "@/lib/nba/insights/aceOutRecordTypes";
 import type { NbaLeagueTeamStatRow } from "@/lib/predict/nbaLeagueTeamStatsMocks";
+import type { NbaTeamPositionDefense } from "@/lib/nba/teamGameLog/teamPositionDefense";
 import { formatMetricValue } from "@/lib/predict/nbaLeagueTeamStatsMocks";
 import type {
   NbaTeamDetailPreview,
@@ -27,54 +24,216 @@ export type BuildTeamDetailInsightsInput = {
   last10Row?: NbaLeagueTeamStatRow;
   seasonRows: NbaLeagueTeamStatRow[];
   aceOut?: NbaTeamAceOutRecord | null;
+  /** ポジション別失点。順位 1 は最少 */
+  positionDefense?: NbaTeamPositionDefense | null;
 };
 
-function offenseDefenseSentenceJa(
-  ortgRank: number | undefined,
-  drtgRank: number | undefined
-): string | null {
-  if (ortgRank == null || drtgRank == null) return null;
-  const o = rankBucket(ortgRank);
-  const d = rankBucket(drtgRank);
-  if (!o || !d) return null;
+function extreme(rank: number | null): "hi" | "lo" | null {
+  const bucket = rank == null ? null : rankBucket(rank);
+  if (bucket === "elite") return "hi";
+  if (bucket === "bottom") return "lo";
+  return null;
+}
 
-  if (o === "elite" && d === "bottom") {
-    return "攻撃はリーグ上位だが、守備は下位。";
+function rankDesc(
+  rows: readonly NbaLeagueTeamStatRow[],
+  pick: (row: NbaLeagueTeamStatRow) => number,
+  value: number
+): number {
+  return 1 + rows.filter((row) => pick(row) > value).length;
+}
+
+type DefensePick =
+  | { kind: "paint" | "three"; hard: boolean; score: number }
+  | { kind: "pos"; group: "G" | "F" | "C"; hard: boolean; score: number };
+
+function traitScore(rank: number): { hard: boolean; score: number } | null {
+  if (rank <= 8) return { hard: true, score: 9 - rank };
+  if (rank >= 23) return { hard: false, score: rank - 22 };
+  return null;
+}
+
+function strongestDefense(
+  rows: readonly NbaLeagueTeamStatRow[],
+  row: NbaLeagueTeamStatRow,
+  positionDefense: NbaTeamPositionDefense | null | undefined
+): DefensePick | null {
+  const candidates: DefensePick[] = [];
+  const stats: Array<{ kind: "paint" | "three"; value: number; lowerIsBetter: true }> = [
+    { kind: "paint", value: row.oppPtsPaint ?? 0, lowerIsBetter: true },
+    { kind: "three", value: row.oppFg3Pct ?? 0, lowerIsBetter: true },
+  ];
+  for (const option of stats) {
+    if (!(option.value > 0)) continue;
+    const pick = (item: NbaLeagueTeamStatRow) =>
+      option.kind === "paint" ? (item.oppPtsPaint ?? 0) : (item.oppFg3Pct ?? 0);
+    const fewRank = 1 + rows.filter((item) => pick(item) > 0 && pick(item) < option.value).length;
+    const manyRank = rankDesc(rows, pick, option.value);
+    const few = traitScore(fewRank);
+    const many = traitScore(manyRank);
+    const best = few && many ? (few.score >= many.score ? few : many) : (few ?? many);
+    if (best) candidates.push({ kind: option.kind, hard: best.hard, score: best.score });
   }
-  if (o === "bottom" && d === "elite") {
-    return "守備はリーグ上位だが、攻撃は下位。";
+  for (const group of ["G", "F", "C"] as const) {
+    const cell = positionDefense?.groups[group]?.pts;
+    if (!cell || !(cell.rank > 0)) continue;
+    const trait = traitScore(cell.rank);
+    if (trait) candidates.push({ kind: "pos", group, hard: trait.hard, score: trait.score });
   }
-  if (o === "elite" && d === "elite") {
-    return "攻守ともリーグ上位。";
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0] ?? null;
+}
+
+function defenseSentenceJa(
+  rows: readonly NbaLeagueTeamStatRow[],
+  row: NbaLeagueTeamStatRow,
+  positionDefense: NbaTeamPositionDefense | null | undefined
+): string {
+  const style = strongestDefense(rows, row, positionDefense);
+  if (style?.kind === "paint") {
+    return style.hard ? "守備はペイント内が硬い" : "守備はペイントを割られやすい";
   }
-  if (Math.abs(ortgRank - drtgRank) <= 3) {
-    return "攻守ともリーグ平均付近。";
+  if (style?.kind === "three") {
+    return style.hard ? "守備は3点を打たせにくい" : "守備は3点をよく決められる";
   }
-  return `攻撃は${rankBucketLabelJa(o)}、守備は${rankBucketLabelJa(d)}。`;
+  if (style?.kind === "pos") {
+    const who = style.group === "G" ? "ガード" : style.group === "F" ? "フォワード" : "センター";
+    return style.hard ? `守備は${who}への失点が少ない` : `守備は${who}に点を与えやすい`;
+  }
+  const def = extreme(rankDesc(rows, (item) => -item.drtg, -row.drtg));
+  if (def === "hi") return "守備は失点が少ない";
+  if (def === "lo") return "守備は失点が多い";
+  return "守備は平均的";
+}
+
+function defenseSentenceEn(
+  rows: readonly NbaLeagueTeamStatRow[],
+  row: NbaLeagueTeamStatRow,
+  positionDefense: NbaTeamPositionDefense | null | undefined
+): string {
+  const style = strongestDefense(rows, row, positionDefense);
+  if (style?.kind === "paint") {
+    return style.hard ? "Defense is strong in the paint" : "Defense gives up the paint";
+  }
+  if (style?.kind === "three") {
+    return style.hard ? "Defense limits threes" : "Defense gives up a lot of threes";
+  }
+  if (style?.kind === "pos") {
+    const who = style.group === "G" ? "guards" : style.group === "F" ? "forwards" : "centers";
+    return style.hard ? `Defense limits ${who}` : `Defense gives up points to ${who}`;
+  }
+  const def = extreme(rankDesc(rows, (item) => -item.drtg, -row.drtg));
+  if (def === "hi") return "Defense allows few points";
+  if (def === "lo") return "Defense allows a lot of points";
+  return "Defense is about average";
+}
+
+type MixKind = "three" | "paint" | "fastbreak";
+
+function strongestMix(
+  rows: readonly NbaLeagueTeamStatRow[],
+  row: NbaLeagueTeamStatRow
+): MixKind | null {
+  const options: Array<{ kind: MixKind; value: number }> = [
+    { kind: "three", value: row.pctPts3 ?? 0 },
+    { kind: "paint", value: row.pctPtsPaint ?? 0 },
+    { kind: "fastbreak", value: row.pctPtsFb ?? 0 },
+  ];
+  let best: { kind: MixKind; rank: number } | null = null;
+  for (const option of options) {
+    if (!(option.value > 0)) continue;
+    const rank = rankDesc(
+      rows,
+      (item) =>
+        option.kind === "three"
+          ? (item.pctPts3 ?? 0)
+          : option.kind === "paint"
+            ? (item.pctPtsPaint ?? 0)
+            : (item.pctPtsFb ?? 0),
+      option.value
+    );
+    if (extreme(rank) !== "hi") continue;
+    if (!best || rank < best.rank) best = { kind: option.kind, rank };
+  }
+  return best?.kind ?? null;
+}
+
+function offenseDefenseSentenceJa(
+  rows: readonly NbaLeagueTeamStatRow[],
+  row: NbaLeagueTeamStatRow | undefined,
+  positionDefense: NbaTeamPositionDefense | null | undefined
+): string | null {
+  if (!row || !(row.ortg > 0) || !(row.drtg > 0)) return null;
+  const pace = extreme(rankDesc(rows, (item) => item.pace, row.pace));
+  const off = extreme(rankDesc(rows, (item) => item.ortg, row.ortg));
+  const mix = strongestMix(rows, row);
+
+  const mixJa =
+    mix === "three" ? "3点が多い" : mix === "paint" ? "ペイントが多い" : mix === "fastbreak" ? "速攻が多い" : null;
+
+  let offense: string;
+  if (pace && off) {
+    const paceJa = pace === "hi" ? "速い" : "遅い";
+    const offJa = off === "hi" ? "効率がいい" : "効率が低い";
+    const join = pace === off ? "、" : "が";
+    offense = `攻撃は${paceJa}${join}${offJa}`;
+  } else if (off && mixJa) {
+    offense = off === "hi" ? `攻撃は効率よく${mixJa}` : `攻撃は効率が低く、${mixJa}`;
+  } else if (pace && mixJa) {
+    offense = `攻撃はペースが${pace === "hi" ? "速く" : "遅く"}、${mixJa}`;
+  } else if (off) {
+    offense = off === "hi" ? "攻撃は効率がいい" : "攻撃は効率が低い";
+  } else if (pace) {
+    offense = pace === "hi" ? "攻撃はペースが速い" : "攻撃はペースが遅い";
+  } else if (mixJa) {
+    offense = `攻撃は${mixJa}`;
+  } else {
+    offense = "攻撃は平均的";
+  }
+
+  const defense = defenseSentenceJa(rows, row, positionDefense);
+  return `${offense}。${defense}。`;
 }
 
 function offenseDefenseSentenceEn(
-  ortgRank: number | undefined,
-  drtgRank: number | undefined
+  rows: readonly NbaLeagueTeamStatRow[],
+  row: NbaLeagueTeamStatRow | undefined,
+  positionDefense: NbaTeamPositionDefense | null | undefined
 ): string | null {
-  if (ortgRank == null || drtgRank == null) return null;
-  const o = rankBucket(ortgRank);
-  const d = rankBucket(drtgRank);
-  if (!o || !d) return null;
+  if (!row || !(row.ortg > 0) || !(row.drtg > 0)) return null;
+  const pace = extreme(rankDesc(rows, (item) => item.pace, row.pace));
+  const off = extreme(rankDesc(rows, (item) => item.ortg, row.ortg));
+  const mix = strongestMix(rows, row);
 
-  if (o === "elite" && d === "bottom") {
-    return "Offense is top tier but defense ranks bottom tier.";
+  const mixEn =
+    mix === "three"
+      ? "a lot of threes"
+      : mix === "paint"
+        ? "a lot of paint points"
+        : mix === "fastbreak"
+          ? "a lot of fast-break points"
+          : null;
+
+  let offense: string;
+  if (pace && off) {
+    offense = `Offense is ${pace === "hi" ? "fast" : "slow"} and ${off === "hi" ? "efficient" : "inefficient"}`;
+  } else if (off && mixEn) {
+    offense =
+      off === "hi" ? `Offense is efficient, with ${mixEn}` : `Offense is inefficient, with ${mixEn}`;
+  } else if (pace && mixEn) {
+    offense = `Offense is ${pace === "hi" ? "fast" : "slow"}, with ${mixEn}`;
+  } else if (off) {
+    offense = off === "hi" ? "Offense is efficient" : "Offense is inefficient";
+  } else if (pace) {
+    offense = pace === "hi" ? "Offense is fast" : "Offense is slow";
+  } else if (mixEn) {
+    offense = `Offense has ${mixEn}`;
+  } else {
+    offense = "Offense is about average";
   }
-  if (o === "bottom" && d === "elite") {
-    return "Defense is top tier but offense ranks bottom tier.";
-  }
-  if (o === "elite" && d === "elite") {
-    return "Both offense and defense rank top tier.";
-  }
-  if (Math.abs(ortgRank - drtgRank) <= 3) {
-    return "Balanced near league average on both ends.";
-  }
-  return `Offense is ${rankBucketLabelEn(o)}; defense is ${rankBucketLabelEn(d)}.`;
+
+  const defense = defenseSentenceEn(rows, row, positionDefense);
+  return `${offense}. ${defense}.`;
 }
 
 function buildTeamSummary(input: BuildTeamDetailInsightsInput): TeamDetailSummary | null {
@@ -94,8 +253,8 @@ function buildTeamSummary(input: BuildTeamDetailInsightsInput): TeamDetailSummar
     en.push(`Last 10: ${l10.wins}-${l10.losses}.`);
   }
 
-  const odJa = offenseDefenseSentenceJa(ortg?.leagueRank, drtg?.leagueRank);
-  const odEn = offenseDefenseSentenceEn(ortg?.leagueRank, drtg?.leagueRank);
+  const odJa = offenseDefenseSentenceJa(input.seasonRows, input.seasonRow, input.positionDefense);
+  const odEn = offenseDefenseSentenceEn(input.seasonRows, input.seasonRow, input.positionDefense);
   if (odJa) ja.push(odJa);
   if (odEn) en.push(odEn);
 

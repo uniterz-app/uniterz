@@ -84,6 +84,18 @@ export default function AdminInboxDetailClient({ contactId }: Props) {
         <p className="text-xs text-white/45">
           {formatAdminInboxDate(row.createdAtMs, isJa ? "ja" : "en")}
         </p>
+        <label className="mt-2 flex items-center gap-2 text-sm text-white">
+          <input
+            type="checkbox"
+            checked={row.handled}
+            onChange={() => {
+              const next = !row.handled;
+              setRow({ ...row, handled: next });
+              void updateDoc(doc(db, "contacts", contactId), { handled: next });
+            }}
+          />
+          {isJa ? "対応した" : "Handled"}
+        </label>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">

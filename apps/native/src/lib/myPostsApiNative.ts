@@ -99,13 +99,28 @@ export async function fetchRecentWinFlagsNative(
 
 export async function fetchSettledTodayPostsNative(input: {
   slate: string;
+  uid?: string;
   wcStage?: string;
 }): Promise<PostWithMillis[]> {
   const q = new URLSearchParams({
     view: "settledToday",
     slate: input.slate,
   });
+  if (input.uid) q.set("uid", input.uid);
   if (input.wcStage) q.set("wcStage", input.wcStage);
+  const json = await getJson(`/api/me/posts?${q.toString()}`);
+  return Array.isArray(json.posts) ? (json.posts as PostWithMillis[]) : [];
+}
+
+export async function fetchLiveLockedPostsNative(input: {
+  slate: string;
+  uid?: string;
+}): Promise<PostWithMillis[]> {
+  const q = new URLSearchParams({
+    view: "liveLocked",
+    slate: input.slate,
+  });
+  if (input.uid) q.set("uid", input.uid);
   const json = await getJson(`/api/me/posts?${q.toString()}`);
   return Array.isArray(json.posts) ? (json.posts as PostWithMillis[]) : [];
 }

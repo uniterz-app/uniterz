@@ -7,6 +7,7 @@ import {
   loadChallengeMetrics,
   publishDecember2026Notice,
   saveChallengeCosts,
+  setDecember2026EventNoticeFlags,
 } from "@/lib/campaigns/loadChallengeMetrics";
 import {
   DECEMBER_2026_X_COPY_JA,
@@ -43,15 +44,39 @@ export async function GET(req: Request) {
   }
 }
 
-/** POST { action: "saveCosts" | "publishNotice", costs? } */
+/** POST { action: "saveCosts" | "publishNotice" | "setEventNotice", costs?, id?, visible?, showModal? } */
 export async function POST(req: Request) {
   try {
     await requireAdminUid(req);
     const body = (await req.json().catch(() => ({}))) as {
       action?: string;
       costs?: Record<string, unknown>;
+      id?: string;
+      visible?: boolean;
+      showModal?: boolean;
     };
     const db = getAdminDb();
+    if (body.action === "setEventNotice") {
+      if (typeof body.id !== "string" || !body.id) {
+        return NextResponse.json(
+          { ok: false, error: "missing_id" },
+          { status: 400 }
+        );
+      }
+      await setDecember2026EventNoticeFlags(db, body.id, {
+        visible: typeof body.visible === "boolean" ? body.visible : undefined,
+        showModal:
+          typeof body.showModal === "boolean" ? body.showModal : undefined,
+      });
+      const data = await loadChallengeMetrics(db);
+      return NextResponse.json({
+        ...data,
+        copy: {
+          youtubeJa: DECEMBER_2026_YOUTUBE_COPY_JA,
+          xJa: DECEMBER_2026_X_COPY_JA,
+        },
+      });
+    }
     if (body.action === "publishNotice") {
       const published = await publishDecember2026Notice(db);
       const data = await loadChallengeMetrics(db);

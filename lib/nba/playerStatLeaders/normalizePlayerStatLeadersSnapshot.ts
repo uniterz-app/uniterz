@@ -24,7 +24,14 @@ type CompactPlayer = {
 };
 
 /** Firestore はネスト配列不可のため map で保存。レガシー tuple も読む。m / a = 成功率の行の成功数 / 試投数 */
-type CompactEntry = { p: string; g: number; v: number; m?: number; a?: number };
+type CompactEntry = {
+  p: string;
+  g: number;
+  v: number;
+  m?: number;
+  a?: number;
+  mpg?: number;
+};
 
 function finiteOrUndef(v: unknown): number | undefined {
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
@@ -72,7 +79,15 @@ function parseEntry(raw: unknown): CompactEntry | null {
   if (!p || !Number.isFinite(g) || !Number.isFinite(v)) return null;
   const m = finiteOrUndef(o.m);
   const a = finiteOrUndef(o.a);
-  return { p, g, v, ...(m != null ? { m } : {}), ...(a != null ? { a } : {}) };
+  const mpg = finiteOrUndef(o.mpg);
+  return {
+    p,
+    g,
+    v,
+    ...(m != null ? { m } : {}),
+    ...(a != null ? { a } : {}),
+    ...(mpg != null ? { mpg } : {}),
+  };
 }
 
 function parseBoard(
@@ -98,6 +113,7 @@ function parseBoard(
         value: entry.v,
         ...(entry.m != null ? { made: entry.m } : {}),
         ...(entry.a != null ? { att: entry.a } : {}),
+        ...(entry.mpg != null ? { mpg: entry.mpg } : {}),
       });
     }
     out[metric as NbaPlayerLeaderMetricId] = rows;
@@ -147,6 +163,7 @@ function compactBoard(
       v: r.value,
       ...(finiteOrUndef(r.made) != null ? { m: r.made } : {}),
       ...(finiteOrUndef(r.att) != null ? { a: r.att } : {}),
+      ...(finiteOrUndef(r.mpg) != null ? { mpg: r.mpg } : {}),
     }));
   }
   return out;

@@ -47,6 +47,7 @@ import {
 } from "./nbaAskHowTheyPlay";
 import { getTeamHowTheyPlay } from "@/lib/predict/nbaTeamDetailHowTheyPlay";
 import { getNbaTeamDraftCapital } from "@/lib/nba/draftPicks/nbaDraftCapitalData";
+import { loadNbaDraftCapital } from "@/lib/nba/draftPicks/nbaDraftCapitalStore";
 import {
   LEAGUE_HUB_PLAYER_SCATTER_PRESETS,
   LEAGUE_HUB_TEAM_ATTACK,
@@ -1679,10 +1680,11 @@ async function teamPositionDefense(ctx: NbaAskNbaContext, teamId: string, intent
   );
 }
 
-/** 今後 7 年のドラフト指名権（アプリのチーム詳細と同じデータ） */
-function teamDraftPicks(ctx: NbaAskNbaContext, teamId: string): NbaAskAnswer {
+/** 今後 7 年のドラフト指名権（アプリのチーム詳細と同じデータ。Firestore があればそちら） */
+async function teamDraftPicks(ctx: NbaAskNbaContext, teamId: string): Promise<NbaAskAnswer> {
   const lang = ctx.language;
-  const d = getNbaTeamDraftCapital(teamId);
+  const remote = await loadNbaDraftCapital(ctx.db, teamId);
+  const d = remote ?? getNbaTeamDraftCapital(teamId);
   const s = d.summary;
   const first = d.years[0]?.year;
   const last = d.years[d.years.length - 1]?.year;
@@ -2719,6 +2721,12 @@ export async function answerNbaAskQuery(ctx: NbaAskNbaContext, input: NbaAskInte
         );
       case "team_payroll":
         return teamPayroll(ctx, t.teamId);
+      case "team_draft_picks":
+        return withView(teamDraftPicks(ctx, t.teamId), tv("draft_picks"));
+      case "team_splits":
+        return teamSplits(ctx, t.teamId, intent);
+      case "team_position_defense":
+        return teamPositionDefense(ctx, t.teamId, intent);
       case "team_draft_picks":
         return withView(Promise.resolve(teamDraftPicks(ctx, t.teamId)), tv("draft_picks"));
       case "team_splits":

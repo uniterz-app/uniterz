@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { eventModalQueueAt } from "../../../../../lib/events/syntheticEventNotices";
+import { loadRemoteEventModalQueue } from "../../../../../lib/events/loadRemoteEventModalQueue";
 import type { EventNoticeContent } from "../../../../../lib/events/eventNoticeTypes";
 import {
   loadAnnouncementReadIdsFor,
@@ -30,7 +30,8 @@ export default function EventGateNative({ uid }: { uid: string }) {
 
     const pick = async () => {
       if (await readFirstRunSetupPendingNative(uid)) return;
-      const queue = eventModalQueueAt();
+      const queue = await loadRemoteEventModalQueue(db);
+      if (cancelled) return;
       if (queue.length === 0) {
         setEvent(null);
         return;

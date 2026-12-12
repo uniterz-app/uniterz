@@ -11,24 +11,24 @@ export function rankingPeriodCalendarNote(
   const lang = resolveLocalizedLang(language);
   if (period === "cup") {
     return L(lang, {
-      ja: "NBAカップ ノックアウトステージのピックアップ試合。",
-      en: "NBA Cup knockout Pickup games.",
-      ko: "NBA 컵 녹아웃 Pickup 경기.",
-      zh: "NBA杯淘汰赛 Pickup 场次。",
-      es: "Partidos Pickup del knockout de la NBA Cup.",
-      pt: "Jogos Pickup do knockout da NBA Cup.",
-      fr: "Matchs Pickup du knockout NBA Cup.",
+      ja: "NBAカップ ノックアウトの試合だけです。",
+      en: "NBA Cup knockout games only.",
+      ko: "NBA 컵 녹아웃 경기만 집계합니다.",
+      zh: "只计 NBA 杯淘汰赛。",
+      es: "Solo partidos de knockout de NBA Cup.",
+      pt: "Só jogos de knockout da NBA Cup.",
+      fr: "Uniquement les matchs knockout de la NBA Cup.",
     });
   }
   if (period === "christmas") {
     return L(lang, {
-      ja: "クリスマス試合日（米国東部）のピックアップ。",
-      en: "Christmas Day Pickup games (US Eastern).",
-      ko: "크리스마스 경기일(미국 동부) Pickup.",
-      zh: "圣诞节（美东）Pickup 场次。",
-      es: "Pickup del Día de Navidad (Este de EE. UU.).",
-      pt: "Pickup do Dia de Natal (Leste dos EUA).",
-      fr: "Pickup du jour de Noël (Est US).",
+      ja: "クリスマスゲームだけです。",
+      en: "Christmas games only.",
+      ko: "크리스마스 경기만 집계합니다.",
+      zh: "只计圣诞大战。",
+      es: "Solo partidos de Navidad.",
+      pt: "Só jogos de Natal.",
+      fr: "Uniquement les matchs de Noël.",
     });
   }
   if (period === "weekly") {

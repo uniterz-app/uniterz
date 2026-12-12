@@ -16,7 +16,10 @@ import { loadTeamGameLog } from "@/lib/nba/teamGameLog/loadTeamGameLog";
 import { loadTeamGameLogDetail } from "@/lib/nba/teamGameLog/loadTeamGameLogDetail";
 import { loadNbaConferenceStandings } from "@/lib/nba/standings/loadNbaConferenceStandings";
 import { findNbaConferenceStandingsRow } from "@/lib/nba/standings/findNbaConferenceStandingsRow";
-import type { NbaMatchupTrendSource } from "@/lib/nba/predict/buildMatchupTrend";
+import {
+  averageLast10OpponentWinPct,
+  type NbaMatchupTrendSource,
+} from "@/lib/nba/predict/buildMatchupTrend";
 import { loadLeagueTeamStatsSnapshot } from "@/lib/nba/leagueTeamStats/loadLeagueTeamStatsSnapshot";
 import { enrichLeagueTeamStatsBundle } from "@/lib/predict/nbaLeagueTeamStatsMocks";
 import { buildMatchupTeamStatsBundle } from "@/lib/nba/predict/buildMatchupTeamStatsBundle";
@@ -178,6 +181,7 @@ export async function loadMatchupDetailBundle(
       standingsPayload.board,
       homeTeamId
     ),
+    last10OppWinPct: averageLast10OpponentWinPct(homeLogDetail.detail?.games ?? []),
   };
   const trendAway: NbaMatchupTrendSource = {
     season: formSeason,
@@ -187,6 +191,7 @@ export async function loadMatchupDetailBundle(
       standingsPayload.board,
       awayTeamId
     ),
+    last10OppWinPct: averageLast10OpponentWinPct(awayLogDetail.detail?.games ?? []),
   };
 
   return {

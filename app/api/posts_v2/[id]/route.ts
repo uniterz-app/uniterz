@@ -28,6 +28,12 @@ import {
   readLiveMarketCounts,
   swapLiveMarketSide,
 } from "@/lib/predict/liveGameMarket";
+import {
+  applyMarginPickDelta,
+  marginPickSlotFromPrediction,
+  marginPickSlotKey,
+  readMarginPickCounts,
+} from "@/lib/predict/marginPickCounts";
 import { recomputeReferralActivePredictDays } from "@/lib/referral/recomputeReferralActivePredictDays";
 
 /* ========= 認証 ========= */
@@ -287,25 +293,42 @@ export async function PATCH(req: NextRequest, ctx: any) {
         (data.prediction as { winner?: unknown } | undefined)?.winner
       );
       const nextSide = parseMarketSide(prediction.winner);
+      const prevMargin = marginPickSlotFromPrediction(data.prediction);
+      const nextMargin = marginPickSlotFromPrediction(prediction);
       const gameId =
         typeof data.gameId === "string" ? data.gameId.trim() : "";
-      if (gameId && prevSide && nextSide && prevSide !== nextSide) {
+      const sideChanged = Boolean(gameId && prevSide && nextSide && prevSide !== nextSide);
+      const marginChanged = Boolean(
+        gameId && marginPickSlotKey(prevMargin) !== marginPickSlotKey(nextMargin)
+      );
+      if (sideChanged || marginChanged) {
         try {
           const gameRef = getAdminDb().collection("games").doc(gameId);
           await getAdminDb().runTransaction(async (tx) => {
             const gameSnap = await tx.get(gameRef);
             const gameData = (gameSnap.data() ?? {}) as Record<string, unknown>;
-            const patch = swapLiveMarketSide(
-              readLiveMarketCounts(gameData),
-              prevSide,
-              nextSide
-            );
+            const patch =
+              sideChanged && prevSide && nextSide
+                ? swapLiveMarketSide(readLiveMarketCounts(gameData), prevSide, nextSide)
+                : null;
+            let marginPickCounts = readMarginPickCounts(gameData);
+            if (marginPickSlotKey(prevMargin) !== marginPickSlotKey(nextMargin)) {
+              marginPickCounts = applyMarginPickDelta(marginPickCounts, prevMargin, -1);
+              marginPickCounts = applyMarginPickDelta(marginPickCounts, nextMargin, 1);
+            }
             tx.set(
               gameRef,
               {
-                marketPickCounts: patch.marketPickCounts,
-                market: patch.market,
-                marketBias: patch.marketBias,
+                ...(patch
+                  ? {
+                      marketPickCounts: patch.marketPickCounts,
+                      market: patch.market,
+                      marketBias: patch.marketBias,
+                    }
+                  : {}),
+                ...(marginPickSlotKey(prevMargin) !== marginPickSlotKey(nextMargin)
+                  ? { marginPickCounts }
+                  : {}),
               },
               { merge: true }
             );
@@ -365,6 +388,11 @@ export async function DELETE(req: NextRequest, ctx: any) {
           const patch = side
             ? applyLiveMarketDelta(readLiveMarketCounts(gameData), side, -1)
             : null;
+          const marginPickCounts = applyMarginPickDelta(
+            readMarginPickCounts(gameData),
+            marginPickSlotFromPrediction(data.prediction),
+            -1
+          );
           tx.set(
             predictorsRef,
             { uids: FieldValue.arrayRemove(uid) },
@@ -377,6 +405,7 @@ export async function DELETE(req: NextRequest, ctx: any) {
                 ? { predictorUids: FieldValue.arrayRemove(uid) }
                 : {}),
               predictorCount: Math.max(0, prevCount - 1),
+              marginPickCounts,
               ...(patch
                 ? {
                     marketPickCounts: patch.marketPickCounts,

@@ -1,115 +1,71 @@
 /**
- * NBA Cup ノックアウト／クリスマスのユーザーランキング期間。
- * Functions `functions/src/rankings/nbaCupPeriod.ts` と同期。
+ * NBA Cup ノックアウトのユーザーランキング期間。
+ * 対象は東部の試合日だけ（12/6–7・10 のレギュラーは含めない）。
+ * functions/src/rankings/nbaCupPeriod.ts と定義を同期すること。
  */
-import { nbaCupKnockoutEtGameDates } from "@/lib/nba/nbaCupKnockoutPeriod";
+import { GAME_SCHEDULE_SEASON } from "@/lib/games/gameScheduleSeason";
+import {
+  NBA_CUP_KNOCKOUT_BY_SEASON,
+  nbaCupKnockoutEtGameDates,
+} from "@/lib/nba/nbaCupKnockoutPeriod";
 import {
   addDaysToDateKey,
   rankingPeriodTodayKey,
 } from "@/lib/rankings/rankingPeriodClock";
 
-/** 2026-27 ノックアウトの期間ラベル（スナップショット doc と一致） */
-export const NBA_CUP_RANKING_LABEL_2026_27 = "2026-12-ko";
+export const NBA_CUP_RANKING_PERIOD = "cup" as const;
 
-export function nbaCupRankingLabel(): string {
-  return NBA_CUP_RANKING_LABEL_2026_27;
+/** スナップショット label。例: 2026-12-ko */
+export function nbaCupRankingLabel(
+  season: string = GAME_SCHEDULE_SEASON
+): string {
+  const cfg = NBA_CUP_KNOCKOUT_BY_SEASON[season];
+  if (!cfg?.etStartDate) return `${season}-ko`;
+  return `${cfg.etStartDate.slice(0, 7)}-ko`;
 }
 
-export function isNbaCupKnockoutEtDate(dateKey: string): boolean {
-  return nbaCupKnockoutEtGameDates().includes(dateKey);
+export function isNbaCupRankingLabel(label: string): boolean {
+  return /^\d{4}-\d{2}-ko$/.test(label);
 }
 
-/** サイドメニュー EVENT / Cup タブの表示窓（初戦 −8 日〜最終戦 +21 日・東部暦） */
+export function nbaCupKnockoutConfigForLabel(label: string): {
+  season: string;
+  etStartDate: string;
+  etEndDate: string;
+  etGameDates: readonly string[];
+} | null {
+  for (const [season, cfg] of Object.entries(NBA_CUP_KNOCKOUT_BY_SEASON)) {
+    if (nbaCupRankingLabel(season) === label) {
+      return { season, ...cfg };
+    }
+  }
+  return null;
+}
+
+export function nbaCupRankingEtGameDatesForLabel(
+  label: string
+): readonly string[] {
+  return (
+    nbaCupKnockoutConfigForLabel(label)?.etGameDates ??
+    nbaCupKnockoutEtGameDates()
+  );
+}
+
+/**
+ * CUP / Events を出す期間: 初戦の 8 日前〜最終戦の 21 日後（東部）。
+ * 7 日前だけだと東部 11/27 0:00 まで隠れ、日本時間の 11/27 朝に出ない。
+ * 2026-27 なら東部 11/26〜1/1（日本時間は 11/27 朝から）。
+ */
 export function isNbaCupRankingTabVisible(now: Date = new Date()): boolean {
   const dates = nbaCupKnockoutEtGameDates();
   const first = dates[0];
   const last = dates[dates.length - 1];
   if (!first || !last) return false;
   const today = rankingPeriodTodayKey(now);
-  return (
-    today >= addDaysToDateKey(first, -8) && today <= addDaysToDateKey(last, 21)
-  );
+  return today >= addDaysToDateKey(first, -8) && today <= addDaysToDateKey(last, 21);
 }
 
+/** スナップショットを書く期間（タブと同じ窓） */
 export function shouldBuildNbaCupRanking(now: Date = new Date()): boolean {
   return isNbaCupRankingTabVisible(now);
-}
-
-export const NBA_CHRISTMAS_ET_DATE_2026 = "2026-12-25";
-
-export function isNbaChristmasEtDate(dateKey: string): boolean {
-  return dateKey === NBA_CHRISTMAS_ET_DATE_2026;
-}
-
-/** クリスマス EVENT タブの表示窓（当日 −7 日〜 +14 日・東部暦） */
-export function isNbaChristmasRankingTabVisible(
-  now: Date = new Date()
-): boolean {
-  const today = rankingPeriodTodayKey(now);
-  return (
-    today >= addDaysToDateKey(NBA_CHRISTMAS_ET_DATE_2026, -7) &&
-    today <= addDaysToDateKey(NBA_CHRISTMAS_ET_DATE_2026, 14)
-  );
-}
-
-export function shouldBuildNbaChristmasRanking(now: Date = new Date()): boolean {
-  return isNbaChristmasRankingTabVisible(now);
-}
-
-/** EVENT メニュー自体を出すか（Cup か Christmas のどちらか） */
-export function isNbaEventRankingBoardVisible(now: Date = new Date()): boolean {
-  return (
-    isNbaCupRankingTabVisible(now) || isNbaChristmasRankingTabVisible(now)
-  );
-}
-
-export function christmasRangeForNow(now: Date = new Date()): {
-  period: "christmas";
-  startKey: string;
-  endKey: string;
-  labelKey: string;
-  dateKeys: readonly string[];
-} {
-  const todayKey = rankingPeriodTodayKey(now);
-  const date = NBA_CHRISTMAS_ET_DATE_2026;
-  const counted = date <= todayKey ? [date] : [];
-  const endKey = date < todayKey ? date : todayKey;
-  return {
-    period: "christmas",
-    startKey: date,
-    endKey,
-    labelKey: date,
-    dateKeys: counted,
-  };
-}
-
-export function cupRangeForNow(now: Date = new Date()): {
-  period: "cup";
-  startKey: string;
-  endKey: string;
-  labelKey: string;
-  dateKeys: readonly string[];
-} {
-  const todayKey = rankingPeriodTodayKey(now);
-  const etDates = nbaCupKnockoutEtGameDates();
-  const counted = etDates.filter((d) => d <= todayKey);
-  const first = etDates[0] ?? nbaCupRankingLabel();
-  const last = etDates[etDates.length - 1] ?? first;
-  const endKey = last < todayKey ? last : todayKey;
-  return {
-    period: "cup",
-    startKey: first,
-    endKey,
-    labelKey: nbaCupRankingLabel(),
-    dateKeys: counted,
-  };
-}
-
-/** EVENT ボードで最初に選ぶ期間 */
-export function defaultNbaEventRankingPeriod(
-  now: Date = new Date()
-): "cup" | "christmas" | null {
-  if (isNbaCupRankingTabVisible(now)) return "cup";
-  if (isNbaChristmasRankingTabVisible(now)) return "christmas";
-  return null;
 }

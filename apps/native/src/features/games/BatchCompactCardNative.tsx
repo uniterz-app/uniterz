@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1.2,
+    borderWidth: 0.8,
     backgroundColor: "transparent",
     gap: 6,
     paddingHorizontal: 12,

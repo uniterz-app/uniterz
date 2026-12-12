@@ -228,6 +228,9 @@ export function useNbaPlayerDetailLiveOverlay(options: Options): {
     } else if (bundle.roster.averagesSeasonKey) {
       next = { ...next, asOfLabel: bundle.roster.averagesSeasonKey };
     }
+    if (bundle.nameKana) {
+      next = { ...next, nameKanaJa: bundle.nameKana };
+    }
     return next;
   }, [base, playerId, bundle, leaders, skipLiveFetch]);
 

@@ -18,6 +18,7 @@ type OpenSeasonResult = {
   byMetric: Record<string, BulkMetricPayload>;
   proRequired: boolean;
   snapshotGeneration: string | null;
+  loadFailed: boolean;
 };
 
 const OPEN_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
@@ -36,6 +37,7 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
     {}
   );
   const [proRequired, setProRequired] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => setUid(u?.uid ?? null));
@@ -60,6 +62,7 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
         byMetric: {},
         proRequired: false,
         snapshotGeneration: null,
+        loadFailed: false,
       };
     }
 
@@ -88,6 +91,7 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
               byMetric: {},
               proRequired: false,
               snapshotGeneration: null,
+              loadFailed: true,
             };
           }
           const token = await auth.currentUser?.getIdToken().catch(() => null);
@@ -117,6 +121,7 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
               byMetric: {},
               proRequired: true,
               snapshotGeneration: null,
+              loadFailed: false,
             };
           }
           if (!res.ok || !json?.ok) {
@@ -124,18 +129,21 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
               byMetric: {},
               proRequired: false,
               snapshotGeneration: null,
+              loadFailed: false,
             };
           }
           return {
             byMetric: json.byMetric ?? {},
             proRequired: false,
             snapshotGeneration: generation,
+            loadFailed: false,
           };
         } catch {
           return {
             byMetric: {},
             proRequired: false,
             snapshotGeneration: null,
+            loadFailed: true,
           };
         }
       })().finally(() => {
@@ -163,6 +171,7 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
       if (cancelled) return;
       setByMetric(value.byMetric);
       setProRequired(value.proRequired);
+      setLoadFailed(value.loadFailed);
       setListReady(true);
     })();
     return () => {
@@ -182,5 +191,6 @@ export function useNativeOpenSeasonRankingsBulk(enabled: boolean) {
     myMetricValueDeltas: null as null,
     ensureMetric,
     proRequired,
+    loadFailed: enabled ? loadFailed : false,
   };
 }

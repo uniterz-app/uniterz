@@ -4,7 +4,7 @@ import { useFonts, loadAsync as loadFontsAsync } from "expo-font";
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Oxanium_600SemiBold, Oxanium_700Bold, Oxanium_800ExtraBold } from "@expo-google-fonts/oxanium";
 import { BebasNeue_400Regular } from "@expo-google-fonts/bebas-neue";
-import { Montserrat_900Black_Italic } from "@expo-google-fonts/montserrat";
+import { Montserrat_700Bold_Italic } from "@expo-google-fonts/montserrat";
 import { AlfaSlabOne_400Regular } from "@expo-google-fonts/alfa-slab-one";
 import { Rajdhani_700Bold } from "@expo-google-fonts/rajdhani";
 import { Michroma_400Regular } from "@expo-google-fonts/michroma";
@@ -53,7 +53,7 @@ const CRITICAL_FONTS = {
   ...MaterialCommunityIcons.font,
   ...MaterialIcons.font,
   BebasNeue_400Regular,
-  Montserrat_900Black_Italic,
+  Montserrat_700Bold_Italic,
   Oxanium_600SemiBold,
   Oxanium_700Bold,
   Oxanium_800ExtraBold,

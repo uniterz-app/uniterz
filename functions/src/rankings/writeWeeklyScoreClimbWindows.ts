@@ -84,7 +84,8 @@ export async function writeWeeklyScoreClimbWindows(
       if (typeof prev !== "number" || !Number.isFinite(prev) || prev < 1) continue;
       const from = Math.floor(prev);
       const to = person.rank;
-      if (from === to || to < 1) continue;
+      if (to < 1 || from === to) continue;
+      if (Math.abs(from - to) < 50 && to > 20) continue;
       const lo = Math.max(1, Math.min(from, to) - 6);
       const hi = Math.max(from, to) + 6;
       const rows: Slim[] = [];

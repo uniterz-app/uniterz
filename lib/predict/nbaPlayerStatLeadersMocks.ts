@@ -93,6 +93,8 @@ export type NbaPlayerStatLeaderRow = {
   /** 成功率のボードだけ: 1 試合平均の成功数 / 試投数（`NBA_SHOT_PCT_PARTS`） */
   made?: number;
   att?: number;
+  /** 基本スタッツの行だけ。同じ選手の平均出場時間（分） */
+  mpg?: number;
 };
 
 export type NbaPlayerStatLeadersBundle = {

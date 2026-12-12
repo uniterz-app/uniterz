@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   label: {
     color: "rgba(255,255,255,0.78)",
     fontFamily: MATCH_CARD_SCORE_FONT,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     fontVariant: ["tabular-nums"],
     textShadowColor: "rgba(0,0,0,0.4)",
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   },
   num: {
     fontFamily: MATCH_CARD_SCORE_FONT,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     fontVariant: ["tabular-nums"],
     textShadowColor: "rgba(0,0,0,0.4)",
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   dash: {
     color: "rgba(255,255,255,0.55)",
     fontFamily: MATCH_CARD_SCORE_FONT,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
   },
 });

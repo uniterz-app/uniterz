@@ -1397,8 +1397,8 @@ const FACTS: Array<(lang: Lang) => string> = [
   (lang) =>
     T(
       lang,
-      "無料プランでは、PRO PICK とトレード Buzz を見るときに短いリワード広告が出ます。リザルト一覧ではカード7枚ごとにバナー広告が入ります。PRO は広告なしです。",
-      "On the free plan, a short rewarded ad plays to open PRO PICK or Trade Buzz. The results list inserts a banner ad after every 7 cards. PRO has no ads."
+      "無料プランでは、PRO PICK とトレード Buzz を見るときに短いリワード広告が出ます。リザルト一覧ではカード4枚ごとにバナー広告が入ります。PRO は広告なしです。",
+      "On the free plan, a short rewarded ad plays to open PRO PICK or Trade Buzz. The results list inserts a banner ad after every 4 cards. PRO has no ads."
     ),
   (lang) =>
     T(

@@ -1,6 +1,7 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { revalidateNbaDocCache } from "@/lib/nba/nbaPublicReadDb";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { requireAdminUid } from "@/lib/admin/requireAdminUid";
@@ -29,6 +30,9 @@ export async function POST(req: Request) {
 
     const result = await ingestNbaCupStandings(getAdminDb(), { seasonKey });
     revalidateNbaDocCache(["nbaCupStandings"]);
+    // GET /api/nba/cup-standings の unstable_cache
+    revalidateTag("nba-cup-standings", { expire: 0 });
+    revalidateTag(`nba-cup-standings:${seasonKey}`, { expire: 0 });
     return NextResponse.json(result);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);

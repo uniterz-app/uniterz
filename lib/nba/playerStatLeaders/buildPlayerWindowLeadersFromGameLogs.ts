@@ -23,7 +23,7 @@ import {
   playerAdvancedMetricDef,
 } from "@/lib/predict/nbaPlayerStatLeadersAdvanced";
 
-const LEADER_BOARD_LIMIT = 30;
+const LEADER_BOARD_LIMIT = 50;
 const MIN_GAMES = 1;
 
 type Agg = {
@@ -359,5 +359,36 @@ export function buildPlayerWindowLeadersFromGameLogs(
       .slice(0, LEADER_BOARD_LIMIT);
   }
 
+  stampBoxMpg(board, aggs);
   return board;
+}
+
+const BOX_WITH_MPG = [
+  "pts",
+  "reb",
+  "oreb",
+  "dreb",
+  "ast",
+  "stl",
+  "blk",
+  "tov",
+  "pf",
+  "fg3m",
+] as const;
+
+function stampBoxMpg(
+  board: Record<NbaPlayerLeaderMetricId, NbaPlayerStatLeaderRow[]>,
+  aggs: readonly Agg[]
+): void {
+  const mpgById = new Map<string, number>();
+  for (const agg of aggs) {
+    if (agg.gp <= 0 || !Number.isFinite(agg.min)) continue;
+    mpgById.set(agg.playerId, Math.round((agg.min / agg.gp) * 10) / 10);
+  }
+  for (const id of BOX_WITH_MPG) {
+    for (const row of board[id] ?? []) {
+      const mpg = mpgById.get(row.playerId);
+      if (mpg != null) row.mpg = mpg;
+    }
+  }
 }

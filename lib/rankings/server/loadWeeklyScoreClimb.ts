@@ -1,10 +1,23 @@
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import type {
-  WeeklyScoreClimb,
-  WeeklyScoreClimbPerson,
-} from "@/lib/rankings/weeklyScoreClimbTypes";
+import { rankClimbShouldPlay } from "@/lib/rankings/rankClimbSlot";
 
-export type { WeeklyScoreClimb, WeeklyScoreClimbPerson };
+export type WeeklyScoreClimbPerson = {
+  rank: number;
+  name: string;
+  photo: string | null;
+  points: number;
+};
+
+export type WeeklyScoreClimb =
+  | { play: false; slotKey: string | null }
+  | {
+      play: true;
+      slotKey: string;
+      fromRank: number;
+      toRank: number;
+      me: { name: string; photo: string | null; points: number };
+      rows: WeeklyScoreClimbPerson[];
+    };
 
 function str(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -41,7 +54,12 @@ export async function loadWeeklyScoreClimb(uid: string): Promise<WeeklyScoreClim
   const fromRank = num(data.fromRank);
   const toRank = num(data.toRank);
   const me = personOf(data.me);
-  if (fromRank == null || toRank == null || fromRank === toRank || !me) {
+  if (
+    fromRank == null ||
+    toRank == null ||
+    !rankClimbShouldPlay(fromRank, toRank) ||
+    !me
+  ) {
     return { play: false, slotKey: metaKey };
   }
   const rows: WeeklyScoreClimbPerson[] = [];

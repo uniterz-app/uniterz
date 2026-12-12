@@ -10,13 +10,15 @@ import {
 } from "./gamesDayStripTokens";
 
 const NUMERIC_FONT = Platform.select({
-  ios: "Oxanium_700Bold",
-  android: "Oxanium_700Bold",
-  default: "Oxanium_700Bold",
+  ios: "Oxanium_600SemiBold",
+  android: "Oxanium_600SemiBold",
+  default: "Oxanium_600SemiBold",
 });
 
 type Props = {
   dayNum: number;
+  /** 丸の上の曜日。日本語は「火」、英語は「Tue」 */
+  weekday: string;
   selected: boolean;
   isToday: boolean;
   onPress: () => void;
@@ -30,6 +32,7 @@ type Props = {
  */
 export default function DayStripChipNative({
   dayNum,
+  weekday,
   selected,
   isToday,
   onPress,
@@ -51,6 +54,7 @@ export default function DayStripChipNative({
         pressed && s.pressablePressed,
       ]}
     >
+      <Text style={[s.weekday, selected && s.weekdaySelected]}>{weekday}</Text>
       <View
         style={[
           s.circle,
@@ -106,6 +110,17 @@ const s = StyleSheet.create({
   pressable: {
     alignItems: "center",
     justifyContent: "center",
+    gap: 3,
+  },
+  weekday: {
+    color: "rgba(255,255,255,0.45)",
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    lineHeight: 11,
+  },
+  weekdaySelected: {
+    color: "#ffffff",
   },
   pressablePressed: {
     opacity: 0.92,

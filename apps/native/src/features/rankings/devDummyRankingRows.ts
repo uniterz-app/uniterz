@@ -1,11 +1,8 @@
 /**
- * 開発ビルド専用だった見た目確認用のダミー行。
- * 空の週でも実スナップショットを出すため、差し込みはしない。
+ * 開発ビルドで一覧 API に届かないときの見た目確認用。
+ * 通信失敗のときだけ RankingsHome が差し込む。取得できた空の週には出さない。
  */
 import type { RankingApiRow } from "../../../../../lib/rankings/rankingTransform";
-
-/** 開発用ダミーは出さない。空のときは空のまま、スナップショットの実順位を待つ */
-export const DEV_DUMMY_RANKINGS_ENABLED = false;
 
 const DUMMY_COUNT = 40;
 const MY_RANK = 17;

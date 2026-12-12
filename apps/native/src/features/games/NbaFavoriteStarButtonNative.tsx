@@ -352,3 +352,10 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
 });
+
+/** ランキング行の名前横。お気に入りのときだけ出す */
+export function NbaFavoriteMarkNative() {
+  return (
+    <MaterialCommunityIcons name="star" size={11} color="#FCD34D" />
+  );
+}

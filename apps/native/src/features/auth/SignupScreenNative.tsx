@@ -15,6 +15,7 @@ import { auth } from "../../lib/firebase";
 import { initNewUserDocNative } from "./initNewUserDocNative";
 import type { AuthStackParamList } from "../../navigation/types";
 import AuthFormShellNative from "./AuthFormShellNative";
+import SocialAuthButtonsNative from "./SocialAuthButtonsNative";
 import { mapAuthErrorMessage } from "./authShared";
 import SlantCtaNative from "../../ui/SlantCtaNative";
 import { bindMeReferralNative } from "../profile/referralApiNative";
@@ -95,6 +96,23 @@ export default function SignupScreenNative() {
         </View>
       }
     >
+      <SocialAuthButtonsNative
+        copy={copy}
+        disabled={submitting}
+        onBusy={setSubmitting}
+        onError={(message) => cyberAlert(copy.authErrorTitle, message)}
+        onSignedIn={async () => {
+          const code = normalizeReferralInviteCode(inviteCode);
+          if (!code) return;
+          try {
+            await bindMeReferralNative(code);
+          } catch (e: unknown) {
+            const errCode = e instanceof Error ? e.message : "";
+            const msg = referralBindUserMessage(errCode, uiLang);
+            if (msg) cyberAlert(copy.missingInputTitle, msg);
+          }
+        }}
+      />
       <View style={styles.field}>
         <TextInput
           style={styles.input}

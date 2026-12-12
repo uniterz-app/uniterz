@@ -15,7 +15,7 @@ import {
 import type { RankingApiRow } from "@/lib/rankings/rankingTransform";
 import { userDataPlan } from "@/lib/pro/userPlanActive";
 import {
-  enumerateDateKeysInclusive,
+  rankingPeriodCountedDateKeys,
   resolveRankingPeriodRangeForLabel,
   type RankingPeriod,
 } from "@/lib/rankings/rankingPeriod";
@@ -193,13 +193,7 @@ async function buildMyPeriodRow(
 ): Promise<RankingApiRow | null> {
   const db = getAdminDb();
   const range = resolveRankingPeriodRangeForLabel(period, label);
-  /** cup / christmas は間のレギュラー日を入れない（スナップショットと同じ日付集合） */
-  const dateKeys =
-    period === "cup"
-      ? [...cupRangeForNow().dateKeys]
-      : period === "christmas"
-        ? [...christmasRangeForNow().dateKeys]
-        : enumerateDateKeysInclusive(range.startKey, range.endKey);
+  const dateKeys = rankingPeriodCountedDateKeys(range);
   if (dateKeys.length === 0) return null;
 
   const refs = dateKeys.map((key) =>

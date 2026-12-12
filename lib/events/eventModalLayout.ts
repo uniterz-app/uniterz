@@ -30,6 +30,9 @@ export type EventModalLayout = {
   targetEn: string;
   footerJa: string;
   footerEn: string;
+  /** 100位・500位ぴったりなどの直前に出す見出し */
+  exactHeadingJa?: string;
+  exactHeadingEn?: string;
   prizes: EventModalPrizeRow[];
 };
 
@@ -42,8 +45,10 @@ const MONTHLY: EventModalLayout = {
   ruleEn: "Pickup score · everyone · ties: more top-scorer hits",
   targetJa: "対象：12月のピックアップ試合",
   targetEn: "December Pickup games",
-  footerJa: `Unit はいつもどおり配布。100位・500位ぴったりにもパック×3。${DECEMBER_2026_SCORE_TIEBREAK_JA}賞品はメールで連絡します`,
-  footerEn: `Units as usual. Exact 100th & 500th get packs×3. ${DECEMBER_2026_SCORE_TIEBREAK_EN} Prizes emailed`,
+  footerJa: `Unit はいつもどおり配布。100位・500位は最終順位がちょうどその位の人。${DECEMBER_2026_SCORE_TIEBREAK_JA}賞品はメールで連絡します`,
+  footerEn: `Units as usual. Exact 100th & 500th are the final rank. ${DECEMBER_2026_SCORE_TIEBREAK_EN} Prizes emailed`,
+  exactHeadingJa: "ちょうどこの順位",
+  exactHeadingEn: "Exact rank",
   prizes: [
     {
       place: 1,
@@ -72,16 +77,16 @@ const MONTHLY: EventModalLayout = {
     {
       place: 100,
       kind: "packs",
-      labelJa: "Mega パック ×3",
-      labelEn: "Mega packs ×3",
+      labelJa: "Mega パック ×2",
+      labelEn: "Mega packs ×2",
       hintJa: "ちょうど100位",
       hintEn: "Exact 100th",
     },
     {
       place: 500,
       kind: "packs",
-      labelJa: "Mega パック ×3",
-      labelEn: "Mega packs ×3",
+      labelJa: "Mega パック ×2",
+      labelEn: "Mega packs ×2",
       hintJa: "ちょうど500位",
       hintEn: "Exact 500th",
     },

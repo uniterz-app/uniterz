@@ -54,9 +54,9 @@ export const COMMUNITY_GROUP_HERO_NATIVE_SCRIM = {
     "rgba(0,0,0,0.4)",
     "rgba(0,0,0,0)",
     "rgba(0,0,0,0)",
-    "rgba(0,0,0,0.28)",
-    "rgba(0,0,0,0.55)",
-    "rgba(7,7,8,0.78)",
+    "rgba(0,0,0,0.35)",
+    "rgba(0,0,0,0.75)",
+    "rgba(0,0,0,0.96)",
   ] as const,
   locations: [0, 0.1, 0.22, 0.36, 0.58, 0.8, 1] as const,
 };
@@ -68,9 +68,9 @@ export const COMMUNITY_GROUP_HERO_NATIVE_SCRIM_TOP = {
   heightRatio: 0.28,
 };
 
-/** Native — 写真下端の切れ目を溶かす帯（下はメッシュへ透かす） */
+/** Native — 写真下端の切れ目を溶かす帯 */
 export const COMMUNITY_GROUP_HERO_NATIVE_SCRIM_BOTTOM = {
-  colors: ["rgba(0,0,0,0)", "rgba(0,0,0,0.42)", "rgba(7,7,8,0.72)"] as const,
-  locations: [0, 0.55, 1] as const,
+  colors: ["rgba(0,0,0,0)", "rgba(0,0,0,0.55)", "rgba(0,0,0,0.97)"] as const,
+  locations: [0, 0.5, 1] as const,
   heightRatio: 0.45,
 };

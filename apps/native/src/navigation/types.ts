@@ -109,7 +109,8 @@ export type ResultStackParamList = {
 };
 
 export type RankingsStackParamList = {
-  RankingsHome: undefined;
+  RankingsHome: { landOnMeAt?: number; previewClimb?: number } | undefined;
+  CommunityDetail: { groupId: string };
   /** SQUAD BATTLE 本番 */
   SquadBattle: { mode?: "production" | "preview" } | undefined;
   /** SQUAD BATTLE UI プレビュー（モック） */
@@ -120,6 +121,7 @@ export type RankingsStackParamList = {
 };
 
 export type LeaderboardsStackParamList = {
+  StatsHome: undefined;
   LeaderboardsHome: { reopenGroupId?: string } | undefined;
   CommunityDetail: { groupId: string };
   /** SQUAD BATTLE 本番 */
@@ -158,6 +160,7 @@ export type ProfileStackParamList = {
   DisplaySettings: undefined;
   ThemeSettings: undefined;
   ProfilePassword: undefined;
+  ProfileEmail: undefined;
   ProSkin: { fromTrial?: boolean } | undefined;
   DeleteAccount: undefined;
   PublicProfile: PublicProfileParams;
@@ -202,6 +205,10 @@ export type ProfileStackParamList = {
   ProLeagueTeaserPreview: undefined;
   /** __DEV__ 連勝枠の光（1位エッジ vs conic） */
   StreakFramePreview: undefined;
+  /** __DEV__ 連続ログインの区切り日カード */
+  StreakTriviaPreview: undefined;
+  /** __DEV__ ロスター名横の調子の顔 */
+  FormFacePreview: undefined;
   /** __DEV__ Dust Pro Skin（Powder / Film） */
   DustProSkinPreview: undefined;
   /** __DEV__ マイルストーン Pro Skin 一覧（解放条件順） */
@@ -221,6 +228,12 @@ export type ProfileStackParamList = {
   MonthlyBadgePreview: undefined;
   /** __DEV__ 12月イベントモーダル（月間 / カップ / クリスマス） */
   EventModalPreview: undefined;
+  /** __DEV__ 予想完了直後のスポンサー案内（2K Mobile 例） */
+  PostPredictSponsorPreview: undefined;
+  /** __DEV__ Fanatics：従来枠 + ランキング順位変動 */
+  RankingDeltaSponsorPreview: undefined;
+  /** __DEV__ 12月月間ランキングの景品アイコン */
+  DecemberRankingPrizePreview: undefined;
   /** __DEV__ PRO LAB（自分の予想の傾向） */
   ProLabPreview: undefined;
   ProSuccess: { plan?: "weekly" | "monthly" | "season" } | undefined;
@@ -245,6 +258,8 @@ export type ProfileStackParamList = {
   AdminGroupBattles: undefined;
   CommunityGuidelines: undefined;
   Landing: undefined;
+  /** __DEV__ ナビバーの並び案 */
+  NavBarDesignPreview: undefined;
   /** __DEV__ 通知動作確認 */
   NotificationDev: undefined;
 };

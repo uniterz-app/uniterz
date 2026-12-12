@@ -45,21 +45,69 @@ export const DECEMBER_2026_SCORE_TIEBREAK_JA =
   "同点は最多得点者的中が多い人です。";
 export const DECEMBER_2026_SCORE_TIEBREAK_EN =
   "Ties go to whoever hit more top scorers.";
+/** 月間の現物。100 / 500 は最終順位がちょうどその位の人（アプリの一覧が100位まででも、確定時の順位で見る） */
+export type December2026PrizeLine = {
+  placeJa: string;
+  placeEn: string;
+  prizeJa: string;
+  prizeEn: string;
+  exact?: boolean;
+};
+
+export const DECEMBER_2026_MONTHLY_PRIZE_LINES: readonly December2026PrizeLine[] =
+  [
+    {
+      placeJa: "1位",
+      placeEn: "1st",
+      prizeJa: "NBA Mega Mystery Box",
+      prizeEn: "NBA Mega Mystery Box",
+    },
+    {
+      placeJa: "2位",
+      placeEn: "2nd",
+      prizeJa: "NBA Ballers ×2",
+      prizeEn: "NBA Ballers ×2",
+    },
+    {
+      placeJa: "3位",
+      placeEn: "3rd",
+      prizeJa: "NBA Mega Mystery Box パック ×5",
+      prizeEn: "NBA Mega Mystery Box packs ×5",
+    },
+    {
+      placeJa: "100位ぴったり",
+      placeEn: "Exact 100th",
+      prizeJa: "NBA Mega Mystery Box パック ×2",
+      prizeEn: "NBA Mega Mystery Box packs ×2",
+      exact: true,
+    },
+    {
+      placeJa: "500位ぴったり",
+      placeEn: "Exact 500th",
+      prizeJa: "NBA Mega Mystery Box パック ×2",
+      prizeEn: "NBA Mega Mystery Box packs ×2",
+      exact: true,
+    },
+  ];
+
+function prizeTableJa(lines: readonly December2026PrizeLine[]): string {
+  return lines.map((l) => `${l.placeJa}　${l.prizeJa}`).join("\n");
+}
+function prizeTableEn(lines: readonly December2026PrizeLine[]): string {
+  return lines.map((l) => `${l.placeEn}  ${l.prizeEn}`).join("\n");
+}
+
 const MONTHLY_UNITS_JA =
-  "Unit はいつもどおり順位で配布します。賞品は上位3名への追加。100位と500位ぴったりにもパック×3です。";
+  "Unit はいつもどおり順位で配布します。100位・500位ぴったりは、最終順位がちょうどその位の人です。";
 const MONTHLY_UNITS_EN =
-  "Units still pay out by rank as usual. Merch is extra for the top 3, plus packs×3 for exact 100th and 500th.";
+  "Units still pay out by rank as usual. Exact 100th and 500th are whoever finishes on that rank.";
 const SHARED_SCORE_JA = "ピックアップのスコアで競います。対象は全員です。";
 const SHARED_SCORE_EN = "Scored with Pickup points. Open to everyone.";
 
 export const DECEMBER_2026_MONTHLY_BODY_JA = `${SHARED_SCORE_JA}
 
 対象：12月のピックアップ試合
-1位　NBA Mega Mystery Box
-2位　NBA Ballers ×2
-3位　NBA Mega Mystery Box パック ×5
-100位ぴったり　NBA Mega Mystery Box パック ×3
-500位ぴったり　NBA Mega Mystery Box パック ×3
+${prizeTableJa(DECEMBER_2026_MONTHLY_PRIZE_LINES)}
 
 ${MONTHLY_UNITS_JA}
 ${DECEMBER_2026_SCORE_TIEBREAK_JA}
@@ -68,11 +116,7 @@ ${SHARED_FOOTER_JA}`;
 export const DECEMBER_2026_MONTHLY_BODY_EN = `${SHARED_SCORE_EN}
 
 Games: December Pickup games
-1st  NBA Mega Mystery Box
-2nd  NBA Ballers ×2
-3rd  NBA Mega Mystery Box packs ×5
-Exact 100th  NBA Mega Mystery Box packs ×3
-Exact 500th  NBA Mega Mystery Box packs ×3
+${prizeTableEn(DECEMBER_2026_MONTHLY_PRIZE_LINES)}
 
 ${MONTHLY_UNITS_EN}
 ${DECEMBER_2026_SCORE_TIEBREAK_EN}
@@ -123,7 +167,7 @@ export const DECEMBER_2026_X_COPY_JA = `UNITERZ 12月チャレンジ
 
 月間
 1位 Mega Mystery Box / 2位 Ballers×2 / 3位 パック×5
-100位ぴったり パック×3 / 500位ぴったり パック×3
+100位ぴったり パック×2 / 500位ぴったり パック×2
 
 NBAカップ ノックアウト（ノックアウトステージ全7試合）
 1位 優勝チームのTシャツ / 2位 Ballers×2 / 3位 パック×3
@@ -139,8 +183,8 @@ export const DECEMBER_2026_YOUTUBE_COPY_JA = `UNITERZ の12月チャレンジ、
 1位 NBA Mega Mystery Box
 2位 NBA Ballers 2個
 3位 Mega Mystery Box のパック 5個
-100位ぴったり Mega Mystery Box のパック 3個
-500位ぴったり Mega Mystery Box のパック 3個
+100位ぴったり Mega Mystery Box のパック 2個
+500位ぴったり Mega Mystery Box のパック 2個
 
 NBAカップのノックアウト（ノックアウトステージ全7試合）
 1位 優勝チームのTシャツ
@@ -155,7 +199,10 @@ NBAカップのノックアウト（ノックアウトステージ全7試合）
 const noticeBase = {
   tag: "イベント",
   tagEn: "Event",
-  /** まだ出さない。出すときは true に戻して Firestore 掲載 */
+  /**
+   * 一覧・起動モーダルは Firestore `announcements/{id}` の visible / showModal。
+   * コードの true では出さない（ストアビルドなしで管理画面から出す）。
+   */
   listInAnnouncements: false,
   showModal: false,
   pinned: true,
@@ -174,14 +221,14 @@ export const DECEMBER_2026_MONTHLY_NOTICE: EventNoticeContent = {
   periodEn: "December 2026 (notice through Dec 3)",
   target: "12月のピックアップ試合・全員",
   targetEn: "December Pickup games · everyone",
-  reward: "1位 Mega Box / 2位 Ballers×2 / 3位 パック×5 / 100位・500位ぴったり パック×3",
-  rewardEn: "1st Mega Box / 2nd Ballers×2 / 3rd packs×5 / exact 100th & 500th packs×3",
+  reward: "1位 Mega Box / 2位 Ballers×2 / 3位 パック×5 / 100位・500位ぴったり パック×2",
+  rewardEn: "1st Mega Box / 2nd Ballers×2 / 3rd packs×5 / exact 100th & 500th packs×2",
   postedAtMs: jstMs(2026, 11, 22, 18, 0),
   visibleFromMs: jstMs(2026, 11, 22),
   visibleUntilMs: jstMs(2026, 12, 4),
 };
 
-/** 12/4 0:00 JST 〜 12/13 0:00 JST（ノックアウト期間） */
+/** 12/1 0:00 JST 〜 12/13 0:00 JST（準々決勝 12/4–5 ET の数日前から） */
 export const DECEMBER_2026_CUP_NOTICE: EventNoticeContent = {
   ...noticeBase,
   id: DECEMBER_2026_CUP_NOTICE_ID,
@@ -195,8 +242,8 @@ export const DECEMBER_2026_CUP_NOTICE: EventNoticeContent = {
   targetEn: "All 7 knockout-stage games · everyone",
   reward: "1位 優勝チームのTシャツ / 2位 Ballers×2 / 3位 パック×3",
   rewardEn: "1st championship tee / 2nd Ballers×2 / 3rd packs×3",
-  postedAtMs: jstMs(2026, 12, 4),
-  visibleFromMs: jstMs(2026, 12, 4),
+  postedAtMs: jstMs(2026, 12, 1),
+  visibleFromMs: jstMs(2026, 12, 1),
   visibleUntilMs: jstMs(2026, 12, 13),
 };
 
@@ -239,12 +286,12 @@ export type December2026PlannedPhysical = {
   totals: December2026PhysicalCounts;
 };
 
-/** 現物の予定個数（実費の円は管理画面で入れる） */
+/** 現物の予定個数（実費の円は管理画面で入れる）。月間パック 9 = 3位×5 + 100位×2 + 500位×2 */
 export const DECEMBER_2026_PLANNED_PHYSICAL: December2026PlannedPhysical = {
-  monthly: { megaBox: 1, ballers: 2, megaPacks: 11, tee: 0 },
+  monthly: { megaBox: 1, ballers: 2, megaPacks: 9, tee: 0 },
   cup: { megaBox: 0, ballers: 2, megaPacks: 3, tee: 1 },
   christmas: { megaBox: 0, ballers: 3, megaPacks: 0, tee: 0 },
-  totals: { megaBox: 1, ballers: 7, megaPacks: 14, tee: 1 },
+  totals: { megaBox: 1, ballers: 7, megaPacks: 12, tee: 1 },
 };
 
 export type December2026CostInputs = {

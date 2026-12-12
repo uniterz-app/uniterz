@@ -1085,7 +1085,7 @@ const rowStyles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(253,224,71,0.95)",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.4,
@@ -1098,7 +1098,7 @@ const rowStyles = StyleSheet.create({
   myPickDash: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(253,224,71,0.95)",
   },
 });

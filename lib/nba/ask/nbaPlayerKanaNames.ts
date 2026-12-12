@@ -17,6 +17,26 @@ const DOC_ID = "all";
 export type NbaPlayerKanaEntry = { name: string; kana: string[] };
 export type NbaPlayerKanaNames = Record<string, NbaPlayerKanaEntry>;
 
+export function displayKanaForPlayer(
+  players: NbaPlayerKanaNames,
+  playerId: string,
+  englishName: string
+): string | null {
+  const entry = players[playerId];
+  const extra = EXTRA_KANA[englishName] ?? EXTRA_KANA[entry?.name ?? ""] ?? [];
+  return pickPlayerDisplayKana([entry?.kana ?? [], extra]);
+}
+export function pickPlayerDisplayKana(
+  lists: readonly (readonly string[])[]
+): string | null {
+  const all = [...new Set(lists.flat().map((k) => k.replace(/[・･\s]/g, "").trim()).filter(Boolean))];
+  const kept = all.filter((k) => !all.some((other) => other !== k && other.includes(k)));
+  const katakana = kept.filter((k) => /^[ァ-ヺー]+$/.test(k));
+  const pool = katakana.length > 0 ? katakana : kept;
+  pool.sort((a, b) => b.length - a.length);
+  return pool[0] ?? null;
+}
+
 /**
  * AI の書き方に足す・日本でよく使う呼び方（英語のフルネーム → カタカナ）。
  * Firestore の辞書にその選手がいなくても index に載せる（初歩的な取り違え防止）。

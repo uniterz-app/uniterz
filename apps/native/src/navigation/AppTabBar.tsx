@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import {
   Animated,
@@ -69,6 +69,7 @@ const TAB_ICONS: Record<
 > = {
   GamesTab: "sword-cross",
   RankingsTab: "trophy-outline",
+  LeaderboardsTab: "chart-box-outline",
   ProfileTab: "account-outline",
 };
 
@@ -250,6 +251,14 @@ export default function AppTabBar({ state, descriptors, navigation }: BottomTabB
                     return;
                   }
 
+                  if (route.name === "LeaderboardsTab") {
+                    navigation.navigate("LeaderboardsTab", {
+                      screen: "StatsHome",
+                      pop: true,
+                    });
+                    return;
+                  }
+
                   if (route.name === "ProfileTab") {
                     /** v7 の navigate は既存画面へ戻らず push する。ルートの ProfileHome まで戻す */
                     navigation.navigate("ProfileTab", {
@@ -324,13 +333,6 @@ export default function AppTabBar({ state, descriptors, navigation }: BottomTabB
                           ]}
                           resizeMode="contain"
                           tintColor={iconColor}
-                        />
-                      ) : route.name === "LeaderboardsTab" ? (
-                        <MaterialIcons
-                          name="groups"
-                          size={ICON_SIZE}
-                          color={iconColor}
-                          style={iconStyle}
                         />
                       ) : (
                         <MaterialCommunityIcons

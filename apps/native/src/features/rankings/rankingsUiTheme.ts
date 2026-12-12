@@ -1,10 +1,10 @@
 import { Platform } from "react-native";
 import { hasJaScript } from "../../../../../lib/rankings/rankingJaTextSize";
 
-/** Web `nameOxanium` — ラベル・メタ・タブ */
+/** Web `nameOxanium` — ラベル・メタ・タブ・スタッツの数字 */
 export const METRIC_FONT = Platform.select({
-  ios: "Oxanium_700Bold",
-  android: "Oxanium_700Bold",
+  ios: "Oxanium_600SemiBold",
+  android: "Oxanium_600SemiBold",
   default: "sans-serif",
 });
 

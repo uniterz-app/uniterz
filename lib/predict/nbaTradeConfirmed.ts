@@ -32,6 +32,34 @@ export type NbaConfirmedTrade = {
 
 export const NBA_CONFIRMED_TRADES_2026_27: readonly NbaConfirmedTrade[] = [
   {
+    id: "2026-12-murray-nop-phx",
+    day: "2026-12-04",
+    time: "05:38",
+    playerId: null,
+    playerName: "Dejounte Murray",
+    fromTeamAbbr: "NOP",
+    toTeamAbbr: "PHX",
+    summaryJa:
+      "Suns が Pelicans から Murray を獲得。Pelicans は Jalen Green、2033年の2巡目、2032年2巡目のスワップ、現金300万ドルを受け取る。",
+    sourceLabel: "New Orleans Pelicans 公式（Hoops Rumors）",
+    sourceUrl:
+      "https://www.espn.com/nba/story/_/id/50670615/sources-suns-trading-jalen-green-pels-dejounte-murray",
+  },
+  {
+    id: "2026-12-green-phx-nop",
+    day: "2026-12-04",
+    time: "05:38",
+    playerId: null,
+    playerName: "Jalen Green",
+    fromTeamAbbr: "PHX",
+    toTeamAbbr: "NOP",
+    summaryJa:
+      "Pelicans が Suns から Green を獲得。Suns は Dejounte Murray、2033年の2巡目、2032年2巡目のスワップを受け取る。Pelicans には現金300万ドルも入る。",
+    sourceLabel: "New Orleans Pelicans 公式（Hoops Rumors）",
+    sourceUrl:
+      "https://www.espn.com/nba/story/_/id/50670615/sources-suns-trading-jalen-green-pels-dejounte-murray",
+  },
+  {
     id: "2026-11-clifford-sac-okc",
     day: "2026-11-09",
     time: "05:47",

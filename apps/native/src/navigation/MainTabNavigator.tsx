@@ -27,6 +27,7 @@ import { useBrandShelfSpaceNative } from "./useBrandShelfSpaceNative";
 import type { MainTabParamList } from "./types";
 import {
   forTabPagerSlide,
+  releaseTabPagerHoldStill,
   tabPagerTransitionSpec,
 } from "./tabPagerTransition";
 import NativePushNotificationsHost from "../notifications/NativePushNotificationsHost";
@@ -38,6 +39,7 @@ import {
   DEFAULT_HEADER_WORDMARK,
   getAppBrandWordmarkOverride,
   resolveHeaderWordmarkFromGamesStack,
+  resolveHeaderWordmarkFromLeaderboardsStack,
   resolveHeaderWordmarkFromMainTab,
   resolveHeaderWordmarkFromSquadBattleStack,
   subscribeAppBrandWordmarkOverride,
@@ -67,6 +69,7 @@ import {
 import { warmDeferredTabHomesNative } from "./warmDeferredTabHomesNative";
 import AppAnalyticsUserHostNative from "../analytics/AppAnalyticsUserHostNative";
 import AskFabNative from "../features/games/ask/AskFabNative";
+import { phoneColumnStyle } from "../layout/phoneColumnNative";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -80,6 +83,7 @@ function resolveTabWordmark(
   state: NavigationState | PartialState<NavigationState> | undefined
 ): HeaderWordmark {
   let tabName: string | undefined;
+  let fromLeaderboards: HeaderWordmark | null = null;
   let current: NavigationState | PartialState<NavigationState> | undefined =
     state;
   while (current?.routes && typeof current.index === "number") {
@@ -95,9 +99,11 @@ function resolveTabWordmark(
       route.name
     );
     if (fromSquadBattle) return fromSquadBattle;
+    fromLeaderboards =
+      resolveHeaderWordmarkFromLeaderboardsStack(route.name) ?? fromLeaderboards;
     current = route.state;
   }
-  return resolveHeaderWordmarkFromMainTab(tabName);
+  return fromLeaderboards ?? resolveHeaderWordmarkFromMainTab(tabName);
 }
 
 export default function MainTabNavigator() {
@@ -194,6 +200,7 @@ export default function MainTabNavigator() {
         syncWordmarkFromTabState(event.data.state);
       },
       transitionEnd: () => {
+        releaseTabPagerHoldStill();
         endTabTransition();
       },
     }),
@@ -248,51 +255,53 @@ export default function MainTabNavigator() {
       <NativePushNotificationsHost />
       {launchIdle ? <DeferredLaunchHostsGate /> : null}
       <View style={styles.root}>
-        <View style={styles.tabHost}>
-          <Tab.Navigator
-            tabBar={renderTabBar}
-            screenListeners={screenListeners}
-            screenOptions={screenOptions}
-            initialRouteName="GamesTab"
-          >
-            <Tab.Screen
-              name="GamesTab"
-              component={GamesStackScreen}
-              listeners={gamesTabListeners}
-            />
-            <Tab.Screen name="ResultTab" component={ResultStackScreen} />
-            <Tab.Screen name="RankingsTab" component={RankingsStackScreen} />
-            <Tab.Screen name="LeaderboardsTab" component={LeaderboardsStackScreen} />
-            <Tab.Screen name="ProfileTab" component={ProfileStackScreen} />
-          </Tab.Navigator>
-        </View>
-        <AskFabNative />
-        {shelfRendered ? (
-          <View
-            pointerEvents="none"
-            style={[styles.shelfOverlay, brandShelfHidden ? styles.shelfHold : null]}
-          >
-            <UniterzBrandShelfNative
-              includeSafeAreaTop
-              title={shelfTitle}
-            />
+        <View style={styles.phoneStage}>
+          <View style={styles.tabHost}>
+            <Tab.Navigator
+              tabBar={renderTabBar}
+              screenListeners={screenListeners}
+              screenOptions={screenOptions}
+              initialRouteName="GamesTab"
+            >
+              <Tab.Screen
+                name="GamesTab"
+                component={GamesStackScreen}
+                listeners={gamesTabListeners}
+              />
+              <Tab.Screen name="ResultTab" component={ResultStackScreen} />
+              <Tab.Screen name="RankingsTab" component={RankingsStackScreen} />
+              <Tab.Screen name="LeaderboardsTab" component={LeaderboardsStackScreen} />
+              <Tab.Screen name="ProfileTab" component={ProfileStackScreen} />
+            </Tab.Navigator>
           </View>
-        ) : null}
-        {shelfRendered && !brandShelfHidden && shelfHelpAction ? (
-          <Pressable
-            onPress={shelfHelpAction.onPress}
-            accessibilityRole="button"
-            accessibilityLabel="説明"
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.shelfHelpBtn,
-              { top: insets.top + 8 },
-              pressed ? styles.shelfHelpBtnPressed : null,
-            ]}
-          >
-            <CyberHelpMarkNative active={false} />
-          </Pressable>
-        ) : null}
+          <AskFabNative />
+          {shelfRendered ? (
+            <View
+              pointerEvents="none"
+              style={[styles.shelfOverlay, brandShelfHidden ? styles.shelfHold : null]}
+            >
+              <UniterzBrandShelfNative
+                includeSafeAreaTop
+                title={shelfTitle}
+              />
+            </View>
+          ) : null}
+          {shelfRendered && !brandShelfHidden && shelfHelpAction ? (
+            <Pressable
+              onPress={shelfHelpAction.onPress}
+              accessibilityRole="button"
+              accessibilityLabel="説明"
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.shelfHelpBtn,
+                { top: insets.top + 8 },
+                pressed ? styles.shelfHelpBtnPressed : null,
+              ]}
+            >
+              <CyberHelpMarkNative active={false} />
+            </Pressable>
+          ) : null}
+        </View>
         {splashGateOpen && SplashGate ? (
           <SplashGate onDone={onSplashDone} />
         ) : null}
@@ -305,6 +314,11 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: "transparent",
+    overflow: "visible",
+  },
+  phoneStage: {
+    ...phoneColumnStyle,
+    flex: 1,
     overflow: "visible",
   },
   tabHost: {

@@ -3,17 +3,28 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useMemo } from "react";
 import {
+  nbaTopScorerSegmentLabel,
   normalizeNbaTopScorerCandidates,
+  sortNbaTopScorerCandidatesByPpg,
+  type NbaTopScorerCandidate,
   type NbaTopScorerPick,
 } from "../../../../../lib/nba/topScorer";
+import { useNbaTopScorerCandidates } from "../../../../../lib/nba/useNbaTopScorerCandidates";
+import { getTeamRosterMarkColor } from "../../../../../lib/team-colors";
 import { batchPredictWinnerFromScores } from "../../../../../lib/predict/batchPredict";
+import type { MarginPickBucket, MarginPickSide } from "../../../../../lib/predict/marginPickCounts";
 import { useNativeLanguage } from "../../i18n/NativeLanguageProvider";
 import { toNativeGamesLanguage } from "./gamesI18n";
-import { MATCH_CARD_DISPLAY_FONT } from "./matchCardTypography";
+import { MATCH_CARD_DISPLAY_FONT, MATCH_CARD_METRIC_FONT } from "./matchCardTypography";
 import NbaTopScorerPickerNative from "./predict/NbaTopScorerPickerNative";
+import PredictScoreQuickFillNative from "./PredictScoreQuickFillNative";
 
+const TOP_BOTH_TEAMS = 4;
 const WIN_SCORE = "#F5C518";
 const UNCONFIRMED = "rgba(255,255,255,0.38)";
+/** 予想シートの OUT チップと同じ */
+const OUT_PINK = "#FF8AB4";
+const OUT_HOT = "#FF2D78";
 
 export type BatchDayEntryRow = {
   gameId: string;
@@ -25,7 +36,12 @@ export type BatchDayEntryRow = {
   awayTeamId: string;
   homePpg?: number;
   awayPpg?: number;
+  /** 表示タイムゾーンの開始時刻。例 09:30 */
+  startLabel?: string;
   overrideCandidates?: unknown;
+  marginPercentsBySide?: Partial<
+    Record<MarginPickSide, Partial<Record<MarginPickBucket, number>> | null>
+  > | null;
 };
 
 type Props = {
@@ -50,11 +66,10 @@ export default function BatchDayEntryNative({
 }: Props) {
   return (
     <View style={styles.list}>
-      {rows.map((row, index) => (
-        <View key={row.gameId}>
-          {index > 0 ? <View style={styles.gameRule} /> : null}
-          <BatchDayBlock
-            row={row}
+      {rows.map((row) => (
+        <BatchDayBlock
+          key={row.gameId}
+          row={row}
             home={scores[row.gameId]?.home ?? ""}
             away={scores[row.gameId]?.away ?? ""}
             pick={scorers[row.gameId] ?? null}
@@ -63,7 +78,6 @@ export default function BatchDayEntryNative({
             tieLabel={tieLabel}
             onOpenStats={onOpenStats}
           />
-        </View>
       ))}
     </View>
   );
@@ -92,6 +106,7 @@ function BatchDayBlock({
   tieLabel: string;
   onOpenStats?: (gameId: string) => void;
 }) {
+  const { language } = useNativeLanguage();
   const confirmed = home.trim() !== "" && away.trim() !== "";
   const homeNum = Number(home);
   const awayNum = Number(away);
@@ -116,6 +131,24 @@ function BatchDayBlock({
 
   return (
     <View style={styles.block}>
+      {nba ? (
+        <PredictScoreQuickFillNative
+          language={language}
+          homeLabel={row.homeLabel}
+          awayLabel={row.awayLabel}
+          homeTeamId={row.homeTeamId}
+          awayTeamId={row.awayTeamId}
+          homePpg={row.homePpg}
+          awayPpg={row.awayPpg}
+          scoreHome={home}
+          scoreAway={away}
+          marginPercentsBySide={row.marginPercentsBySide}
+          onFill={(nextHome, nextAway) => {
+            onScore(row.gameId, "home", nextHome);
+            onScore(row.gameId, "away", nextAway);
+          }}
+        />
+      ) : null}
       <View style={styles.scoreLine}>
         <View style={[styles.teamCol, styles.teamColHome]}>
           <View style={styles.teamStack}>
@@ -134,7 +167,13 @@ function BatchDayBlock({
             label={`${row.homeLabel} score`}
             onChange={(value) => commit("home", value)}
           />
-          <Text style={styles.dash}>-</Text>
+          <View style={styles.mid}>
+            {row.startLabel ? (
+              <Text style={styles.startTime}>{row.startLabel}</Text>
+            ) : (
+              <Text style={styles.dash}>-</Text>
+            )}
+          </View>
           <ScoreField
             value={away}
             placeholder={row.awayPpg}
@@ -199,20 +238,22 @@ function ScoreField({
   onChange: (value: string) => void;
 }) {
   return (
-    <TextInput
-      value={value}
-      onChangeText={onChange}
-      placeholder={placeholder != null ? String(placeholder) : ""}
-      placeholderTextColor={UNCONFIRMED}
-      keyboardType="number-pad"
-      maxLength={3}
-      accessibilityLabel={label}
-      selectTextOnFocus
-      style={[
-        styles.input,
-        { color: !confirmed ? "#ffffff" : leading ? WIN_SCORE : "#ffffff" },
-      ]}
-    />
+    <View style={styles.inputFrame}>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder != null ? String(placeholder) : ""}
+        placeholderTextColor={UNCONFIRMED}
+        keyboardType="number-pad"
+        maxLength={3}
+        accessibilityLabel={label}
+        selectTextOnFocus
+        style={[
+          styles.input,
+          { color: !confirmed ? "#ffffff" : leading ? WIN_SCORE : "#ffffff" },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -229,23 +270,94 @@ function ScorerPick({
   pick: NbaTopScorerPick | null;
   onPick: (pick: NbaTopScorerPick | null) => void;
 }) {
-  const { language } = useNativeLanguage();
   const override = useMemo(
     () => normalizeNbaTopScorerCandidates(overrideCandidates),
     [overrideCandidates]
   );
+  const { candidates, loading } = useNbaTopScorerCandidates({
+    homeTeamId,
+    awayTeamId,
+    apiBaseUrl: getUniterzApiBaseUrl(),
+    override: override.length > 0 ? override : null,
+    enabled: true,
+  });
+  const top = useMemo(
+    () => sortNbaTopScorerCandidatesByPpg(candidates).slice(0, TOP_BOTH_TEAMS),
+    [candidates]
+  );
+  const { report: injuryReport } = useNbaMatchupInjuryReport({
+    homeTeamId,
+    awayTeamId,
+    apiBaseUrl: getUniterzApiBaseUrl(),
+    enabled: true,
+  });
+  const injuryById = useMemo(
+    () => (injuryReport ? injuryStatusByPlayerId(injuryReport) : {}),
+    [injuryReport]
+  );
+  if (!loading && top.length === 0) return null;
+  const slots: Array<NbaTopScorerCandidate | null> =
+    top.length > 0 ? top : Array.from({ length: TOP_BOTH_TEAMS }, () => null);
+  const outFlags = slots.map((player) =>
+    player
+      ? injuryStatusTone(injuryById[player.playerId] ?? "") === "out"
+      : false
+  );
   return (
     <View style={styles.scorerRow}>
-      <NbaTopScorerPickerNative
-        homeTeamId={homeTeamId}
-        awayTeamId={awayTeamId}
-        candidates={override.length > 0 ? override : undefined}
-        value={pick}
-        onChange={onPick}
-        language={toNativeGamesLanguage(language)}
-        compact
-        collapsedCount={1}
-      />
+      <CyberSlantedTabBarNative fill>
+        {slots.map((player, index) => {
+          if (!player) {
+            return (
+              <CyberSlantedTabNative
+                key={`slot-${index}`}
+                label="—"
+                active={false}
+                compact
+                onPress={() => {}}
+              />
+            );
+          }
+          const selected =
+            pick?.playerId === player.playerId && pick.teamId === player.teamId;
+          const out = outFlags[index];
+          return (
+            <CyberSlantedTabNative
+              key={`${player.teamId}:${player.playerId}`}
+              label={nbaTopScorerSegmentLabel(player.name)}
+              active={selected}
+              compact
+              theme={{
+                accent: out ? OUT_PINK : CYBER_TAB_CYAN,
+                inactiveText: out ? OUT_PINK : CYBER_TAB_CYAN,
+                inactiveBorder: out
+                  ? OUT_HOT
+                  : getTeamRosterMarkColor("nba", player.teamId),
+              }}
+              onPress={() =>
+                onPick(
+                  selected
+                    ? null
+                    : {
+                        playerId: player.playerId,
+                        teamId: player.teamId,
+                        name: player.name,
+                      }
+                )
+              }
+            />
+          );
+        })}
+      </CyberSlantedTabBarNative>
+      {outFlags.some(Boolean) ? (
+        <View style={styles.outRow}>
+          {outFlags.map((out, index) => (
+            <View key={`out-${index}`} style={styles.outCell}>
+              {out ? <Text style={styles.outLabel}>OUT</Text> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -253,19 +365,32 @@ function ScorerPick({
 const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 12,
+    gap: 14,
     paddingBottom: 8,
-  },
-  gameRule: {
-    height: 1,
-    marginVertical: 16,
-    backgroundColor: "rgba(255,255,255,0.55)",
+    gap: 12,
   },
   block: {
-    gap: 6,
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: "rgba(0,245,255,0.35)",
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  startTime: {
+    color: "rgba(239,245,255,0.96)",
+    fontFamily: "Oxanium_600SemiBold",
+    fontSize: 18,
+    fontWeight: "700",
+    lineHeight: 20,
+    letterSpacing: 0.15,
+    textAlign: "center",
+    includeFontPadding: false,
+    fontVariant: ["tabular-nums"],
   },
   scoreLine: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     gap: 6,
   },
   teamCol: {
@@ -286,22 +411,23 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   sideTag: {
-    color: "rgba(255,255,255,0.55)",
+    color: "rgba(255,255,255,0.85)",
     fontFamily: MATCH_CARD_DISPLAY_FONT,
-    fontSize: 11,
-    lineHeight: 12,
-    letterSpacing: 1.2,
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: "700",
+    letterSpacing: 0.96,
     textTransform: "uppercase",
     includeFontPadding: false,
-    transform: [{ skewX: "-6deg" }],
   },
   team: {
+    flex: 1,
     color: "#F8FAFC",
-    fontFamily: MATCH_CARD_DISPLAY_FONT,
-    fontSize: 20,
-    lineHeight: 22,
-    fontWeight: "400",
-    letterSpacing: 0.8,
+    fontFamily: "Oxanium_600SemiBold",
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: "600",
+    letterSpacing: 0.6,
     textTransform: "uppercase",
     includeFontPadding: false,
     transform: [{ skewX: "-6deg" }],
@@ -310,17 +436,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingBottom: 1,
   },
-  input: {
+  mid: {
+    minWidth: 62,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  inputFrame: {
     width: 52,
     height: 36,
     borderWidth: 1,
     borderColor: "rgba(0,245,255,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  input: {
+    width: 52,
+    height: 36,
     textAlign: "center",
     fontSize: 16,
-    fontFamily: "Oxanium_600SemiBold",
+    fontWeight: "600",
+    fontFamily: MATCH_CARD_METRIC_FONT,
     paddingVertical: 0,
+    backgroundColor: "transparent",
+    transform: [{ skewX: "-8deg" }],
   },
   dash: {
     color: "rgba(255,255,255,0.45)",
@@ -340,7 +480,23 @@ const styles = StyleSheet.create({
     fontFamily: "Oxanium_600SemiBold",
   },
   scorerRow: {
-    marginTop: 0,
+    marginTop: 2,
+  },
+  outRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: -4,
+  },
+  outCell: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+  },
+  outLabel: {
+    color: OUT_HOT,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    fontFamily: "Oxanium_700Bold",
   },
   tie: {
     color: "#F87171",

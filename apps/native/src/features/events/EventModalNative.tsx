@@ -70,7 +70,13 @@ function placeLabel(place: EventModalPrizePlace): string {
   if (place === 1) return "1st";
   if (place === 2) return "2nd";
   if (place === 3) return "3rd";
+  if (place === 100) return "100th";
+  if (place === 500) return "500th";
   return String(place);
+}
+
+function isExactRank(place: EventModalPrizePlace): boolean {
+  return place === 100 || place === 500;
 }
 
 export default function EventModalNative({
@@ -175,35 +181,45 @@ export default function EventModalNative({
               ) : null}
 
               <View style={styles.podium}>
-                {layout.prizes.map((row) => {
+                {layout.prizes.map((row, i) => {
                   const photo = PRIZE[row.kind];
                   const tone = PLACE_COLOR[row.place];
-                  const consolation = row.place === 100 || row.place === 500;
+                  const exact = isExactRank(row.place);
+                  const prev = layout.prizes[i - 1];
+                  const showExactHead =
+                    exact &&
+                    (!prev || !isExactRank(prev.place)) &&
+                    (en ? layout.exactHeadingEn : layout.exactHeadingJa);
                   return (
-                    <View key={`${row.place}-${row.kind}`} style={styles.prizeRow}>
-                      <Text
-                        style={[
-                          styles.place,
-                          consolation && styles.placeConsolation,
-                          { color: tone },
-                        ]}
-                      >
-                        {placeLabel(row.place)}
-                      </Text>
-                      <View style={[styles.prizeThumb, { borderColor: `${tone}66` }]}>
-                        {photo ? (
-                          <Image source={photo} style={styles.prizeImg} resizeMode="cover" />
-                        ) : (
-                          <MaterialCommunityIcons name="tshirt-crew" size={22} color={tone} />
-                        )}
-                      </View>
-                      <View style={styles.prizeText}>
-                        <Text style={styles.prizeName} numberOfLines={1}>
-                          {en ? row.labelEn : row.labelJa}
+                    <View key={`${row.place}-${row.kind}`}>
+                      {showExactHead ? (
+                        <Text style={styles.exactHead}>{showExactHead}</Text>
+                      ) : null}
+                      <View style={styles.prizeRow}>
+                        <Text
+                          style={[
+                            styles.place,
+                            exact && styles.placeExact,
+                            { color: tone },
+                          ]}
+                        >
+                          {placeLabel(row.place)}
                         </Text>
-                        <Text style={styles.prizeHint} numberOfLines={2}>
-                          {en ? row.hintEn : row.hintJa}
-                        </Text>
+                        <View style={[styles.prizeThumb, { borderColor: `${tone}66` }]}>
+                          {photo ? (
+                            <Image source={photo} style={styles.prizeImg} resizeMode="cover" />
+                          ) : (
+                            <MaterialCommunityIcons name="tshirt-crew" size={22} color={tone} />
+                          )}
+                        </View>
+                        <View style={styles.prizeText}>
+                          <Text style={styles.prizeName} numberOfLines={1}>
+                            {en ? row.labelEn : row.labelJa}
+                          </Text>
+                          <Text style={styles.prizeHint} numberOfLines={2}>
+                            {en ? row.hintEn : row.hintJa}
+                          </Text>
+                        </View>
                       </View>
                     </View>
                   );
@@ -334,14 +350,24 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 7,
   },
+  exactHead: {
+    marginTop: 4,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(103,232,249,0.28)",
+    fontFamily: JP_600,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: "rgba(103,232,249,0.88)",
+  },
   place: {
     fontFamily: ORBITRON_800,
     fontSize: 14,
-    width: 48,
+    width: 56,
     letterSpacing: 0.2,
   },
-  placeConsolation: {
-    fontSize: 12,
+  placeExact: {
+    fontSize: 11,
   },
   prizeThumb: {
     width: 40,

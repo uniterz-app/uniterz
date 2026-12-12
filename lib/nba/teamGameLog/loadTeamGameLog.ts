@@ -91,6 +91,7 @@ function resolveRecentGames(
       oppScore: isFiniteNumber(row.oppScore) ? row.oppScore : 0,
       result,
       conferenceGame: row.conferenceGame === true,
+      ...(isFiniteNumber(row.oppWinPct) ? { oppWinPct: row.oppWinPct } : null),
     });
   }
   return out;

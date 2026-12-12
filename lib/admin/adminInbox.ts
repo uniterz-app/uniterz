@@ -25,6 +25,7 @@ export type AdminContactRow = {
   userUid: string | null;
   deviceModel: string | null;
   status: string;
+  handled: boolean;
   createdAtMs: number;
 };
 
@@ -63,6 +64,7 @@ export function parseAdminContactRow(
     userUid: data.userUid ? String(data.userUid) : null,
     deviceModel: data.deviceModel ? String(data.deviceModel) : null,
     status: String(data.status ?? "unread"),
+    handled: data.handled === true,
     createdAtMs: firestoreTimeToMs(data.createdAt),
   };
 }

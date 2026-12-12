@@ -27,7 +27,7 @@ import {
 } from "../../profile/reports/reportThemeNative";
 
 const LOGO_FLAT = require("../../../../assets/brand/uniterz-logo-flat.png");
-const HERO = require("../../../../assets/pro/pro-pick-hero.jpg") as ImageSourcePropType;
+const HERO = require("../../../assets/pro/pro-pick-hero.jpg") as ImageSourcePropType;
 
 const JERSEY_SIZE = 40;
 const LOGO_W = 108;
@@ -78,17 +78,6 @@ function TitleWithProPick({ title }: { title: string }) {
   );
 }
 
-function PeekCell({ label, veil }: { label: string; veil: string }) {
-  return (
-    <View style={s.peekCell}>
-      <Text style={s.peekLab} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text style={s.peekVeil}>{veil}</Text>
-    </View>
-  );
-}
-
 export default function ProPickFirstFreeModalNative({
   visible,
   language,
@@ -101,8 +90,6 @@ export default function ProPickFirstFreeModalNative({
   const unlock = proPickAdCopy(language);
   const { width: winW } = useWindowDimensions();
   const heroH = Math.min(HERO_MAX_H, Math.round((winW - 56) * HERO_WIDTH_RATIO));
-  const peek = gate.bullets.slice(0, 3);
-
   const body = (
     <Pressable
       style={embedded ? [s.root, s.embedded] : s.root}
@@ -178,17 +165,6 @@ export default function ProPickFirstFreeModalNative({
                   {match.awayTitle}
                 </Text>
               </View>
-            </View>
-
-            <View style={s.peek}>
-              <PeekCell label={peek[0]?.title ?? ""} veil="??%" />
-              <View style={s.peekRule} />
-              <PeekCell label={peek[1]?.title ?? ""} veil="??–??" />
-              <View style={s.peekRule} />
-              <PeekCell
-                label={(peek[2]?.title ?? "").replace(/の候補$/, "")}
-                veil="???"
-              />
             </View>
 
             <View style={s.actions}>

@@ -98,7 +98,10 @@ import {
   type ProfilePlanProWaveBgVariant,
 } from "../../../../../../lib/profile/profilePlanProWaveBgVariants";
 import { UNITERZ_LOGO_FLAT_ASSET } from "../../../../../../lib/units/uniterzLogoFlat";
-import { PROFILE_UNITERZ_LOGO_SCATTER } from "../../../../../../lib/profile/profilePlanProUniterzLogoScatter";
+import {
+  PROFILE_UNITERZ_LOGO_SCATTER,
+  type UniterzLogoScatterMark,
+} from "../../../../../../lib/profile/profilePlanProUniterzLogoScatter";
 import {
   getProfilePlanProFormHudSvg,
   getProfilePlanProFormSkinSvg,
@@ -135,6 +138,8 @@ type Props = {
   profileAccent?: KinetikProfileAccentKey;
   /** false の間は背景を出さない（stats 確定前の accent チラつき防止） */
   accentReady?: boolean;
+  /** 指定したときだけ、UNITERZ ロゴをこの配置で見える範囲に置く */
+  logoScatter?: readonly UniterzLogoScatterMark[];
 };
 
 function DepthBase() {
@@ -795,10 +800,12 @@ function UniterzLogoSkinLayers({
   width,
   height,
   shouldAnimate,
+  scatter,
 }: {
   width: number;
   height: number;
   shouldAnimate: boolean;
+  scatter?: readonly UniterzLogoScatterMark[];
 }) {
   const enter = useSharedValue(shouldAnimate ? 0 : 1);
   const hasEnteredRef = useRef(false);
@@ -855,9 +862,10 @@ function UniterzLogoSkinLayers({
       ]}
       pointerEvents="none"
     >
-      {PROFILE_UNITERZ_LOGO_SCATTER.map((mark) => {
+      {(scatter ?? PROFILE_UNITERZ_LOGO_SCATTER).map((mark) => {
         const markW = width * mark.widthPct;
         const markH = markW / logoAspect;
+        const boardH = scatter ? height : artH;
         return (
           <Image
             key={mark.id}
@@ -868,7 +876,7 @@ function UniterzLogoSkinLayers({
               width: markW,
               height: markH,
               left: width * mark.cxPct - markW / 2,
-              top: artH * mark.cyPct - markH / 2,
+              top: boardH * mark.cyPct - markH / 2,
               opacity: mark.opacity,
               transform: [{ rotate: `${mark.rotateDeg}deg` }],
             }}
@@ -886,11 +894,13 @@ function WaveLayers({
   height,
   variant,
   shouldAnimate,
+  logoScatter,
 }: {
   width: number;
   height: number;
   variant: ProfilePlanProWaveBgVariant;
   shouldAnimate: boolean;
+  logoScatter?: readonly UniterzLogoScatterMark[];
 }) {
   const meta = getProfilePlanProWaveBgMeta(variant);
   const colors = meta?.cardColors ?? (["#050508", "#0a121c", "#020406"] as const);
@@ -909,6 +919,7 @@ function WaveLayers({
           width={width}
           height={height}
           shouldAnimate={shouldAnimate}
+          scatter={logoScatter}
         />
       ) : null}
       <SvgSkinHudLayers
@@ -1635,6 +1646,7 @@ export default function ProfilePlanProBackgroundNative({
   variant = PROFILE_PLAN_PRO_BG_DEFAULT,
   profileAccent = "default",
   accentReady = true,
+  logoScatter,
 }: Props) {
   const reduceMotion = useReducedMotion();
   const screenActive = useScreenActiveNative();
@@ -1771,6 +1783,7 @@ export default function ProfilePlanProBackgroundNative({
           height={height}
           variant={variant}
           shouldAnimate={allowEnter}
+          logoScatter={logoScatter}
         />
       </View>
     );

@@ -10,16 +10,14 @@
 export type RankingDivision = "standard" | "open";
 
 /** NBA サイドメニューの枝（レギュラー / プレーオフ / イベント）。PRO LEAGUE は Regular 内タブ。 */
-export type NbaRankingBoard = "regular" | "playoffs" | "open" | "event";
+export type NbaRankingBoard = "regular" | "playoffs" | "open" | "events";
 
 export function isRankingDivision(v: unknown): v is RankingDivision {
   return v === "standard" || v === "open";
 }
 
 export function isNbaRankingBoard(v: unknown): v is NbaRankingBoard {
-  return (
-    v === "regular" || v === "playoffs" || v === "open" || v === "event"
-  );
+  return v === "regular" || v === "playoffs" || v === "open" || v === "events";
 }
 
 export function parseRankingDivision(raw: string | null | undefined): RankingDivision {

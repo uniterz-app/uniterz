@@ -11,6 +11,8 @@ import {
   OVERLAY_RESULT_STAT_LABEL_W,
   OVERLAY_RESULT_STAT_ROW_GAP,
 } from "./resultMobileUiNative";
+import { PlayerFormIconNative } from "../games/leagueHub/PlayerFormIconNative";
+import { usePlayerFormMapNative } from "../games/leagueHub/useNbaLeagueHubNative";
 
 type Props = {
   label: string;
@@ -27,6 +29,7 @@ export default function NbaTopScorerResultRowNative({
   homeTeamId = null,
   awayTeamId = null,
 }: Props) {
+  const formMap = usePlayerFormMapNative();
   const teamColor =
     homeTeamId && awayTeamId
       ? matchupTeamUiAccent("nba", info.teamId, homeTeamId, awayTeamId)
@@ -42,6 +45,7 @@ export default function NbaTopScorerResultRowNative({
         <Text style={[styles.name, compact && styles.nameCompact]} numberOfLines={1}>
           {info.playerName}
         </Text>
+        <PlayerFormIconNative form={formMap.get(String(info.playerId))} />
         <View style={[styles.tag, { borderColor: teamColor }]}>
           <Text style={[styles.tagText, { color: teamColor }]}>{info.teamTag}</Text>
         </View>

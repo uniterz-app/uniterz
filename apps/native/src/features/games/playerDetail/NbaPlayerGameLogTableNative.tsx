@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scrollContent: {
-    paddingRight: 28,
+    paddingLeft: 28,
   },
   headText: {
     fontFamily: METRIC_FONT,

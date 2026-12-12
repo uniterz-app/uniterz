@@ -1,5 +1,5 @@
 /**
- * トレード Buzz — 手で集めた 2026-11-08〜25 の動き（日本時間）。
+ * トレード Buzz — 手で集めた 2026-11-08〜12-08 の動き（日本時間）。
  * 確度順（rank 1 が最も確度が高い）。手更新。
  *
  * 出典の記者名・媒体は取材メモのまま。記事は二次配信（まとめ・X・転載）のものも含む。
@@ -8,7 +8,7 @@
 import type { NbaTradeBuzzItem } from "@/lib/predict/nbaTradeBuzz";
 
 /** 取材の基準時刻（JST の表示用） */
-export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-11-25 13:40";
+export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-08 15:10";
 
 export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
   {
@@ -16,11 +16,39 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     rank: 1,
     playerId: null,
     playerName: "Dejounte Murray",
-    fromTeamAbbr: "NOP",
+    fromTeamAbbr: "PHX",
     confidence: "official",
     headlineJa:
-      "Pelicans は積極的に移籍先を探していて、動いているのは代理人のリッチ・ポール。ウォリアーズにも連絡したが興味なし。今季約3270万ドルで宙ぶらりん、という関係者情報。",
+      "Suns が Pelicans から獲得。対価は Jalen Green、2033年の2巡目、2032年2巡目のスワップ。Pelicans には現金300万ドルも入る。球団が発表済み。",
     events: [
+      {
+        day: "2026-12-04",
+        time: "05:38",
+        kind: "statement",
+        textJa:
+          "Pelicans が公式に発表。Suns は Dejounte Murray、2033年の2巡目、2032年2巡目のスワップを受け取り、Jalen Green と現金300万ドルを出す。Murray のデビューは最短で日本時間12/7の Rockets 戦、という地元記者の見立て。",
+        sourceLabel: "New Orleans Pelicans 公式（Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
+      {
+        day: "2026-12-03",
+        time: "14:15",
+        kind: "report",
+        textJa:
+          "指名の中身は 2033年の2巡目と、2032年2巡目の入れ替え権。Brett Siegel（ClutchPoints）も確認している。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-03",
+        time: "14:00",
+        kind: "report",
+        textJa:
+          "Suns は Jalen Green を Pelicans に出し、Dejounte Murray と 2巡目指名権、2巡目のスワップを受け取る。Pelicans には現金300万ドルも入る。Murray は Booker とバックコートを組む想定。Green はシューティングガードに戻る想定。指名権が何年のものかは、この記事には書かれていない。",
+        sourceLabel: "Shams Charania（ESPN）",
+        sourceUrl:
+          "https://www.espn.com/nba/story/_/id/50670615/sources-suns-trading-jalen-green-pels-dejounte-murray",
+      },
       {
         day: "2026-11-25",
         time: "06:14",
@@ -154,8 +182,64 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "GSW",
     confidence: "multi",
     headlineJa:
-      "Warriors は契約を 12/16 までに動かしたい。来季の一部保証とバイアウトの意思が材料。Moody は出さない見込み。",
+      "Porzingis の年俸を使うトレードでも、何年も残る大型契約は取りたくない、という Fischer。短い契約を優先する見方。",
     events: [
+      {
+        day: "2026-12-07",
+        time: "12:13",
+        kind: "report",
+        textJa:
+          "Porzingis の年俸を使うトレードでも、何年も残る大型契約は引き受けたくない。期間の短い契約を優先する、という。来夏の補強に使えるお金を残し、Jimmy Butler と Draymond Green と安く再契約したうえで大物 FA も狙いたい、という狙い。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-06",
+        time: null,
+        kind: "opinion",
+        textJa:
+          "Warriors は Porzingis の満了契約をからめた小さなトレードを探っている程度で、大型補強は見込んでいない、というポッドキャストでの話。具体的な交渉相手は出ていない。",
+        sourceLabel: "Anthony Slater（ESPN）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-02",
+        time: "01:21",
+        kind: "report",
+        textJa:
+          "Siegel はチーム関係者から直接聞いた話として、Porzingis と Gafford の交換を最近話したという Sidery の報道を否定した。開幕前には両球団の話し合いがあったが、ここ1か月半はトレードの話が一度も再開していない。Mavericks は Porzingis の契約にこれまで関心を示していない、とのこと。",
+        sourceLabel: "Brett Siegel（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-01",
+        time: "23:17",
+        kind: "report",
+        textJa:
+          "Sidery によると、Warriors と Mavericks が最近、Porzingis と Daniel Gafford を交換する案について話をした。Warriors はローテーションを強くするため、Porzingis の契約を積極的に売り込んでいる、とのこと。直後に Siegel が「この1か月半は再開していない」と否定している。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-30",
+        time: null,
+        kind: "report",
+        textJa:
+          "Fischer によると、Warriors は健康上の理由で離脱中の Porzingis（今季年俸約2000万ドル、来季の保証は300万ドルだけ）を出したい。ただしドラフト指名権も追加の年俸も出さず、すぐ戦力になる選手を獲りたい条件だという。話を聞いたほぼ全チームが、試合に出ず引退しそうな選手のために役に立つ選手を渡す理由がない、と言っている、とのこと。報道日は米国時間11月29日。発言の一次ソースは確認できず、まとめサイトの引用。",
+        sourceLabel: "Jake Fischer（Fadeaway World / Hoops Wire 経由）",
+        sourceUrl:
+          "https://fadeawayworld.net/nba-trade-rumors/golden-state-warriors/nba-insider-highlights-major-obstacle-in-warriors-efforts-to-trade-kristaps-porzingis",
+      },
+      {
+        day: "2026-11-28",
+        time: null,
+        kind: "opinion",
+        textJa:
+          "Porzingis の契約（今季約2000万ドル、来季の保証は300万ドルだけ。本人はバイアウトに前向きとの話）を使って Magic の Wendell Carter Jr. を獲る、という理屈の解説。Magic は指名権を求めるはずで、実現は簡単ではない、とも話している。交渉があったという報道ではない。",
+        sourceLabel: "Marc Stein（Fadeaway World まとめ）",
+        sourceUrl:
+          "https://fadeawayworld.net/nba-trade-rumors/golden-state-warriors/warriors-could-trade-kristaps-porzingis-for-59-million-magic-center-in-potential-salary-shedding-deal",
+      },
       {
         day: "2026-11-08",
         time: null,
@@ -206,8 +290,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "CHI",
     confidence: "multi",
     headlineJa:
-      "複数チームが問い合わせ中と報道。Jazz も標的の一人にしていたとされる。ただし Bulls は売りに出しているわけではない。",
+      "今季すでに複数球団から問い合わせがあり、期限までに動くベテランの中で一番価値が高いかもしれない、という地元紙。放出は見返り次第。",
     events: [
+      {
+        day: "2026-12-01",
+        time: "06:21",
+        kind: "report",
+        textJa:
+          "Poe によると、2月11日の期限までに動きそうな Bulls のベテランの中で、一番価値が高いのは Jones かもしれない。今季すでに複数のトレードの問い合わせがあり、これから話が本格化しそうだという。放出するかどうかは見返り次第。同じ記事で、Bulls は Norman Powell、Buddy Hield、Jalen Smith の価値を上げてドラフト指名権と交換する考えだとも書いている。",
+        sourceLabel: "Julia Poe（Chicago Tribune）・Hoops Rumors",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-20",
         time: "10:47",
@@ -238,8 +331,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "BKN",
     confidence: "multi",
     headlineJa:
-      "出だしが悪く市場で動く見込み、という見方。焦点はこの2人で、期限までにベテランを売るという声は前からある。",
+      "Sidery によると、今季で切れる Porter Jr. の約4080万ドルは期限前に動かしてもいいと考えている。行き先としては Pistons が合うと言われている。",
     events: [
+      {
+        day: "2026-12-02",
+        time: "00:01",
+        kind: "report",
+        textJa:
+          "Sidery によると、Nets は Michael Porter Jr.（今季で切れる約4080万ドル）を期限前に動かしてもいいと考えている。行き先としては以前から Pistons が合うと言われている、とのこと。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-23",
         time: "13:58",
@@ -276,11 +378,30 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     rank: 5,
     playerId: null,
     playerName: "Jalen Green",
-    fromTeamAbbr: "PHX",
-    confidence: "multi",
+    fromTeamAbbr: "NOP",
+    confidence: "official",
     headlineJa:
-      "Murray との交換の話し合いは最近あったが数分で終わり、進んでいない。本人は噂をキャリアを通じてある雑音だとしている。",
+      "Pelicans が Suns から獲得。Suns は Dejounte Murray、2033年の2巡目、2032年2巡目のスワップを受け取る。現金300万ドルは Pelicans 側。球団が発表済み。",
     events: [
+      {
+        day: "2026-12-04",
+        time: "05:38",
+        kind: "statement",
+        textJa:
+          "Pelicans が公式に発表。Green は Pelicans へ。対価は Dejounte Murray、2033年の2巡目、2032年2巡目のスワップ。現金300万ドルも Pelicans に入る。",
+        sourceLabel: "New Orleans Pelicans 公式（Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
+      {
+        day: "2026-12-03",
+        time: "14:00",
+        kind: "report",
+        textJa:
+          "Pelicans は Jalen Green を受け取り、Dejounte Murray と 2巡目指名権、2巡目のスワップを Suns に出す。現金300万ドルも Pelicans に入る。Green は本来のシューティングガードに戻り、Jeremiah Fears と組む想定。指名権の年は記事に書かれていない。",
+        sourceLabel: "Shams Charania（ESPN）",
+        sourceUrl:
+          "https://www.espn.com/nba/story/_/id/50670615/sources-suns-trading-jalen-green-pels-dejounte-murray",
+      },
       {
         day: "2026-11-20",
         time: "23:44",
@@ -370,12 +491,30 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     id: "clippers",
     rank: 8,
     playerId: null,
-    playerName: "Rui Hachimura / Max Strus / Derrick Jones Jr. / Brook Lopez",
+    playerName: "Brook Lopez / Derrick Jones Jr. / Max Strus / Kris Dunn",
     fromTeamAbbr: "LAC",
     confidence: "multi",
     headlineJa:
-      "リーグでは確実な売り手と見られているが、Fischer によるとまだオファーを受ける段階ではない。Lopez と Jones Jr. にはすでに電話。差し迫った成立はない。",
+      "Raptors が Brook Lopez の獲得を狙うチームに入っている、という Fischer。今季で切れる約900万ドル。",
     events: [
+      {
+        day: "2026-12-07",
+        time: "12:13",
+        kind: "interest",
+        textJa:
+          "Clippers には Lopez についての問い合わせが来ていて、トレード期限までに獲りたいチームの中に Raptors も入っている、とリーグ関係者の話として伝えている。ここ数年で一番いいシーズンで、契約は今季で切れる約900万ドル。期限前の市場で目玉の一人になりそう、という見方。",
+        sourceLabel: "Jake Fischer（The Stein Line・Hoops Rumors まとめ）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
+      {
+        day: "2026-12-02",
+        time: "03:52",
+        kind: "report",
+        textJa:
+          "Sidery によると、Clippers は Derrick Jones Jr.（今季で切れる約1050万ドル）を放出してもいいと考えていて、多くの球団から強い関心を集めそうだ、とのこと。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-24",
         time: null,
@@ -432,10 +571,91 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     playerId: null,
     playerName: "Domantas Sabonis / Zach LaVine / Malik Monk / Keegan Murray",
     fromTeamAbbr: "SAC",
-    confidence: "single",
+    confidence: "multi",
     headlineJa:
-      "Acuff Jr. 以外なら協議に応じる構え。ただし Sabonis・LaVine・Monk は年俸が高く、買い手がつきにくい。",
+      "Slater は Sabonis、LaVine、Monk の3人とも放出の対象になると報じた。Amick は本格的な関心はまだないという。",
     events: [
+      {
+        day: "2026-12-08",
+        time: "03:25",
+        kind: "interest",
+        textJa:
+          "Sidery によると、Kings と Hornets が最近、Sabonis について探りの話し合いをした。Naz Reid などとの交換という形は、Sidery 本人が考えた枠組みで、交渉の報道ではない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-08",
+        time: null,
+        kind: "report",
+        textJa:
+          "Anthony Slater（ESPN）は、Sabonis、LaVine、Monk の3人とも放出の対象になると報じた。同じ流れで Amick は、本格的な関心はまだ聞いていないと話している。",
+        sourceLabel: "Anthony Slater（ESPN・Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
+      {
+        day: "2026-12-06",
+        time: "07:24",
+        kind: "report",
+        textJa:
+          "Kings は LaVine、Sabonis、Monk の高額契約を手放したいが、本格的な関心があるという話はまだ聞いていない。LaVine の件はこれから数週間で動くかもしれない、という見方。",
+        sourceLabel: "Sam Amick（The Athletic・HoopsHype 要約）",
+        sourceUrl: "https://www.hoopshype.com/",
+      },
+      {
+        day: "2026-12-06",
+        time: "01:07",
+        kind: "report",
+        textJa:
+          "Kings は LaVine のトレードを探るため、最近 Nuggets と Pistons に連絡した。今季で満了する約4900万ドルの契約を手放そうとしている。引き受ける先がなければバイアウトの可能性が高い、という。トップ記者の裏付けはまだない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-04",
+        time: "05:36",
+        kind: "report",
+        textJa:
+          "Shams も NBA Today で、Sabonis、LaVine、Monk の3人が放出候補だと話した。Monk は米時間11/30の Pelicans 戦で出場を拒否し、少額の罰金を科された、とも伝えている。LaVine がバイアウトになる、という X の投稿にインサイダーの裏付けはない。",
+        sourceLabel: "Shams Charania（ESPN・NBA Today）",
+        sourceUrl: "https://www.espn.com/",
+      },
+      {
+        day: "2026-12-04",
+        time: "02:01",
+        kind: "report",
+        textJa:
+          "2勝19敗を受けて Doug Christie を解任。暫定監督は Mike Woodson。Anthony Slater（ESPN）によると完全な再建モードで、Sabonis、LaVine、Monk は2/11の期限までトレード対象。契約が大きく、今のところ買い手は限られる。",
+        sourceLabel: "Shams Charania / Anthony Slater（ESPN）",
+        sourceUrl: "https://www.espn.com/",
+      },
+      {
+        day: "2026-11-30",
+        time: "22:00",
+        kind: "report",
+        textJa:
+          "LaVine 本人が移籍希望の報道を否定したあとも、スタインによると他球団は「まともなオファーがあれば Kings はかなり手放したがっている」と見ている。年俸が約4890万ドルと高いので、今季で契約が切れるとはいえトレードもバイアウトも簡単ではない、とも書いている。一次は Jake Fischer の有料記事で、要約は Hoops Rumors。",
+        sourceLabel: "Marc Stein（The Stein Line）・Hoops Rumors 要約",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-29",
+        time: "06:40",
+        kind: "statement",
+        textJa:
+          "Chicago Sun-Times の Joe Cowley による「LaVine が Kings を出たがっている」という報道を、本人が X で否定した。「自分か代理人から聞いたのでなければデタラメだ」という趣旨。",
+        sourceLabel: "Zach LaVine（X）",
+        sourceUrl: "https://x.com/ZachLaVine/status/2126793335797088313",
+      },
+      {
+        day: "2026-11-29",
+        time: "06:21",
+        kind: "report",
+        textJa:
+          "リーグ関係者の話として、LaVine と Kings の間でバイアウトの話し合いはない。Malik Monk のトレードについて Heat との接触もない、と伝えている。",
+        sourceLabel: "Matt George（Sactown 1140・X）",
+        sourceUrl: "https://x.com/MattGeorgeSAC/status/2126788631411183909",
+      },
       {
         day: "2026-11-13",
         time: null,
@@ -466,8 +686,54 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "WAS",
     confidence: "single",
     headlineJa:
-      "Fischer によると、Wizards にすぐ動かす予定はなく、Davis も移籍を求めていない。候補として Warriors / Hawks / Raptors の名前は出ている。",
+      "期限前に Wizards が Davis を出すと見ているチームが多い、という Fischer。候補に Raptors と Blazers。球団はオファーを聞いている話を否定し、本人も要求していない。",
     events: [
+      {
+        day: "2026-12-07",
+        time: null,
+        kind: "report",
+        textJa:
+          "期限前に Wizards が Davis を出すと見ているチームが多い、と Fischer が書いた。獲得候補として Raptors と Trail Blazers を挙げている。一方 Wizards はオファーを聞いているという話を否定していて、本人もトレードを求めていない。シャムズが伝えた「12月中旬からクリスマスに延長かトレードかを話し合う」から、新しい動きはない。Sidery は Warriors が再挑戦を真剣に検討していると書いているが、Fischer は追うかは不明としていて、2人の報道は食い違っている。",
+        sourceLabel: "Jake Fischer（Bleacher Report）",
+        sourceUrl: "https://bleacherreport.com/",
+      },
+      {
+        day: "2026-12-02",
+        time: "02:33",
+        kind: "report",
+        textJa:
+          "Sidery によると、Davis が Wizards にトレードを求めた場合、Trail Blazers が有力な獲得候補と見られている。ほかに Pistons、Raptors、Warriors も問い合わせると見られている。本人は移籍先でも長期のマックス延長を望んでいる、とのこと。求めたという報道ではない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-01",
+        time: "05:59",
+        kind: "report",
+        textJa:
+          "シャムズが NBA Today で伝えたところでは、Davis 本人と代理人のリッチ・ポール、Wizards の3者は、8月の時点で開幕から25〜30試合ごろに改めて話し合うと決めていた。その時期が12月中旬からクリスマスにあたる。延長かトレードか方向性を話し合うはずで、長期契約がまとまらなければ2月11日の期限までのトレードをリーグ中が考えるだろう、と話している。今季が保証付きの最終年で、来季は約6280万ドルのプレーヤーオプション。書き起こしは Basketnews。",
+        sourceLabel: "Shams Charania（ESPN）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-30",
+        time: null,
+        kind: "report",
+        textJa:
+          "Windhorst は番組 The Hoop Collective で、Davis は今のところトレードを求めて球団に圧力をかけるつもりはない、と聞いていると話した。同じ番組で Tim MacMahon は、延長を約束してくれる行き先がまだ見つかっていないからだろう、と見ている。",
+        sourceLabel: "Brian Windhorst / Tim MacMahon（ESPN）・Bleacher Report",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-27",
+        time: "04:31",
+        kind: "statement",
+        textJa:
+          "代理人のリッチ・ポールがマックス・ケラーマンの番組「Game Over」でトレードの噂を打ち消した。「ADは絶好調で、若い選手たちを引っ張る準備はできている」「いまはシーズンに集中している。出回っている話の半分は、本人側から出たものではない」とのこと。同じポールの顧客の Dejounte Murray が Pelicans にトレードを求めているのとは違う態度。アミコは、Davis が4年最大2億7500万ドルの延長を結べる立場にあり、獲得するチームはその先の大きなお金も背負うことになる、という HoopsHype の Michael Scotto の指摘も紹介している。",
+        sourceLabel: "Sam Amico（Hoops Wire）",
+        sourceUrl:
+          "https://hoopswire.com/rich-paul-downplays-anthony-davis-trade-talk-says-focus-is-on-wizards/",
+      },
       {
         day: "2026-11-24",
         time: null,
@@ -518,8 +784,35 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "single",
     headlineJa:
-      "Pelicans の要求額が高く、契約と出場時間の減少もあって、他球団は手を出しにくい。",
+      "Pelicans の要求は1巡目指名権2つのまま、という Siegel。期限までに動くという見方が強まっている。",
     events: [
+      {
+        day: "2026-12-08",
+        time: "00:54",
+        kind: "interest",
+        textJa:
+          "Sidery によると、ウィングの補強を狙う Pacers が、Herbert Jones と Trey Murphy III についても最近連絡した。中堅記者の単発で、トップ記者の裏付けはない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-05",
+        time: "03:12",
+        kind: "report",
+        textJa:
+          "Pelicans の要求は、Herbert Jones に1巡目指名権2つ、Trey Murphy III に1巡目指名権3つのまま、という Siegel。Herb は期限までに動くという見方が強まっている。",
+        sourceLabel: "Brett Siegel（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-01",
+        time: "00:18",
+        kind: "report",
+        textJa:
+          "Sidery によると、Thunder と Pelicans が Herbert Jones についてトレードの話をした。Thunder はけが人が多いので補強を探していて、Pelicans は若手やドラフト指名権が見返りなら放出してもいい考え、とのこと。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-13",
         time: null,
@@ -562,8 +855,35 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "IND",
     confidence: "single",
     headlineJa:
-      "Haliburton 離脱で苦しく、ウィング補強だけでなく大きな動きも検討する声。狙っている選手の名前は出ていない。",
+      "ウィングの補強を狙っていて、Murphy や Herbert Jones にも最近連絡した、という Sidery。トップ記者の裏付けはない。",
     events: [
+      {
+        day: "2026-12-08",
+        time: "00:54",
+        kind: "interest",
+        textJa:
+          "Sidery によると、Pacers はウィングの補強を狙っていて、Trey Murphy III や Herbert Jones についても最近連絡した。中堅記者の単発。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-30",
+        time: "23:58",
+        kind: "interest",
+        textJa:
+          "Sidery によると、6勝14敗の Pacers がすぐに立て直せなければ、優勝候補チームが Pascal Siakam について問い合わせるつもりだという。いま問い合わせがあるという報道ではない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-29",
+        time: "05:58",
+        kind: "opinion",
+        textJa:
+          "Pacers のトレード市場の分析。Jake Fischer が伝えてきた「フロントは補強のトレードを探っている」を紹介しつつ、どちらへ動くかは Tyrese Haliburton の回復しだいとしている。記事中のトレード案は書き手が考えたもの。",
+        sourceLabel: "Hoops Rumors（X）",
+        sourceUrl: "https://x.com/HoopsRumors/status/2126782747700027402",
+      },
       {
         day: "2026-11-21",
         time: "13:22",
@@ -622,8 +942,35 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "single",
     headlineJa:
-      "本人に移籍希望はなく、球団も放出に消極的。今夏には1巡目指名権2つ以上を含むオファーを断っていたとされる。",
+      "Pelicans の要求は1巡目指名権3つのまま、という Siegel。Pacers が最近連絡した、という Sidery の単発もある。",
     events: [
+      {
+        day: "2026-12-08",
+        time: "00:54",
+        kind: "interest",
+        textJa:
+          "Sidery によると、ウィングの補強を狙う Pacers が、Trey Murphy III と Herbert Jones についても最近連絡した。中堅記者の単発で、トップ記者の裏付けはない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-05",
+        time: "03:12",
+        kind: "report",
+        textJa:
+          "Pelicans の要求は、Trey Murphy III に1巡目指名権3つ、Herbert Jones に1巡目指名権2つのまま、という Siegel。",
+        sourceLabel: "Brett Siegel（X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-28",
+        time: "23:29",
+        kind: "interest",
+        textJa:
+          "Warriors が最近、Pelicans に Trey Murphy III について問い合わせた。以前から狙っているが、Pelicans の要求は今も高い。Warriors 側は Kristaps Porzingis、Moses Moody、ドラフト指名権を組み合わせた案なら出せる、という内容。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: "https://x.com/esidery/status/2126685035617034374",
+      },
       {
         day: "2026-11-20",
         time: "02:18",
@@ -722,10 +1069,19 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     playerId: null,
     playerName: "Naz Reid",
     fromTeamAbbr: "CHA",
-    confidence: "opinion",
+    confidence: "single",
     headlineJa:
-      "交渉の報道ではなく、記者本人の見立て。「またトレードされる可能性はかなり高い」。",
+      "ほかのチームの幹部は Hornets が売りに出すと見ている、という単発。球団の発表ではない。",
     events: [
+      {
+        day: "2026-11-28",
+        time: "06:10",
+        kind: "market",
+        textJa:
+          "ほかのチームの幹部は、Hornets が Naz Reid を売りに出すとみている、という内容。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: "https://x.com/esidery/status/2126423473421787491",
+      },
       {
         day: "2026-11-12",
         time: null,
@@ -766,10 +1122,19 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     playerId: null,
     playerName: "Musa Cisse / Walter Clayton",
     fromTeamAbbr: "DAL",
-    confidence: "opinion",
+    confidence: "single",
     headlineJa:
-      "まとめ記事でも、Mavs で一番出されそうなのは Musa Cisse、というスタインの見立てが再掲されている。新しい取材ではない。",
+      "スタインは、Clayton を本契約にするための枠を空けるため Cisse はいずれ出る見込みと書いている。今季は本人の同意なしには出せない。",
     events: [
+      {
+        day: "2026-11-30",
+        time: "22:00",
+        kind: "report",
+        textJa:
+          "スタインは、Mavericks の Musa Cisse はいずれトレードされる見込みだと書いている。目的は Walter Clayton を本契約にするためのロスター枠を空けること。Cisse は Knicks のオファーシートに Mavs が合わせて残留した経緯があるので、今季は本人の同意なしにトレードできない。",
+        sourceLabel: "Marc Stein（The Stein Line）・Hoops Rumors 要約",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-25",
         time: "02:05",
@@ -793,15 +1158,66 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     ],
   },
   {
+    id: "powell",
+    rank: 23,
+    playerId: null,
+    playerName: "Norman Powell",
+    fromTeamAbbr: "CHI",
+    confidence: "single",
+    headlineJa:
+      "優勝を狙うチームが問い合わせる予定、という単発。相手の名前は出ていない。",
+    events: [
+      {
+        day: "2026-11-28",
+        time: "06:38",
+        kind: "interest",
+        textJa:
+          "優勝を狙うチームが、Bulls の Norman Powell について問い合わせる予定、という内容。具体的な交渉先は書かれていない。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: "https://x.com/esidery/status/2126430542916915283",
+      },
+    ],
+  },
+  {
+    id: "jalen-smith",
+    rank: 24,
+    playerId: null,
+    playerName: "Jalen Smith",
+    fromTeamAbbr: "CHI",
+    confidence: "single",
+    headlineJa:
+      "76ers が控えセンターの候補に見ている、という単発。給与合わせに Dean Wade が出る可能性。",
+    events: [
+      {
+        day: "2026-11-28",
+        time: "06:48",
+        kind: "interest",
+        textJa:
+          "76ers が控えセンターの補強を考えていて、Bulls の Jalen Smith が候補。給与を合わせるために Dean Wade が出される可能性がある、という内容。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: "https://x.com/esidery/status/2126433109289979943",
+      },
+    ],
+  },
+  {
     id: "zion",
     rank: 21,
     playerId: null,
     playerName: "Zion Williamson",
     fromTeamAbbr: "NOP",
-    confidence: "opinion",
+    confidence: "single",
     headlineJa:
-      "Hornets 行きという案が話題。受け取る案は Schroder、Grant Williams、Salaun と1巡目1本・2巡目2本。元記事の URL は未確認で、記者の取材ではない憶測。",
+      "Sidery によると、獲得に強い興味を持ち始めた球団が複数ある。Pelicans はまだ放出に乗り気ではないが、いいオファーがあれば考えが変わるかもしれない、とのこと。",
     events: [
+      {
+        day: "2026-12-02",
+        time: "01:11",
+        kind: "report",
+        textJa:
+          "Sidery によると、Zion の獲得に強い興味を持ち始めた球団が複数ある。Pelicans はまだ放出に乗り気ではないが、期限前にいいオファーがあれば考えが変わるかもしれない、とのこと。同じ流れで、優勝候補の多くが Zion、Trey Murphy III、Herbert Jones、Dejounte Murray、Jordan Poole に目をつけているとも書いている。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-25",
         time: null,
@@ -810,6 +1226,28 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
           "Zion Williamson を Hornets へ、という案。Pelicans が受け取る案は Dennis Schroder、Grant Williams、Tidjane Salaun と、1巡目1本、2巡目2本。元の記事の URL は確認できておらず、記者の取材ではない憶測。",
         sourceLabel: "出所未確認（憶測）",
         sourceUrl: null,
+      },
+    ],
+  },
+  {
+    id: "williams",
+    rank: 25,
+    playerId: null,
+    playerName: "Patrick Williams",
+    fromTeamAbbr: "CHI",
+    confidence: "single",
+    headlineJa:
+      "期限までに出る可能性がある、という地元紙の見方。市場全体はまだ11月の様子見だという。",
+    events: [
+      {
+        day: "2026-11-29",
+        time: "10:27",
+        kind: "opinion",
+        textJa:
+          "トレード期限までに Patrick Williams が放出される可能性もある、と書いている。同じ日の Cowley は、ブルズのチーム関係者の話として、今は11月恒例の様子見の情報収集程度だとしている。2027年の1巡目指名権を持つ下位チームは、ロッタリーの確率を下げたくないので早めに主力を出すことに慎重で、トレードは2月11日の期限前に集中しそうだ、という内容。Tre Jones についての新しい報道はない。",
+        sourceLabel: "Joe Cowley / Jeff Agrest（Chicago Sun-Times・Hoops Rumors）",
+        sourceUrl:
+          "https://www.hoopsrumors.com/2026/11/bulls-notes-williams-giddey-swain-trade-market.html",
       },
     ],
   },
@@ -831,6 +1269,159 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
           "Cavaliers の Jarrett Allen を Warriors か Lakers へ、という話がポッドキャストなどに出ている。どれも憶測。",
         sourceLabel: "ポッドキャスト等（憶測）",
         sourceUrl: null,
+      },
+    ],
+  },
+  {
+    id: "derozan",
+    rank: 16,
+    playerId: null,
+    playerName: "DeMar DeRozan",
+    fromTeamAbbr: "DEN",
+    confidence: "single",
+    headlineJa:
+      "Nuggets は DeRozan のトレードに前向き、という Sidery。契約はベテラン最低保証。トップ記者の裏付けはまだない。",
+    events: [
+      {
+        day: "2026-12-05",
+        time: "23:58",
+        kind: "report",
+        textJa:
+          "DeRozan は得点力の補強として入ったが、はまっていない。Nuggets はトレードに前向きだという。契約はベテラン最低保証。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+    ],
+  },
+  {
+    id: "kuzma",
+    rank: 17,
+    playerId: null,
+    playerName: "Kyle Kuzma",
+    fromTeamAbbr: "MIL",
+    confidence: "single",
+    headlineJa:
+      "Bucks は Kuzma を出そうとしているが、今のところ関心はない、という Sidery。期限が近づけばバイアウトもあり得る、という見方。",
+    events: [
+      {
+        day: "2026-12-06",
+        time: "00:46",
+        kind: "report",
+        textJa:
+          "Bucks は Kuzma（今季平均13.3得点、5.3リバウンド）をトレードで出そうとしているが、どこからも関心がないという。期限が近づけば、若手の出場時間を増やすために満了契約をバイアウトする可能性もある、とのこと。",
+        sourceLabel: "Evan Sidery（X）",
+        sourceUrl: null,
+      },
+    ],
+  },
+  {
+    id: "sixers-big",
+    rank: 8,
+    playerId: null,
+    playerName: "ベテランビッグマン（相手は未定）",
+    fromTeamAbbr: "PHI",
+    confidence: "single",
+    headlineJa:
+      "Sixers は Kevin Love との契約を検討している、という Fischer。トレードではなく FA。焦ってはいない、とも書いている。",
+    events: [
+      {
+        day: "2026-12-07",
+        time: "12:13",
+        kind: "interest",
+        textJa:
+          "トレードではなく FA の話。Ariel Hukporti がシーズン絶望になってから前線の層が薄い。Kevin Love との契約を検討しているが、焦ってはいない、という。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-05",
+        time: "17:51",
+        kind: "report",
+        textJa:
+          "Embiid と Adem Bona の後ろを固めるため、ベテランのビッグマンを探している。LeBron がスモールボールのセンターを務める時間を減らし、連戦で Embiid を休ませやすくする狙い、という。",
+        sourceLabel: "Jake Fischer（SiriusXM NBA Radio・HoopsHype 要約）",
+        sourceUrl: "https://www.hoopshype.com/",
+      },
+    ],
+  },
+  {
+    id: "mathurin",
+    rank: 4,
+    playerId: null,
+    playerName: "Bennedict Mathurin",
+    fromTeamAbbr: "NOP",
+    confidence: "single",
+    headlineJa:
+      "Jalen Green と役割が重なるため、12/15 から期限までに有力なトレード候補になりそう、という Fischer の見通し。売りに出すと決めた話ではない。",
+    events: [
+      {
+        day: "2026-12-08",
+        time: "01:37",
+        kind: "opinion",
+        textJa:
+          "Jalen Green が加わってプレースタイルが重なるため、Mathurin は 12/15 からトレード期限の 2/11 までの間に有力なトレード候補になりそう、という見通し。売りに出す予定、と言い切る話ではない。",
+        sourceLabel: "Jake Fischer（The Stein Line・Hoops Rumors まとめ）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
+    ],
+  },
+  {
+    id: "turner",
+    rank: 5,
+    playerId: null,
+    playerName: "Myles Turner",
+    fromTeamAbbr: "MIL",
+    confidence: "single",
+    headlineJa:
+      "長く離脱する前、Raptors がセンター補強の候補に名前を挙げていた、という Fischer。Poeltl との交換はありえる形、という見方。",
+    events: [
+      {
+        day: "2026-12-07",
+        time: "12:13",
+        kind: "interest",
+        textJa:
+          "Turner はけがで少なくともあと5週間欠場する。長く離脱する前、Raptors がセンター補強の候補として名前を挙げていた。Turner と Jakob Poeltl は契約額が近く、どちらもマイナスの価値と見られているので、2人の交換はありえる形だという。Raptors は Kawhi Leonard の復帰に向けてセンターを強化したい、という。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+    ],
+  },
+  {
+    id: "hachimura",
+    rank: 6,
+    playerId: null,
+    playerName: "Rui Hachimura",
+    fromTeamAbbr: "LAC",
+    confidence: "single",
+    headlineJa:
+      "今夏に Lakers を離れ、7月に Clippers と契約。Sidery はトレード期間中に売りに出すと投稿した。名指しの獲得球団は、信頼できる報道にはない。",
+    events: [
+      {
+        day: "2026-12-08",
+        time: "00:17",
+        kind: "report",
+        textJa:
+          "Sidery（Forbes）は、Clippers がトレード期間中に八村を売りに出すと投稿した。本人は LA 残留を望んでいて、夏にもっと良い FA の条件を断った。Clippers は資産集めのモードだ、とも書いている。「本人は残留希望」は Sidery 以外に裏付けがない。契約は2年2800万ドルで今季1400万ドル、2027-28 は1400万ドルのチームオプション。今季は14.3得点、5.9リバウンド、3P成功率41.0%。",
+        sourceLabel: "Evan Sidery（Forbes・X）",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-11-24",
+        time: null,
+        kind: "market",
+        textJa:
+          "Stein は、Clippers がベテランを先発させているのは八村たちのトレード価値を上げるためで、他球団からは確実な売り手と見られていると書いた。関心球団の名指しはない。",
+        sourceLabel: "Marc Stein（Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
+      {
+        day: "2026-11-06",
+        time: null,
+        kind: "market",
+        textJa:
+          "Tim MacMahon（ESPN）は、複数のスカウトや幹部が Clippers を売り手候補と見ていると話した。名前が挙がったのは Lopez、Kris Dunn、八村、Max Strus、Derrick Jones Jr.。Lakers 復帰は、Jovan Buha がリスナーの質問に「面白いかも」と答えただけで、獲得の報道ではない。",
+        sourceLabel: "Tim MacMahon（ESPN）",
+        sourceUrl: "https://www.espn.com/",
       },
     ],
   },

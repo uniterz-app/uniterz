@@ -29,6 +29,11 @@ import {
   parseMarketSide,
   readLiveMarketCounts,
 } from "@/lib/predict/liveGameMarket";
+import {
+  applyMarginPickDelta,
+  marginPickSlotFromPrediction,
+  readMarginPickCounts,
+} from "@/lib/predict/marginPickCounts";
 import { isNbaPickupGame } from "@/lib/nba/isPickupGame";
 import { GAME_PREDICTORS_COLLECTION } from "@/lib/games/server/gamePredictors";
 
@@ -284,11 +289,17 @@ export async function createPredictionPostV2(input: {
       const patch = side
         ? applyLiveMarketDelta(readLiveMarketCounts(gameData), side, 1)
         : null;
+      const marginPickCounts = applyMarginPickDelta(
+        readMarginPickCounts(gameData),
+        marginPickSlotFromPrediction(prediction),
+        1
+      );
       tx.set(predictorsRef, { uids: FieldValue.arrayUnion(uid) }, { merge: true });
       tx.set(
         gameRef,
         {
           predictorCount: FieldValue.increment(1),
+          marginPickCounts,
           ...(patch
             ? {
                 marketPickCounts: patch.marketPickCounts,

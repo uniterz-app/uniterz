@@ -1,14 +1,15 @@
 /**
- * Pick Up / PRO LEAGUE / EVENTS（公開アプリと同列）。
- * PRO LEAGUE = 紫、EVENTS = 金。
+ * Web `RankingsDivisionTabs` 相当 — Pick Up / PRO LEAGUE / Events
+ * Season / Weekly と同じ CyberSlantedTabNative。
+ * PRO LEAGUE 選択色のみ紫。CyberSlantedTab 本体は触らない。
  */
 
+import { useRef } from "react";
+import { View } from "react-native";
 import type { RankingDivision } from "../../../../../lib/rankings/rankingDivision";
-import {
-  PRO_LEAGUE_ATMOSPHERE,
-  PRO_LEAGUE_DIVISION_TAB_THEME,
-} from "../../../../../lib/rankings/proLeagueAtmosphere";
-import { rawColor } from "../../../../../lib/theme/rawColor";
+import NbaStatsWindowCoachNative from "../games/stats/NbaStatsWindowCoachNative";
+import { RANKING_EVENTS_TAB_THEME } from "../../../../../lib/rankings/rankingEvents";
+import { PRO_LEAGUE_DIVISION_TAB_THEME } from "../../../../../lib/rankings/proLeagueAtmosphere";
 import { rankingsTexts, type RankingsLanguage } from "./rankingsTexts";
 import {
   CyberSlantedTabBarNative,
@@ -17,31 +18,33 @@ import {
 } from "./CyberSlantedTabNative";
 import TutorialTargetNative from "../tutorial/TutorialTargetNative";
 
-export type RankingsDivisionTabId = RankingDivision | "event";
-
-const EVENTS_DIVISION_TAB_THEME: CyberSlantedTabThemeNative = {
-  accent: rawColor(PRO_LEAGUE_ATMOSPHERE.gold),
-  inactiveText: rawColor(PRO_LEAGUE_ATMOSPHERE.gold),
-  activeText: rawColor(PRO_LEAGUE_ATMOSPHERE.ink),
-  activeShadow:
-    "0 0 10px rgba(246,195,68,0.55), 0 0 22px rgba(246,195,68,0.28)",
-  inactiveBorder: rawColor(PRO_LEAGUE_ATMOSPHERE.gold),
+const groupTabSlot = {
+  flexGrow: 1,
+  flexShrink: 1,
+  flexBasis: 0,
+  minWidth: 0,
+  overflow: "visible" as const,
 };
+
+export type RankingsDivisionTab = RankingDivision | "events" | "groups";
 
 export function RankingsDivisionTabsNative({
   value,
   onChange,
   language,
-  showEvent = false,
+  eventsVisible = false,
+  coachActive = false,
 }: {
-  /** Pick Up / PRO LEAGUE / EVENTS */
-  value: RankingsDivisionTabId;
-  onChange: (next: RankingsDivisionTabId) => void;
+  value: RankingsDivisionTab;
+  onChange: (next: RankingsDivisionTab) => void;
   language: RankingsLanguage;
-  /** Cup / Christmas 期間中だけ EVENTS を出す */
-  showEvent?: boolean;
+  eventsVisible?: boolean;
+  /** ランキングを開いたとき、GROUP タブを一度だけ光らせる */
+  coachActive?: boolean;
 }) {
   const t = rankingsTexts(language);
+  const groupTabRef = useRef<View>(null);
+  const ja = language === "ja";
 
   return (
     <TutorialTargetNative id="rankings-division">
@@ -54,24 +57,48 @@ export function RankingsDivisionTabsNative({
           onPress={() => onChange("standard")}
         />
         <CyberSlantedTabNative
-          label={t.divisionOpen}
+          label="PRO"
           active={value === "open"}
           fill
           compact
           theme={PRO_LEAGUE_DIVISION_TAB_THEME}
           onPress={() => onChange("open")}
         />
-        {showEvent ? (
+        {eventsVisible ? (
           <CyberSlantedTabNative
-            label={t.nbaBoardEvent}
-            active={value === "event"}
+            label={t.nbaBoardEvents}
+            active={value === "events"}
             fill
             compact
-            theme={EVENTS_DIVISION_TAB_THEME}
-            onPress={() => onChange("event")}
+            theme={RANKING_EVENTS_TAB_THEME}
+            onPress={() => onChange("events")}
           />
         ) : null}
+        <View ref={groupTabRef} collapsable={false} style={groupTabSlot}>
+          <CyberSlantedTabNative
+            label="GROUP"
+            active={value === "groups"}
+            fill
+            compact
+            onPress={() => onChange("groups")}
+          />
+        </View>
       </CyberSlantedTabBarNative>
+      <NbaStatsWindowCoachNative
+        targetRef={groupTabRef}
+        active={coachActive}
+        language={language}
+        seenId="rankings-groups-moved-coach-2"
+        ringColor="#FACC15"
+        cardBorderColor="#22C55E"
+        centerCard
+        title={ja ? "グループは右上に移動しました" : "Groups moved to the top right"}
+        body={
+          ja
+            ? "下のナビにあったグループは、右上の GROUP から開きます。"
+            : "Groups from the bottom bar now open from GROUP at the top right."
+        }
+      />
     </TutorialTargetNative>
   );
 }

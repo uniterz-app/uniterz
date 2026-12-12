@@ -5,9 +5,13 @@ import type {
 } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import type { Language } from "@/lib/i18n/language";
-import { resolvePostListLeague } from "@/lib/leagues";
 import { resolveWcStageFromGame } from "@/lib/games/resolveWcStageFromGame";
 import { nbaSlateDayRange } from "@/lib/games/latestNbaSlate";
+import { resolvePostListLeague } from "@/lib/leagues";
+import {
+  CURRENT_NBA_SEASON_KEY,
+  nbaSeasonKeyFromDateJST,
+} from "@/lib/rankings/nbaSeason";
 import type { ScheduleMyPostEntry, ScheduleMyPostsMap } from "@/lib/games/scheduleMyPostsCache";
 import type { SettledPostRow } from "@/lib/profile/profileStreakPostsCompute";
 import {
@@ -457,6 +461,56 @@ export async function loadSettledTodayPosts(
     filterSettledRowsForScope(enrichedRows, ctx).map((row) => row.postId)
   );
   return sortResultPostsForDisplay(posts.filter((post) => visibleIds.has(post.id)));
+}
+
+/**
+ * Result Drop と同じ試合日で、開始済みかつ未確定の予想。
+ * 開始前は返さない。確定したら settledToday 側へ移る。
+ */
+export async function loadLiveLockedPosts(
+  db: Firestore,
+  uid: string,
+  slateDateKey: string,
+  nowMs: number = Date.now()
+): Promise<PostWithMillis[]> {
+  const range = nbaSlateDayRange(slateDateKey);
+  if (!range) return [];
+  const snap = await db
+    .collection("posts")
+    .where("authorUid", "==", uid)
+    .where("schemaVersion", "==", 2)
+    .where("startAtMillis", ">=", range.start.getTime())
+    .where("startAtMillis", "<", range.end.getTime())
+    .orderBy("startAtMillis", "desc")
+    .select(...POST_RESULT_SELECT_FIELDS)
+    .limit(SLATE_FETCH_LIMIT)
+    .get();
+  const posts = snap.docs
+    .map((d) => serializePostForClient(d.id, d.data()))
+    .filter((post) => isLiveLockedInSlate(post, range, nowMs));
+  return sortResultPostsForDisplay(posts);
+}
+
+function isLiveLockedInSlate(
+  post: PostWithMillis,
+  range: { start: Date; end: Date },
+  nowMs: number
+): boolean {
+  if (post.settledAtMillis != null || post.result != null) return false;
+  const startMs = post.startAtMillis;
+  if (typeof startMs !== "number" || !Number.isFinite(startMs)) return false;
+  if (startMs > nowMs) return false;
+  if (startMs < range.start.getTime() || startMs >= range.end.getTime()) return false;
+  if (resolvePostListLeague({ league: post.league, gameId: post.gameId }) !== "nba") {
+    return false;
+  }
+  const phase = String(
+    (post as PostWithMillis & { seasonPhase?: unknown }).seasonPhase ?? ""
+  )
+    .trim()
+    .toLowerCase();
+  if (phase === "playoffs" || phase === "play_in") return false;
+  return nbaSeasonKeyFromDateJST(new Date(startMs)) === CURRENT_NBA_SEASON_KEY;
 }
 
 export { MINE_MAX_IDS };

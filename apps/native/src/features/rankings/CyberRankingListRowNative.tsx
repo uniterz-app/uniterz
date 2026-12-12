@@ -1,9 +1,17 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ImageSourcePropType,
+} from "react-native";
 import type { ReactNode } from "react";
 import Animated from "react-native-reanimated";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { MobileMetric } from "../../../../../lib/rankings/rankingMetrics";
+import type { EventModalPrizeKind } from "../../../../../lib/events/eventModalLayout";
 import type { ProfilePlanProBgVariant } from "../../../../../lib/profile/profilePlanProBgVariants";
 import { formatMetricDecimals } from "../../../../../lib/format/metricDecimals";
 import {
@@ -34,6 +42,20 @@ import { rankingRankLabel } from "../../../../../lib/rankings/rankingDisplayRank
 import { METRIC_FONT, rankingNameFont, rankingTagFont } from "./rankingsUiTheme";
 import { useRankingsCrownEntrance } from "./useRankingsCrownEntrance";
 import ProCyberBadgeNative from "../profile/kinetik/ProCyberBadgeNative";
+
+const PRIZE_IMG: Record<EventModalPrizeKind, ImageSourcePropType> = {
+  "mega-box": require("../../../assets/events/prize-mega-box.jpg"),
+  ballers: require("../../../assets/events/prize-ballers.jpg"),
+  packs: require("../../../assets/events/prize-packs.jpg"),
+  tee: require("../../../assets/events/prize-tee-gold.jpg"),
+};
+
+const PRIZE_A11Y: Record<EventModalPrizeKind, string> = {
+  "mega-box": "Mega Mystery Box",
+  ballers: "NBA Ballers",
+  packs: "Mega packs",
+  tee: "Championship tee",
+};
 
 function cyberScoreColor(rank: number): string {
   if (rank === 1) return "#E8C56A";
@@ -171,6 +193,7 @@ export function CyberRankingListRowNative({
   frameFallback = false,
   /** 指標タグ上書き（グループの最高連勝など） */
   metricTagOverride = null,
+  prizeKind = null,
 }: {
   rank: number;
   displayName: string;
@@ -220,6 +243,8 @@ export function CyberRankingListRowNative({
   /** スコア数字を大きくし、PTS 等を横並び */
   scoreInline?: boolean;
   metricTagOverride?: string | null;
+  /** 12月月間など — 名前とスコアのあいだに現物のサムネ */
+  prizeKind?: EventModalPrizeKind | null;
 }) {
   const palette = cyberRankPalette(rank);
   const firstFrame = !bare && palette.firstPlaceFrame;
@@ -433,6 +458,15 @@ export function CyberRankingListRowNative({
             />
           )}
         </View>
+
+        {prizeKind && !bare ? (
+          <Image
+            source={PRIZE_IMG[prizeKind]}
+            style={styles.prizeThumb}
+            resizeMode="cover"
+            accessibilityLabel={PRIZE_A11Y[prizeKind]}
+          />
+        ) : null}
 
         <View
           style={[styles.scoreCol, scoreInline ? styles.scoreColInline : null]}
@@ -704,6 +738,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1,
     fontFamily: METRIC_FONT,
+  },
+  prizeThumb: {
+    width: 32,
+    height: 32,
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.28)",
+    backgroundColor: "#0a0a10",
   },
   scoreCol: {
     alignItems: "flex-end",

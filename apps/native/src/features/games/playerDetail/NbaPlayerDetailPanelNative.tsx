@@ -1,5 +1,6 @@
 /** Web Player Detail 相当 — IDカード型ヘッダー + ゾーン効率マップ */
 import { useMemo, useState } from "react";
+import PageBannerDockNative from "../../ads/PageBannerDockNative";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, Image } from "react-native";
 import DetailStickyTitleNative, {
   useDetailStickyTitleNative,
@@ -105,7 +106,11 @@ import {
 import NbaPlayerHowTheyPlayNative from "./NbaPlayerHowTheyPlayNative";
 import NbaPlayerMatchupsNative from "./NbaPlayerMatchupsNative";
 import NbaPlayerOnOffNative from "./NbaPlayerOnOffNative";
-import { useNbaLeagueHubNative } from "../leagueHub/useNbaLeagueHubNative";
+import {
+  useNbaLeagueHubNative,
+  usePlayerFormMapNative,
+} from "../leagueHub/useNbaLeagueHubNative";
+import { PlayerFormIconNative, PlayerFormLegendNative } from "../leagueHub/PlayerFormIconNative";
 import type { LeagueHubZoneBoard } from "../../../../../../lib/nba/leagueHub/leagueHubTypes";
 import { useLeagueTeamStatsBundle } from "../../../../../../lib/nba/useLeagueTeamStatsBundle";
 import { usePlayerStatLeadersBundle } from "../../../../../../lib/nba/usePlayerStatLeadersBundle";
@@ -264,9 +269,11 @@ function IdMetaCell({
 export function PlayerIdCard({
   detail,
   language,
+  form = null,
 }: {
   detail: NbaPlayerDetailPreview;
   language: "ja" | "en";
+  form?: "hot" | "cold" | null;
 }) {
   const fullName = formatNbaPlayerDisplayName(
     detail.firstName,
@@ -278,9 +285,22 @@ export function PlayerIdCard({
   return (
     <View style={[styles.idCard, { borderColor: accent }]}>
       <View style={[styles.idNameRow, { borderBottomColor: accent }]}>
-        <Text style={styles.idName} numberOfLines={1}>
-          {fullName}
-        </Text>
+        <View style={styles.idNameBlock}>
+          <View style={styles.idNameLine}>
+            <Text style={styles.idName} numberOfLines={1}>
+              {fullName}
+            </Text>
+            <PlayerFormIconNative form={form} size={16} />
+          </View>
+          {language === "ja" && detail.nameKanaJa ? (
+            <Text style={styles.idKana} numberOfLines={1}>
+              {detail.nameKanaJa}
+            </Text>
+          ) : null}
+          {form ? (
+            <PlayerFormLegendNative ja={language === "ja"} style={styles.idFormLegend} iconSize={11} />
+          ) : null}
+        </View>
         <NbaFavoriteStarButtonNative
           kind="player"
           playerId={String(detail.playerId)}
@@ -1352,6 +1372,7 @@ export default function NbaPlayerDetailPanelNative({
   trackPageView = false,
 }: Props) {
   const chrome = nbaPlayerDetailChrome(language);
+  const formMap = usePlayerFormMapNative();
   const isJa = chrome.catalogJa;
   const insets = useSafeAreaInsets();
   const sticky = useDetailStickyTitleNative();
@@ -1466,7 +1487,7 @@ export default function NbaPlayerDetailPanelNative({
     <Animated.ScrollView
       ref={sticky.scrollRef}
       style={styles.root}
-      contentContainerStyle={[styles.pad, { paddingBottom: bottomPad + 120 }]}
+      contentContainerStyle={[styles.pad, { paddingBottom: bottomPad + 196 }]}
       showsVerticalScrollIndicator={false}
       onScroll={sticky.onScroll}
       scrollEventThrottle={16}
@@ -1482,7 +1503,11 @@ export default function NbaPlayerDetailPanelNative({
         ) : null}
 
         <View onLayout={sticky.onHeroLayout}>
-          <PlayerIdCard detail={detail} language={isJa ? "ja" : "en"} />
+          <PlayerIdCard
+            detail={detail}
+            language={isJa ? "ja" : "en"}
+            form={formMap.get(String(detail.playerId)) ?? null}
+          />
         </View>
         {tabbed ? (
           <View style={styles.detailTabs} onLayout={sticky.onTabsLayout}>
@@ -2062,6 +2087,7 @@ export default function NbaPlayerDetailPanelNative({
         />
       ) : null}
     </DetailStickyTitleNative>
+    <PageBannerDockNative placement="player_detail" />
     </View>
   );
 }
@@ -2099,15 +2125,36 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
-  idName: {
+  idNameBlock: {
     flex: 1,
     minWidth: 0,
+    gap: 2,
+  },
+  idNameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minWidth: 0,
+  },
+  idName: {
+    flexShrink: 1,
     fontFamily: METRIC_FONT,
     color: "#FFFFFF",
     fontSize: 20,
     fontWeight: "800",
     letterSpacing: 0.6,
     transform: [{ skewX: "-8deg" }],
+  },
+  idFormLegend: {
+    color: "rgba(255,255,255,0.45)",
+    fontSize: 10,
+    lineHeight: 14,
+  },
+  idKana: {
+    color: "rgba(255,255,255,0.62)",
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.4,
   },
   avatarBox: {
     width: 112,
@@ -2335,9 +2382,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
   },
-  /** 右の BACK レールに最終列が隠れない最小余白（空き列に見えない程度） */
+  /** 左の BACK レールに先頭列が隠れない最小余白 */
   careerScrollContent: {
-    paddingRight: 28,
+    paddingLeft: 28,
   },
   careerRow: {
     flexDirection: "row",
