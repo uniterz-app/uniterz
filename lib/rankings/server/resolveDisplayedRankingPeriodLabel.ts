@@ -7,6 +7,7 @@ import { GAME_SCHEDULE_SEASON } from "@/lib/games/gameScheduleSeason";
 import { loadGameDayIndex } from "@/lib/games/server/gameDayIndexAdmin";
 import {
   currentRankingPeriodLabel,
+  isEventRankingPeriod,
   previousRankingPeriodLabel,
   rankingPeriodFullEndKey,
   resolveRankingPeriodRangeForLabel,
@@ -37,6 +38,10 @@ export async function resolveDisplayedRankingPeriodLabel(
   period: PeriodOnly,
   now: Date = new Date()
 ): Promise<string> {
+  /** cup / christmas は固定ラベル。前期間フォールバックしない */
+  if (isEventRankingPeriod(period)) {
+    return currentRankingPeriodLabel(period, now);
+  }
   const calendarLabel = currentRankingPeriodLabel(period, now);
   const previousLabel = previousRankingPeriodLabel(period, calendarLabel);
   const range = resolveRankingPeriodRangeForLabel(period, calendarLabel, now);

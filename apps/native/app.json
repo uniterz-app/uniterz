@@ -3,7 +3,7 @@
     "name": "UNITERZ",
     "slug": "uniterz",
     "scheme": "uniterz",
-    "version": "1.0.12",
+    "version": "1.0.15",
     "runtimeVersion": {
       "policy": "appVersion"
     },

@@ -63,8 +63,41 @@ export function rankingsTexts(language: string | null | undefined) {
     periodSeason: m.periodSeason ?? "Season",
     periodWeekly: m.periodWeekly ?? "Weekly",
     periodMonthly: m.periodMonthly ?? "Monthly",
+    periodCup:
+      (m as { periodCup?: string }).periodCup ??
+      L(lang, {
+        ja: "NBA CUP",
+        en: "NBA CUP",
+        ko: "NBA CUP",
+        zh: "NBA CUP",
+        es: "NBA CUP",
+        pt: "NBA CUP",
+        fr: "NBA CUP",
+      }),
+    periodChristmas:
+      (m as { periodChristmas?: string }).periodChristmas ??
+      L(lang, {
+        ja: "クリスマス",
+        en: "Christmas",
+        ko: "크리스마스",
+        zh: "圣诞",
+        es: "Navidad",
+        pt: "Natal",
+        fr: "Noël",
+      }),
     nbaBoardRegular: m.nbaBoardRegular,
     nbaBoardPlayoffs: m.nbaBoardPlayoffs,
+    nbaBoardEvent:
+      (m as { nbaBoardEvent?: string }).nbaBoardEvent ??
+      L(lang, {
+        ja: "イベント",
+        en: "EVENTS",
+        ko: "이벤트",
+        zh: "活动",
+        es: "EVENTS",
+        pt: "EVENTS",
+        fr: "EVENTS",
+      }),
     divisionOpen: m.divisionOpen,
     divisionOpenTitle: m.divisionOpenTitle,
     divisionOpenLockBody: m.divisionOpenLockBody,

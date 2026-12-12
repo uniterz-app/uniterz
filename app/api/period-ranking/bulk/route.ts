@@ -76,7 +76,10 @@ export async function GET(req: Request) {
     const periodRaw = url.searchParams.get("period");
     if (!isRankingPeriod(periodRaw) || periodRaw === "season") {
       return NextResponse.json(
-        { ok: false, error: "period must be weekly or monthly" },
+        {
+          ok: false,
+          error: "period must be weekly, monthly, cup, or christmas",
+        },
         { status: 400 }
       );
     }

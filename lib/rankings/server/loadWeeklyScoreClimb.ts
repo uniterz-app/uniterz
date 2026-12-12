@@ -1,22 +1,10 @@
 import { getAdminDb } from "@/lib/firebaseAdmin";
+import type {
+  WeeklyScoreClimb,
+  WeeklyScoreClimbPerson,
+} from "@/lib/rankings/weeklyScoreClimbTypes";
 
-export type WeeklyScoreClimbPerson = {
-  rank: number;
-  name: string;
-  photo: string | null;
-  points: number;
-};
-
-export type WeeklyScoreClimb =
-  | { play: false; slotKey: string | null }
-  | {
-      play: true;
-      slotKey: string;
-      fromRank: number;
-      toRank: number;
-      me: { name: string; photo: string | null; points: number };
-      rows: WeeklyScoreClimbPerson[];
-    };
+export type { WeeklyScoreClimb, WeeklyScoreClimbPerson };
 
 function str(value: unknown): string | null {
   if (typeof value !== "string") return null;

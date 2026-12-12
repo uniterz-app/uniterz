@@ -22,6 +22,9 @@ type Props = {
   nbaBoard?: NbaRankingBoard;
   onSelectNbaRegular?: () => void;
   onSelectNbaPlayoffs?: () => void;
+  /** Cup / Christmas イベント期間中だけ出す */
+  onSelectNbaEvent?: () => void;
+  showNbaEvent?: boolean;
   /** SQUAD BATTLE プレビュー（仮入口） */
   onOpenSquadBattlePreview?: () => void;
 };
@@ -48,6 +51,8 @@ export default function RankingsDrawerMenuNative({
   nbaBoard = "regular",
   onSelectNbaRegular,
   onSelectNbaPlayoffs,
+  onSelectNbaEvent,
+  showNbaEvent = false,
   onOpenSquadBattlePreview,
 }: Props) {
   const t = rankingsTexts(language);
@@ -56,7 +61,9 @@ export default function RankingsDrawerMenuNative({
   const regularActive =
     league === "nba" && (nbaBoard === "regular" || nbaBoard === "open");
   const playoffsActive = league === "nba" && nbaBoard === "playoffs";
+  const eventActive = league === "nba" && nbaBoard === "event";
   const showNbaBranch = Boolean(onSelectNbaRegular && onSelectNbaPlayoffs);
+  const showEventBranch = Boolean(showNbaEvent && onSelectNbaEvent);
 
   return (
     <View style={styles.root}>
@@ -92,7 +99,7 @@ export default function RankingsDrawerMenuNative({
                   {t.nbaBoardRegular}
                 </SideMenuItemButtonNative>
               </BranchRow>
-              <BranchRow last>
+              <BranchRow last={!showEventBranch}>
                 <SideMenuItemButtonNative
                   icon="trophy-outline"
                   dense
@@ -106,6 +113,22 @@ export default function RankingsDrawerMenuNative({
                   {t.nbaBoardPlayoffs}
                 </SideMenuItemButtonNative>
               </BranchRow>
+              {showEventBranch ? (
+                <BranchRow last>
+                  <SideMenuItemButtonNative
+                    icon="star-outline"
+                    dense
+                    active={eventActive}
+                    labelStyle={{
+                      ...SIDE_MENU_LABEL_FONT,
+                      textTransform: "uppercase",
+                    }}
+                    onPress={() => onSelectNbaEvent?.()}
+                  >
+                    {t.nbaBoardEvent}
+                  </SideMenuItemButtonNative>
+                </BranchRow>
+              ) : null}
             </View>
           </View>
         ) : (

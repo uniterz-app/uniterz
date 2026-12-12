@@ -87,6 +87,8 @@ import {
 import { RankingsPeriodTabsNative } from "./RankingsPeriodTabsNative";
 import { RankingsPeriodLabelNavNative } from "./RankingsPeriodLabelNavNative";
 import PeriodRankingUnitRewardsSheetNative from "./PeriodRankingUnitRewardsSheetNative";
+import RankClimbOverlayNative from "./RankClimbOverlayNative";
+import { useWeeklyScoreClimbNative } from "./useWeeklyScoreClimbNative";
 import RankingsListEntranceRowNative from "./RankingsListEntranceRowNative";
 import {
   RANKING_LIST_ENTRANCE_DURATION_MS,
@@ -105,7 +107,16 @@ import {
   type NbaRankingBoard,
 } from "../../../../../lib/rankings/rankingDivision";
 import type { RankingPeriod } from "../../../../../lib/rankings/rankingPeriod";
-import { periodWinRateMinPosts } from "../../../../../lib/rankings/rankingPeriod";
+import {
+  isEventRankingPeriod,
+  periodWinRateMinPosts,
+} from "../../../../../lib/rankings/rankingPeriod";
+import {
+  defaultNbaEventRankingPeriod,
+  isNbaChristmasRankingTabVisible,
+  isNbaCupRankingTabVisible,
+  isNbaEventRankingBoardVisible,
+} from "../../../../../lib/rankings/nbaCupRankingPeriod";
 import {
   estimatePeriodRankingUnits,
   periodUnitRanksFromByMetric,
@@ -138,18 +149,24 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
   const [periodLabel, setPeriodLabel] = useState<string | null>(null);
   const wcStageForHook: WcRankingStage | null = null;
 
-  /** Regular / PRO LEAGUE は Season・Weekly・Monthly。Playoffs はラウンド別。 */
+  const showEventBoard = isNbaEventRankingBoardVisible();
+  const showCupPeriod = isNbaCupRankingTabVisible();
+  const showChristmasPeriod = isNbaChristmasRankingTabVisible();
+  /** Regular / PRO LEAGUE は Season・Weekly・Monthly。EVENT は Cup/Christmas。Playoffs はラウンド別。 */
   const showNbaPeriodTabs =
     rankingsLeague === "nba" &&
-    (nbaBoard === "regular" || nbaBoard === "open");
+    (nbaBoard === "regular" || nbaBoard === "open" || nbaBoard === "event");
   const usePeriodBoard =
-    showNbaPeriodTabs && rankingPeriod !== "season";
+    showNbaPeriodTabs &&
+    rankingPeriod !== "season" &&
+    (nbaBoard !== "event" || isEventRankingPeriod(rankingPeriod));
   const useOpenSeasonBoard =
     rankingsLeague === "nba" &&
     nbaBoard === "open" &&
     rankingPeriod === "season" &&
     category === "playoffs";
-  const rankingDivision = divisionFromNbaBoard(nbaBoard);
+  const rankingDivision =
+    nbaBoard === "event" ? "standard" : divisionFromNbaBoard(nbaBoard);
 
   const standardBulk = useNativeCumulativeRankingsBulk(
     "playoffs",
@@ -181,6 +198,8 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
   const { user } = useNativeMyRankingUser(myUid);
   const language = user.language;
   const t = rankingsTexts(language);
+  const { climb: rankClimb, dismiss: dismissRankClimb } =
+    useWeeklyScoreClimbNative(isFocused);
 
   const rankingLeagueSource = "nba" as const;
 
@@ -195,10 +214,41 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
   }, [rankingPeriod, rankingsLeague, nbaBoard]);
 
   useEffect(() => {
+    if (nbaBoard === "event") {
+      if (!showEventBoard) {
+        setNbaBoard("regular");
+        setRankingPeriod("weekly");
+        return;
+      }
+      if (!isEventRankingPeriod(rankingPeriod)) {
+        setRankingPeriod(defaultNbaEventRankingPeriod() ?? "cup");
+        return;
+      }
+      if (rankingPeriod === "cup" && !showCupPeriod && showChristmasPeriod) {
+        setRankingPeriod("christmas");
+        return;
+      }
+      if (rankingPeriod === "christmas" && !showChristmasPeriod && showCupPeriod) {
+        setRankingPeriod("cup");
+      }
+      return;
+    }
+    /** Regular / PRO LEAGUE に cup/christmas を残さない（イベントはサイドメニュー専用） */
+    if (isEventRankingPeriod(rankingPeriod)) {
+      setRankingPeriod("weekly");
+      return;
+    }
     if (!showNbaPeriodTabs && rankingPeriod !== "season") {
       setRankingPeriod("season");
     }
-  }, [showNbaPeriodTabs, rankingPeriod]);
+  }, [
+    showNbaPeriodTabs,
+    rankingPeriod,
+    nbaBoard,
+    showEventBoard,
+    showCupPeriod,
+    showChristmasPeriod,
+  ]);
 
   const openProLocked =
     rankingsLeague === "nba" &&
@@ -212,6 +262,8 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
       ? { title: "Rankings: Bracket", path: "rankings/bracket" }
       : nbaBoard === "playoffs"
         ? { title: "Rankings: Playoffs", path: "rankings/playoffs" }
+        : nbaBoard === "event"
+          ? { title: "Rankings: EVENT", path: "rankings/event" }
         : nbaBoard === "open"
           ? openProLocked
             ? { title: "Rankings: PRO LEAGUE (Locked)", path: "rankings/pro-league-locked" }
@@ -546,6 +598,7 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
   const stickyConditionText = useMemo(() => {
     const parts: string[] = [];
     if (nbaBoard === "playoffs") parts.push("PLAYOFFS");
+    else if (nbaBoard === "event") parts.push(t.nbaBoardEvent);
     else parts.push(nbaBoard === "open" ? t.divisionOpen : t.divisionStandard);
     if (showNbaPeriodTabs) {
       parts.push(
@@ -553,7 +606,13 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
           ? t.periodSeason
           : rankingPeriod === "weekly"
             ? t.periodWeekly
-            : t.periodMonthly
+            : rankingPeriod === "monthly"
+              ? t.periodMonthly
+              : rankingPeriod === "cup"
+                ? t.periodCup
+                : rankingPeriod === "christmas"
+                  ? t.periodChristmas
+                  : t.periodMonthly
       );
     }
     if (usePeriodBoard && periodBulk.activeLabel) {
@@ -626,10 +685,25 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
         <View style={styles.section}>
           {showNbaPeriodTabs ? (
             <RankingsDivisionTabsNative
-              division={rankingDivision}
-              onChange={(next) =>
-                setNbaBoard(next === "open" ? "open" : "regular")
+              value={
+                nbaBoard === "event"
+                  ? "event"
+                  : nbaBoard === "open"
+                    ? "open"
+                    : "standard"
               }
+              showEvent={showEventBoard}
+              onChange={(next) => {
+                if (next === "event") {
+                  setNbaBoard("event");
+                  setRankingPeriod(defaultNbaEventRankingPeriod() ?? "cup");
+                  return;
+                }
+                setNbaBoard(next === "open" ? "open" : "regular");
+                if (isEventRankingPeriod(rankingPeriod)) {
+                  setRankingPeriod("weekly");
+                }
+              }}
               language={language}
             />
           ) : null}
@@ -639,6 +713,9 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
               period={rankingPeriod}
               onChange={setRankingPeriod}
               language={language}
+              mode={nbaBoard === "event" ? "event" : "regular"}
+              showCup={showCupPeriod}
+              showChristmas={showChristmasPeriod}
               tabTheme={
                 nbaBoard === "open" ? PRO_LEAGUE_TAB_THEME : undefined
               }
@@ -694,7 +771,9 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
                     ? "PRO LEAGUE"
                     : nbaBoard === "playoffs"
                       ? "PLAYOFFS"
-                      : "NBA"
+                      : nbaBoard === "event"
+                        ? t.nbaBoardEvent
+                        : "NBA"
                 }
                 rankTierGap={myRankCardTier === "pro" ? rankTierGap : null}
                 rankProgress={
@@ -731,10 +810,12 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
               >
                 {scheduleNoticeForUser(language, user.countryCode)}
               </Text>
+              {nbaBoard !== "event" && !isEventRankingPeriod(rankingPeriod) ? (
               <PeriodRankingUnitRewardsSheetNative
                 language={language}
                 rankingPeriod={rankingPeriod}
               />
+              ) : null}
             </View>
             <View
               style={styles.metricRowWrap}
@@ -910,6 +991,13 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
             setCategory("playoffs");
             setMenuOpen(false);
           }}
+          showNbaEvent={showEventBoard}
+          onSelectNbaEvent={() => {
+            setNbaBoard("event");
+            setCategory("playoffs");
+            setRankingPeriod(defaultNbaEventRankingPeriod() ?? "cup");
+            setMenuOpen(false);
+          }}
           language={language}
           onOpenSquadBattlePreview={() => {
             setMenuOpen(false);
@@ -922,6 +1010,13 @@ export default function RankingsHomeScreen({ bottomReserveY }: Props) {
         page="rankings"
         language={resolveLocalizedLang(language)}
       />
+      {rankClimb ? (
+        <RankClimbOverlayNative
+          climb={rankClimb}
+          language={language}
+          onDismiss={dismissRankClimb}
+        />
+      ) : null}
     </View>
   );
 }

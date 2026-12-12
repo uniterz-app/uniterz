@@ -19,6 +19,10 @@ import {
   resolveRankingPeriodRangeForLabel,
   type RankingPeriod,
 } from "@/lib/rankings/rankingPeriod";
+import {
+  christmasRangeForNow,
+  cupRangeForNow,
+} from "@/lib/rankings/nbaCupRankingPeriod";
 import type {
   PeriodBulkMetricPayload,
   PeriodMetricKey,
@@ -189,7 +193,13 @@ async function buildMyPeriodRow(
 ): Promise<RankingApiRow | null> {
   const db = getAdminDb();
   const range = resolveRankingPeriodRangeForLabel(period, label);
-  const dateKeys = enumerateDateKeysInclusive(range.startKey, range.endKey);
+  /** cup / christmas は間のレギュラー日を入れない（スナップショットと同じ日付集合） */
+  const dateKeys =
+    period === "cup"
+      ? [...cupRangeForNow().dateKeys]
+      : period === "christmas"
+        ? [...christmasRangeForNow().dateKeys]
+        : enumerateDateKeysInclusive(range.startKey, range.endKey);
   if (dateKeys.length === 0) return null;
 
   const refs = dateKeys.map((key) =>

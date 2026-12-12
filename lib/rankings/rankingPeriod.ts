@@ -1,5 +1,6 @@
 /**
  * NBA ランキング期間: Season（累計）/ Weekly（月曜始まり ET）/ Monthly（暦月 ET）
+ * + cup / christmas（イベント。functions と同期）。
  * 期間時計は全員共通 America/New_York（US Eastern、DST あり）。
  * functions/src/rankings/nbaPeriod.ts と定義を同期すること。
  */
@@ -17,19 +18,44 @@ import {
 import { nbaSeasonKeyFromDateJST } from "@/lib/rankings/nbaSeason";
 import { resolveLocalizedLang } from "@/lib/i18n/localize";
 import { TIMEZONE_ET, zonedTimeToUtcMs } from "@/lib/time/zonedTime";
+import {
+  christmasRangeForNow,
+  cupRangeForNow,
+  nbaCupRankingLabel,
+} from "@/lib/rankings/nbaCupRankingPeriod";
+import { nbaCupKnockoutEtGameDates } from "@/lib/nba/nbaCupKnockoutPeriod";
 
-export type RankingPeriod = "season" | "weekly" | "monthly";
+export type RankingPeriod =
+  | "season"
+  | "weekly"
+  | "monthly"
+  | "cup"
+  | "christmas";
 
 export const RANKING_PERIODS: readonly RankingPeriod[] = [
   "season",
   "weekly",
   "monthly",
+  "cup",
+  "christmas",
 ] as const;
 
 export function isRankingPeriod(
   v: string | null | undefined
 ): v is RankingPeriod {
-  return v === "season" || v === "weekly" || v === "monthly";
+  return (
+    v === "season" ||
+    v === "weekly" ||
+    v === "monthly" ||
+    v === "cup" ||
+    v === "christmas"
+  );
+}
+
+export function isEventRankingPeriod(
+  v: string | null | undefined
+): v is "cup" | "christmas" {
+  return v === "cup" || v === "christmas";
 }
 
 export type RankingPeriodRange = {
@@ -85,9 +111,24 @@ export function resolveRankingPeriodRange(
   period: Exclude<RankingPeriod, "season">,
   now: Date = new Date()
 ): RankingPeriodRange {
-  return period === "weekly"
-    ? resolveWeeklyRankingRange(now)
-    : resolveMonthlyRankingRange(now);
+  if (period === "weekly") return resolveWeeklyRankingRange(now);
+  if (period === "monthly") return resolveMonthlyRankingRange(now);
+  if (period === "cup") {
+    const r = cupRangeForNow(now);
+    return {
+      period: "cup",
+      startKey: r.startKey,
+      endKey: r.endKey,
+      labelKey: r.labelKey,
+    };
+  }
+  const r = christmasRangeForNow(now);
+  return {
+    period: "christmas",
+    startKey: r.startKey,
+    endKey: r.endKey,
+    labelKey: r.labelKey,
+  };
 }
 
 /** 現在期間の labelKey（weekly: 今週月曜 / monthly: 今月 YYYY-MM） */
@@ -103,6 +144,7 @@ export function previousRankingPeriodLabel(
   period: Exclude<RankingPeriod, "season">,
   label: string
 ): string {
+  if (period === "cup" || period === "christmas") return label;
   if (period === "weekly") return addDaysToDateKey(label, -7);
   const [y, m] = label.split("-").map(Number);
   const prev = new Date(Date.UTC(y, m - 2, 1));
@@ -117,17 +159,24 @@ export function rankingPeriodFullEndKey(
   period: Exclude<RankingPeriod, "season">,
   label: string
 ): string {
+  if (period === "cup") {
+    const dates = nbaCupKnockoutEtGameDates();
+    return dates[dates.length - 1] ?? label;
+  }
+  if (period === "christmas") return label;
   if (period === "weekly") return addDaysToDateKey(label, 6);
   const [y, m] = label.split("-").map(Number);
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${y}-${pad2(m)}-${pad2(lastDay)}`;
 }
 
-/** labelKey の形式チェック（weekly: YYYY-MM-DD / monthly: YYYY-MM） */
+/** labelKey の形式チェック（weekly: YYYY-MM-DD / monthly: YYYY-MM / cup: YYYY-MM-ko / christmas: YYYY-MM-DD） */
 export function isValidPeriodLabel(
   period: Exclude<RankingPeriod, "season">,
   label: string
 ): boolean {
+  if (period === "cup") return /^\d{4}-\d{2}-ko$/.test(label);
+  if (period === "christmas") return /^\d{4}-\d{2}-\d{2}$/.test(label);
   return period === "weekly"
     ? /^\d{4}-\d{2}-\d{2}$/.test(label)
     : /^\d{4}-\d{2}$/.test(label);
@@ -143,6 +192,25 @@ export function resolveRankingPeriodRangeForLabel(
   now: Date = new Date()
 ): RankingPeriodRange {
   const todayKey = rankingPeriodTodayKey(now);
+  if (period === "cup") {
+    const etDates = nbaCupKnockoutEtGameDates();
+    const first = etDates[0] ?? label;
+    const last = etDates[etDates.length - 1] ?? first;
+    return {
+      period,
+      startKey: first,
+      endKey: last < todayKey ? last : todayKey,
+      labelKey: label || nbaCupRankingLabel(),
+    };
+  }
+  if (period === "christmas") {
+    return {
+      period,
+      startKey: label,
+      endKey: label < todayKey ? label : todayKey,
+      labelKey: label,
+    };
+  }
   if (period === "weekly") {
     const startKey = label;
     const fullEnd = addDaysToDateKey(startKey, 6);
@@ -169,7 +237,10 @@ export function resolveRankingPeriodRangeForLabel(
 export function periodMinPosts(
   period: Exclude<RankingPeriod, "season">
 ): number {
-  return period === "weekly" ? 1 : 10;
+  if (period === "cup" || period === "christmas" || period === "weekly") {
+    return 1;
+  }
+  return 10;
 }
 
 const MONTHLY_MIN_POSTS_PICKUP_RATE = 0.65;
@@ -197,6 +268,7 @@ export function monthlyMinPostsFromStartedPickups(
 export function periodWinRateMinPosts(
   period: Exclude<RankingPeriod, "season">
 ): number {
+  if (period === "cup" || period === "christmas") return 1;
   return period === "weekly" ? 3 : 10;
 }
 
@@ -245,6 +317,10 @@ export function listRankingPeriodLabels(
   const limit = opts?.limit ?? 52;
   const current = currentRankingPeriodLabel(period, now);
   const labels: string[] = [];
+
+  if (period === "cup" || period === "christmas") {
+    return [current];
+  }
 
   if (period === "monthly") {
     const startYear = Number.parseInt(seasonKey.slice(0, 4), 10);
@@ -296,6 +372,23 @@ export function formatRankingPeriodDisplay(
   language: string | null | undefined
 ): string {
   const lang = resolveLocalizedLang(language);
+  if (period === "cup") {
+    const dates = nbaCupKnockoutEtGameDates();
+    const a = dates[0];
+    const b = dates[dates.length - 1];
+    if (a && b) {
+      const fmt = (k: string) => {
+        const [, m, d] = k.split("-");
+        return `${Number(m)}/${Number(d)}`;
+      };
+      return a === b ? fmt(a) : `${fmt(a)}–${fmt(b)}`;
+    }
+    return lang === "ja" ? "NBAカップ" : "NBA Cup";
+  }
+  if (period === "christmas") {
+    const [, m, d] = label.split("-");
+    return `${Number(m)}/${Number(d)}`;
+  }
   if (period === "weekly") {
     const [, m1, d1] = label.split("-");
     const [, m2, d2] = weekEndLabelFromStart(label).split("-");

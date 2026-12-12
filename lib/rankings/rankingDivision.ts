@@ -9,15 +9,17 @@
 
 export type RankingDivision = "standard" | "open";
 
-/** NBA サイドメニューの枝（レギュラー / プレーオフ）。PRO LEAGUE は Regular 内タブ。 */
-export type NbaRankingBoard = "regular" | "playoffs" | "open";
+/** NBA サイドメニューの枝（レギュラー / プレーオフ / イベント）。PRO LEAGUE は Regular 内タブ。 */
+export type NbaRankingBoard = "regular" | "playoffs" | "open" | "event";
 
 export function isRankingDivision(v: unknown): v is RankingDivision {
   return v === "standard" || v === "open";
 }
 
 export function isNbaRankingBoard(v: unknown): v is NbaRankingBoard {
-  return v === "regular" || v === "playoffs" || v === "open";
+  return (
+    v === "regular" || v === "playoffs" || v === "open" || v === "event"
+  );
 }
 
 export function parseRankingDivision(raw: string | null | undefined): RankingDivision {
@@ -31,7 +33,7 @@ export function divisionFromNbaBoard(board: NbaRankingBoard): RankingDivision {
 /** period_ranking_snapshots の doc id */
 export function periodRankingSnapshotDocId(opts: {
   division: RankingDivision;
-  period: "weekly" | "monthly";
+  period: "weekly" | "monthly" | "cup" | "christmas";
   label: string;
   metric: string;
 }): string {
@@ -42,7 +44,7 @@ export function periodRankingSnapshotDocId(opts: {
 /** period_ranking_snapshots.periodKey */
 export function periodRankingPeriodKey(
   division: RankingDivision,
-  period: "weekly" | "monthly"
+  period: "weekly" | "monthly" | "cup" | "christmas"
 ): string {
   return division === "open" ? `nba_open_${period}` : `nba_${period}`;
 }
