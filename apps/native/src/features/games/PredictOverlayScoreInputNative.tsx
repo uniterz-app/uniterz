@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import PredictOverlayChamferedFrameNative from "./PredictOverlayChamferedFrameNative";
 import { PREDICT_OVERLAY_SCORE_INPUT_CUT } from "./matchListCyberClipPath";
-import { MATCH_CARD_DISPLAY_FONT } from "./matchCardTypography";
+import { MATCH_CARD_METRIC_FONT } from "./matchCardTypography";
 import {
   registerTutorialPredictScoreSide,
   type TutorialPredictScoreSide,
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 0,
-    backgroundColor: "#000000",
+    backgroundColor: "transparent",
   },
   input: {
     width: "100%",
@@ -114,16 +114,14 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     backgroundColor: "transparent",
     color: "#ffffff",
-    /** TOP SCORER / Score prediction 見出しと同型（Bebas + skew） */
-    fontFamily: MATCH_CARD_DISPLAY_FONT,
-    fontSize: 18,
-    lineHeight: Platform.OS === "ios" ? 20 : 22,
-    fontWeight: "400",
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    textAlign: "left",
+    fontFamily: MATCH_CARD_METRIC_FONT,
+    fontSize: 20,
+    lineHeight: Platform.OS === "ios" ? 24 : 24,
+    fontWeight: "600",
+    letterSpacing: 0.2,
+    transform: [{ skewX: "-8deg" }],
+    textAlign: "center",
     textAlignVertical: "center",
     includeFontPadding: false,
-    transform: [{ skewX: "-6deg" }],
   },
 });

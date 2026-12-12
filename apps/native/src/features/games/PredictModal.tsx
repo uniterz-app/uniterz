@@ -14,6 +14,7 @@ import {
 import { nativeBlurViewExtraProps } from "../../ui/nativeBlurProps";
 import { keyboardAvoidingBehavior } from "../../ui/keyboardAvoidingBehaviorNative";
 import MatchCardOverlayMarketBarNative from "./MatchCardOverlayMarketBarNative";
+import NbaMarketHiddenCoachNative from "./NbaMarketHiddenCoachNative";
 import type { GamesLanguage, GamesTexts } from "./gamesI18n";
 import { PredictToolTabContent } from "./PredictToolTabContent";
 import { resolveMatchupUiAccents } from "./teamColors";
@@ -106,6 +107,11 @@ import PredictOverlayChamferedFrameNative from "./PredictOverlayChamferedFrameNa
 import PredictOverlayCyberDeckTabNative from "./PredictOverlayCyberDeckTabNative";
 import PredictOverlayCyberFormPanelNative from "./PredictOverlayCyberFormPanelNative";
 import PredictOverlayScoreInputNative from "./PredictOverlayScoreInputNative";
+import PredictScoreQuickFillNative from "./PredictScoreQuickFillNative";
+import {
+  marginPickPercents,
+  readMarginPickCounts,
+} from "../../../../../lib/predict/marginPickCounts";
 import TutorialPredictAnnotatorNative from "../tutorial/TutorialPredictAnnotatorNative";
 import TutorialTargetNative from "../tutorial/TutorialTargetNative";
 import {
@@ -301,6 +307,12 @@ export function PredictMatchPreview({
     );
   }, [mergedFinal, resultFace]);
   const { centerBlock, seriesPair } = data;
+  /** 未予想の開始前は割合を出さない。送ったあと、または開始後は出す */
+  const showCrowdPct =
+    tutorialMode ||
+    Boolean(myPostId) ||
+    overlayMarketBar?.status === "live" ||
+    overlayMarketBar?.status === "final";
   const isKnockout = data.knockout === true;
   const homeTeamId = rawTeamIdFromGameSide(data.homeSide);
   const awayTeamId = rawTeamIdFromGameSide(data.awaySide);
@@ -644,7 +656,7 @@ export function PredictMatchPreview({
             </View>
           </View>
         ) : null}
-        {isWcLeague && overlayMarketBar ? (
+        {isWcLeague && overlayMarketBar && showCrowdPct ? (
           <View style={s.matchPreviewMarketBarWrap}>
             {tutorialMode ? (
               <TutorialTargetNative id="predict-market">
@@ -663,6 +675,9 @@ export function PredictMatchPreview({
             )}
           </View>
         ) : null}
+        {isWcLeague && overlayMarketBar && !showCrowdPct && !tutorialMode ? (
+          <NbaMarketHiddenCoachNative active language={language} />
+        ) : null}
         {goalScorerInfo ? (
           <View style={s.matchPreviewGoalScorerWrap}>
             <View style={s.matchPreviewGoalScorerDivider} />
@@ -674,8 +689,12 @@ export function PredictMatchPreview({
           </View>
         ) : !isWcLeague && overlayMarketBar ? (
           <View style={s.matchPreviewResultFooter}>
-            <View style={s.matchPreviewLayerDivider} />
-            {tutorialMode ? (
+            {showCrowdPct ? <View style={s.matchPreviewLayerDivider} /> : null}
+            {!showCrowdPct && !tutorialMode ? (
+              <NbaMarketHiddenCoachNative active language={language} />
+            ) : null}
+            {showCrowdPct ? (
+              tutorialMode ? (
               <TutorialTargetNative id="predict-market">
                 <ResultCardMarketBiasNative
                   compact
@@ -699,11 +718,15 @@ export function PredictMatchPreview({
                 predictionCount={overlayMarketBar.predictionCount ?? null}
                 predictionCountLabel={t.totalPredictions}
               />
-            )}
+            )
+            ) : null}
             <View style={s.matchPreviewResultStatBlock}>
               <ResultCardTopScorerRowNative
                 name={
                   (mergedFinal?.nbaTopScorer ?? nbaTopScorer)?.playerName ?? null
+                }
+                playerId={
+                  (mergedFinal?.nbaTopScorer ?? nbaTopScorer)?.playerId ?? null
                 }
                 hit={(mergedFinal?.nbaTopScorer ?? nbaTopScorer)?.hit ?? null}
                 settled={Boolean(mergedFinal)}
@@ -866,6 +889,20 @@ type PredictModalProps = {
   ) => void;
   /** Free の PRO INSIGHT ゲートから Get Pro へ（親で Modal を閉じてから遷移） */
   onOpenProSubscribe?: () => void;
+  /** リワード広告は予想シートを閉じてから出す（iOS でシートの × と重ならないように） */
+  presentRewardedAd?: (opts: {
+    gameId: string;
+    userId: string;
+  }) => Promise<ProPickRewardedResult>;
+  resumeAfterRewardedAd?: boolean;
+  /** この試合で初回無料が使える（開いたときの案内用） */
+  onFirstFreeOffer?: (available: boolean) => void;
+  /** 予想ページを開いたときの PRO PICK 初回無料案内 */
+  firstFreeNoticeMatch?: ProPickFirstFreeMatch | null;
+  onFirstFreeLater?: () => void;
+  onFirstFreeOpen?: () => void;
+  /** チームID → 今季の1試合平均得点（四捨五入） */
+  teamPpg?: Record<string, number> | null;
 };
 
 /** モバイル `PredictionFormV2`：glassCard（form）/ glassCardStatsPanel（tool） */
@@ -974,6 +1011,13 @@ export default function PredictModal({
   onOpenTeamDetail,
   onOpenPlayerDetail,
   onOpenProSubscribe,
+  presentRewardedAd,
+  resumeAfterRewardedAd = false,
+  onFirstFreeOffer,
+  firstFreeNoticeMatch = null,
+  onFirstFreeLater,
+  onFirstFreeOpen,
+  teamPpg = null,
 }: PredictModalProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion() ?? false;
@@ -1584,6 +1628,53 @@ export default function PredictModal({
                           >
                             {t.scorePredictTitle}
                           </Text>
+                          {predictData?.league === "nba" ? (
+                            <PredictScoreQuickFillNative
+                              language={language}
+                              homeLabel={predictHomeTeamLabel || "HOME"}
+                              awayLabel={predictAwayTeamLabel || "AWAY"}
+                              homeTeamId={nbaTopScorerMatchupIds.home}
+                              awayTeamId={nbaTopScorerMatchupIds.away}
+                              homePpg={
+                                nbaTopScorerMatchupIds.home
+                                  ? teamPpg?.[nbaTopScorerMatchupIds.home]
+                                  : null
+                              }
+                              awayPpg={
+                                nbaTopScorerMatchupIds.away
+                                  ? teamPpg?.[nbaTopScorerMatchupIds.away]
+                                  : null
+                              }
+                              scoreHome={scoreHome}
+                              scoreAway={scoreAway}
+                              marginPercentsBySide={
+                                isProUser
+                                  ? {
+                                      home: marginPickPercents(
+                                        readMarginPickCounts(
+                                          predictData?.subjectGame as
+                                            | Record<string, unknown>
+                                            | undefined
+                                        ),
+                                        "home"
+                                      ),
+                                      away: marginPickPercents(
+                                        readMarginPickCounts(
+                                          predictData?.subjectGame as
+                                            | Record<string, unknown>
+                                            | undefined
+                                        ),
+                                        "away"
+                                      ),
+                                    }
+                                  : null
+                              }
+                              onFill={(home, away) => {
+                                setScoreHome(home);
+                                setScoreAway(away);
+                              }}
+                            />
+                          ) : null}
                           <View style={s.scoreGrid}>
                             <View style={s.scoreCol}>
                               <Text style={s.teamNameLabel} numberOfLines={1}>
@@ -1756,6 +1847,53 @@ export default function PredictModal({
                           >
                             {t.scorePredictTitle}
                           </Text>
+                          {predictData?.league === "nba" ? (
+                            <PredictScoreQuickFillNative
+                              language={language}
+                              homeLabel={predictHomeTeamLabel || "HOME"}
+                              awayLabel={predictAwayTeamLabel || "AWAY"}
+                              homeTeamId={nbaTopScorerMatchupIds.home}
+                              awayTeamId={nbaTopScorerMatchupIds.away}
+                              homePpg={
+                                nbaTopScorerMatchupIds.home
+                                  ? teamPpg?.[nbaTopScorerMatchupIds.home]
+                                  : null
+                              }
+                              awayPpg={
+                                nbaTopScorerMatchupIds.away
+                                  ? teamPpg?.[nbaTopScorerMatchupIds.away]
+                                  : null
+                              }
+                              scoreHome={scoreHome}
+                              scoreAway={scoreAway}
+                              marginPercentsBySide={
+                                isProUser
+                                  ? {
+                                      home: marginPickPercents(
+                                        readMarginPickCounts(
+                                          predictData?.subjectGame as
+                                            | Record<string, unknown>
+                                            | undefined
+                                        ),
+                                        "home"
+                                      ),
+                                      away: marginPickPercents(
+                                        readMarginPickCounts(
+                                          predictData?.subjectGame as
+                                            | Record<string, unknown>
+                                            | undefined
+                                        ),
+                                        "away"
+                                      ),
+                                    }
+                                  : null
+                              }
+                              onFill={(home, away) => {
+                                setScoreHome(home);
+                                setScoreAway(away);
+                              }}
+                            />
+                          ) : null}
                           <View style={s.scoreGrid}>
                             <View style={s.scoreCol}>
                               <Text style={s.teamNameLabel} numberOfLines={1}>
@@ -2922,7 +3060,7 @@ const s = StyleSheet.create({
     color: "#ecfeff",
     fontSize: 16,
     lineHeight: 18,
-    fontWeight: "900",
+    fontWeight: "700",
     letterSpacing: -0.2,
     fontVariant: ["tabular-nums"],
     textShadowColor: "rgba(34,211,238,0.32)",
@@ -3136,7 +3274,7 @@ const s = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 24,
     lineHeight: 24,
-    fontWeight: "900",
+    fontWeight: "700",
     letterSpacing: 1.44,
     textTransform: "uppercase",
     color: "rgba(236,254,255,0.95)",
@@ -3233,7 +3371,7 @@ const s = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 20,
     lineHeight: 22,
-    fontWeight: "900",
+    fontWeight: "700",
     letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
     color: "#fff",
@@ -3245,7 +3383,7 @@ const s = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 20,
     lineHeight: 24,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(255,255,255,0.7)",
   },
   matchPreviewSub: {

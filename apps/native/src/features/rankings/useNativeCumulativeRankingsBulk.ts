@@ -337,6 +337,7 @@ export function useNativeCumulativeRankingsBulk(
   const [authReady, setAuthReady] = useState(false);
   const [myUid, setMyUid] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [byMetric, setByMetric] = useState<Record<
     string,
     BulkMetricPayload
@@ -408,6 +409,7 @@ export function useNativeCumulativeRankingsBulk(
     if (!enabled) {
       setByMetric(null);
       setLoading(false);
+      setLoadFailed(false);
       return () => {
         cancelled = true;
       };
@@ -416,6 +418,7 @@ export function useNativeCumulativeRankingsBulk(
     const cached = readListCache(phase, round, wcStage);
     if (cached) {
       setByMetric(cached.byMetric);
+      setLoadFailed(false);
       setLoading(false);
       const g = ++mountPrimaryGenRef.current;
       void (async () => {
@@ -470,13 +473,17 @@ export function useNativeCumulativeRankingsBulk(
           totalPoints: emptyBulkMetric(),
         };
         setByMetric(bundles);
-        writeListCache(phase, round, wcStage, {
-          byMetric: bundles,
-          snapshotGeneration: partial?.snapshotGeneration ?? null,
-        });
+        setLoadFailed(partial == null);
+        if (partial) {
+          writeListCache(phase, round, wcStage, {
+            byMetric: bundles,
+            snapshotGeneration: partial.snapshotGeneration ?? null,
+          });
+        }
       } catch {
         if (cancelled || g !== mountPrimaryGenRef.current) return;
         setByMetric({ totalPoints: emptyBulkMetric() });
+        setLoadFailed(true);
       } finally {
         if (!cancelled && g === mountPrimaryGenRef.current) {
           setLoading(false);
@@ -565,5 +572,6 @@ export function useNativeCumulativeRankingsBulk(
     myUid,
     byMetric: enabled ? byMetric : null,
     ensureMetric,
+    loadFailed: enabled ? loadFailed : false,
   };
 }

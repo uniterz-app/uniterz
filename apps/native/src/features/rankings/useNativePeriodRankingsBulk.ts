@@ -22,6 +22,8 @@ type PeriodBulkResult = {
   activeLabel: string | null;
   proRequired: boolean;
   snapshotGeneration: string | null;
+  /** 通信できなかった。空のスナップショットとは分ける */
+  loadFailed: boolean;
 };
 
 const emptyResult: PeriodBulkResult = {
@@ -30,6 +32,7 @@ const emptyResult: PeriodBulkResult = {
   activeLabel: null,
   proRequired: false,
   snapshotGeneration: null,
+  loadFailed: false,
 };
 
 /** 世代キー付きなので長めでも安全（16:00 で key が変わる） */
@@ -132,6 +135,7 @@ export function useNativePeriodRankingsBulk(
   const [availableLabels, setAvailableLabels] = useState<string[]>([]);
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [proRequired, setProRequired] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => setUid(u?.uid ?? null));
@@ -179,7 +183,7 @@ export function useNativePeriodRankingsBulk(
       pending ??
       (async (): Promise<PeriodBulkResult> => {
         try {
-          if (!base) return emptyResult;
+          if (!base) return { ...emptyResult, loadFailed: true };
           const token =
             division === "open"
               ? await auth.currentUser?.getIdToken().catch(() => null)
@@ -215,9 +219,10 @@ export function useNativePeriodRankingsBulk(
             activeLabel: json.label ?? null,
             proRequired: false,
             snapshotGeneration: generation,
+            loadFailed: false,
           };
         } catch {
-          return emptyResult;
+          return { ...emptyResult, loadFailed: true };
         }
       })().finally(() => {
         periodInflight.delete(key);
@@ -243,6 +248,7 @@ export function useNativePeriodRankingsBulk(
       setAvailableLabels(value.availableLabels);
       setActiveLabel(value.activeLabel);
       setProRequired(value.proRequired);
+      setLoadFailed(value.loadFailed);
       setListReady(true);
     })();
     return () => {
@@ -319,5 +325,6 @@ export function useNativePeriodRankingsBulk(
     availableLabels: period ? availableLabels : [],
     activeLabel,
     proRequired,
+    loadFailed: period ? loadFailed : false,
   };
 }

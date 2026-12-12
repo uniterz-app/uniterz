@@ -11,9 +11,12 @@ import {
   monthlyMinPostsFromStartedPickups,
   periodMinPosts,
   periodWinRateMinPosts,
+  periodWinRateUsesPickupParticipation,
+  rankingPeriodCountedDateKeys,
   resolveRankingPeriodRange,
   type RankingPeriod,
 } from "@/lib/rankings/rankingPeriod";
+import { isRankingEventPeriod } from "@/lib/rankings/rankingEvents";
 import { mergeUserPlansIntoBulkByMetric } from "@/lib/rankings/mergeUserPlanIntoRankingPayload";
 import { countNbaPickupGamesSoFarAdmin } from "@/lib/rankings/server/countNbaPickupGamesSoFarAdmin";
 import {
@@ -108,7 +111,8 @@ function sortRows(
   rows: RankingApiRow[],
   metric: PeriodMetricKey,
   winRateMin: number,
-  upsetWinRateGuard: boolean
+  upsetWinRateGuard: boolean,
+  period: Exclude<RankingPeriod, "season">
 ): RankingApiRow[] {
   const eligible =
     metric === "winRate"
@@ -124,6 +128,11 @@ function sortRows(
   return [...eligible].sort((a, b) => {
     const diff = metricValue(b, metric) - metricValue(a, metric);
     if (diff !== 0) return diff;
+    if (isRankingEventPeriod(period) && metric === "totalPoints") {
+      const hits =
+        (b.totalGoalScorerHits ?? 0) - (a.totalGoalScorerHits ?? 0);
+      if (hits !== 0) return hits;
+    }
     if (metric === "winRate") {
       const postsDiff = (b.totalPosts ?? 0) - (a.totalPosts ?? 0);
       if (postsDiff !== 0) return postsDiff;
@@ -132,16 +141,28 @@ function sortRows(
   });
 }
 
+function rankTieKey(
+  row: RankingApiRow,
+  metric: PeriodMetricKey,
+  period: Exclude<RankingPeriod, "season">
+): string {
+  if (isRankingEventPeriod(period) && metric === "totalPoints") {
+    return `${row.totalPoints ?? 0}\t${row.totalGoalScorerHits ?? 0}`;
+  }
+  return String(metricValue(row, metric));
+}
+
 function assignRanks(
   sorted: RankingApiRow[],
-  metric: PeriodMetricKey
+  metric: PeriodMetricKey,
+  period: Exclude<RankingPeriod, "season">
 ): Array<RankingApiRow & { rank: number }> {
-  let lastVal: number | null = null;
+  let lastKey: string | null = null;
   let lastRank = 0;
   return sorted.map((row, i) => {
-    const v = metricValue(row, metric);
-    const rank = lastVal != null && v === lastVal ? lastRank : i + 1;
-    lastVal = v;
+    const key = rankTieKey(row, metric, period);
+    const rank = lastKey != null && key === lastKey ? lastRank : i + 1;
+    lastKey = key;
     lastRank = rank;
     return { ...row, rank };
   });
@@ -177,7 +198,7 @@ export async function buildNbaPeriodRankingBulk(opts: {
   const todayKey = rankingPeriodTodayKey(opts.now ?? new Date());
   const asOfKey = todayKey < range.endKey ? todayKey : range.endKey;
 
-  if (division === "standard") {
+  if (division === "standard" && periodWinRateUsesPickupParticipation(opts.period)) {
     const pickupSoFar = await countNbaPickupGamesSoFarAdmin({
       db,
       startKey: range.startKey,
@@ -196,23 +217,26 @@ export async function buildNbaPeriodRankingBulk(opts: {
     minPosts = monthlyMinPostsFromStartedPickups(startedPickups);
   }
 
-  const statsSnap = await db
-    .collection("user_stats_v2_daily")
-    .where("date", ">=", range.startKey)
-    .where("date", "<=", range.endKey)
-    .get();
-
+  const countedDates = new Set(rankingPeriodCountedDateKeys(range));
   const map = new Map<string, Agg>();
 
-  for (const doc of statsSnap.docs) {
-    const data = doc.data() as Record<string, unknown>;
-    const dateKey = String(data.date ?? "");
-    const uid = uidFromDailyDocId(doc.id, dateKey);
-    if (!uid) continue;
-    const inc = pickNbaInc(data);
-    if (!inc) continue;
-    if (!map.has(uid)) map.set(uid, emptyAgg());
-    addInc(map.get(uid)!, inc);
+  if (countedDates.size > 0 && range.startKey <= range.endKey) {
+    const statsSnap = await db
+      .collection("user_stats_v2_daily")
+      .where("date", ">=", range.startKey)
+      .where("date", "<=", range.endKey)
+      .get();
+    for (const doc of statsSnap.docs) {
+      const data = doc.data() as Record<string, unknown>;
+      const dateKey = String(data.date ?? "");
+      if (!countedDates.has(dateKey)) continue;
+      const uid = uidFromDailyDocId(doc.id, dateKey);
+      if (!uid) continue;
+      const inc = pickNbaInc(data);
+      if (!inc) continue;
+      if (!map.has(uid)) map.set(uid, emptyAgg());
+      addInc(map.get(uid)!, inc);
+    }
   }
 
   const uids = [...map.keys()].filter(
@@ -288,11 +312,17 @@ export async function buildNbaPeriodRankingBulk(opts: {
   const byMetric = {} as Record<PeriodMetricKey, PeriodBulkMetricPayload>;
 
   for (const metric of PERIOD_METRICS) {
-    const sorted = sortRows(baseRows, metric, winRateMin, upsetWinRateGuard);
-    const ranked = assignRanks(sorted, metric).filter(
+    const sorted = sortRows(
+      baseRows,
+      metric,
+      winRateMin,
+      upsetWinRateGuard,
+      opts.period
+    );
+    const ranked = assignRanks(sorted, metric, opts.period).filter(
       (row) => row.rank <= RANKING_LIST_MAX_RANK
     );
-    const fullRanks = assignRanks(sorted, metric);
+    const fullRanks = assignRanks(sorted, metric, opts.period);
     const myUid = opts.uid ?? null;
     const myFull = myUid
       ? fullRanks.find((r) => r.uid === myUid) ?? null

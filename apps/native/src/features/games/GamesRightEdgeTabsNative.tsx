@@ -43,8 +43,8 @@ function unionRects(a: WinRect, b: WinRect): WinRect {
 }
 
 type Props = {
-  onOpenStanding: () => void;
-  onOpenStats: () => void;
+  onOpenStanding?: () => void;
+  onOpenStats?: () => void;
   onOpenToday?: () => void;
   /** TODAY UNITERZ に未読の更新あり（黄色の点） */
   todayUnread?: boolean;
@@ -107,7 +107,7 @@ export default function GamesRightEdgeTabsNative({
       onMoveShouldSetPanResponder: (_e, g) =>
         g.dx < -12 && Math.abs(g.dy) < CANCEL_DY,
       onPanResponderRelease: (_e, g) => {
-        if (g.dx < -OPEN_DX) onOpenStatsRef.current();
+        if (g.dx < -OPEN_DX) onOpenStatsRef.current?.();
       },
     })
   ).current;
@@ -119,32 +119,38 @@ export default function GamesRightEdgeTabsNative({
       style={[styles.fadeRoot, fadeStyle]}
       pointerEvents={hidden ? "none" : "box-none"}
     >
-      <View
-        style={styles.edgeStrip}
-        {...pan.panHandlers}
-        pointerEvents={hidden ? "none" : "box-only"}
-      />
-      <View style={styles.rail} pointerEvents={hidden ? "none" : "box-none"}>
+      {onOpenStats ? (
         <View
-          ref={standingWrapRef}
-          style={styles.standing}
-          collapsable={false}
-          pointerEvents="box-none"
-        >
-          <ProfileMenuEdgeHandleNative
-            inline
-            label="STANDING"
-            onOpen={onOpenStanding}
-          />
-        </View>
-        <View ref={statsWrapRef} collapsable={false} pointerEvents="box-none">
-          <ProfileMenuEdgeHandleNative
-            inline
-            label="STATS"
-            onOpen={onOpenStats}
-          />
-        </View>
-        {onOpenToday ? (
+          style={styles.edgeStrip}
+          {...pan.panHandlers}
+          pointerEvents={hidden ? "none" : "box-only"}
+        />
+      ) : null}
+      <View style={styles.rail} pointerEvents={hidden ? "none" : "box-none"}>
+        {onOpenStanding ? (
+          <View
+            ref={standingWrapRef}
+            style={styles.standing}
+            collapsable={false}
+            pointerEvents="box-none"
+          >
+            <ProfileMenuEdgeHandleNative
+              inline
+              label="STANDING"
+              onOpen={onOpenStanding}
+            />
+          </View>
+        ) : null}
+        {onOpenStats ? (
+          <View ref={statsWrapRef} collapsable={false} pointerEvents="box-none">
+            <ProfileMenuEdgeHandleNative
+              inline
+              label="STATS"
+              onOpen={onOpenStats}
+            />
+          </View>
+        ) : null}
+        {onOpenToday || onOpenBuzz ? (
           <View style={styles.today} pointerEvents="box-none">
             <ProfileMenuEdgeHandleNative
               inline

@@ -14,11 +14,19 @@ import {
 } from "@/lib/nbaRegularSeasonRecord";
 
 const GAME_DOC_TTL_MS = 3 * 60 * 1000;
+const GAME_DOC_SETTLED_TTL_MS = 24 * 60 * 60 * 1000;
+
+function gameDocIsLive(data: Record<string, unknown> | null): boolean {
+  const status = String(data?.status ?? "").toLowerCase();
+  return status.includes("progress") || status === "live";
+}
 const TEAM_RECORD_TTL_MS = 5 * 60 * 1000;
 
 type GameCacheEntry = {
   at: number;
   exists: boolean;
+  /** 一覧の market 用は pointsSummary が n だけ。詳細には使わない */
+  full: boolean;
   data: Record<string, unknown> | null;
 };
 
@@ -36,7 +44,8 @@ export function primeGameDocCacheForResult(
 ): void {
   const safeId = gameId.trim();
   if (!safeId) return;
-  gameDocCache.set(safeId, { at: Date.now(), exists, data });
+  gameDocCache.set(safeId, { at: Date.now(), exists, full: false, data });
+  primePublicGameDocCache(safeId, data, exists);
 }
 
 /** 同期 peek（TTL 内）。一覧カードの名前解決用。未ヒットは null */
@@ -60,19 +69,26 @@ export async function getCachedGameDocForResult(
 
   const hit = gameDocCache.get(safeId);
   const now = Date.now();
-  if (hit && now - hit.at < GAME_DOC_TTL_MS) {
+  const fullTtl =
+    hit?.full && !gameDocIsLive(hit.data)
+      ? GAME_DOC_SETTLED_TTL_MS
+      : GAME_DOC_TTL_MS;
+  if (hit?.full && now - hit.at < fullTtl) {
     return { exists: hit.exists, data: hit.data };
   }
 
   const pending = gameDocInflight.get(safeId);
   if (pending) return pending;
 
-  const promise = getDoc(doc(firestore, "games", safeId))
-    .then((snap) => {
-      const exists = snap.exists();
-      const data = exists ? (snap.data() as Record<string, unknown>) : null;
-      gameDocCache.set(safeId, { at: Date.now(), exists, data });
-      return { exists, data };
+  const promise = fetchPublicGameDoc({
+    gameId: safeId,
+    view: "full",
+    includePeers: false,
+    apiBaseUrl,
+  })
+    .then(({ exists, game }) => {
+      gameDocCache.set(safeId, { at: Date.now(), exists, full: true, data: game });
+      return { exists, data: game };
     })
     .finally(() => {
       gameDocInflight.delete(safeId);

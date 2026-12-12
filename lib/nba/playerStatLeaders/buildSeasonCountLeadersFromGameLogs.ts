@@ -11,7 +11,7 @@ import {
 } from "@/lib/predict/nbaPlayerCountLeaderMetrics";
 import type { NbaPlayerStatLeaderRow } from "@/lib/predict/nbaPlayerStatLeadersMocks";
 
-const LEADER_BOARD_LIMIT = 30;
+const LEADER_BOARD_LIMIT = 50;
 const MIN_GAMES = 1;
 
 export type SeasonCountLeadersBoard = Record<

@@ -32,9 +32,9 @@ export const DISPLAY_FONT_FAMILY = Platform.select({
 });
 
 export const NUMERIC_FONT_FAMILY = Platform.select({
-  ios: "Oxanium_700Bold",
-  android: "Oxanium_700Bold",
-  default: "Oxanium_700Bold",
+  ios: "Oxanium_600SemiBold",
+  android: "Oxanium_600SemiBold",
+  default: "Oxanium_600SemiBold",
 });
 
 function formatKickoffTime(

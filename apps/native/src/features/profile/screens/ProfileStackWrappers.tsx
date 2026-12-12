@@ -1,4 +1,5 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { openProSubscribeNative } from "../../../navigation/navigationRef";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -20,6 +21,8 @@ import TeamDetailPreviewScreenNative from "../../games/teamDetail/TeamDetailPrev
 import LiveGameStatsPreviewScreenNative from "../../games/live/LiveGameStatsPreviewScreenNative";
 import ProLeagueTeaserPreviewScreenNative from "../../rankings/ProLeagueTeaserPreviewScreenNative";
 import StreakFramePreviewScreenNative from "../../rankings/StreakFramePreviewScreenNative";
+import StreakTriviaPreviewScreenNative from "../StreakTriviaPreviewScreenNative";
+import FormFacePreviewScreenNative from "../FormFacePreviewScreenNative";
 import DustProSkinPreviewScreenNative from "../kinetik/DustProSkinPreviewScreenNative";
 import MilestoneProSkinPreviewScreenNative from "../kinetik/MilestoneProSkinPreviewScreenNative";
 import CandidateProSkinPreviewScreenNative from "../kinetik/CandidateProSkinPreviewScreenNative";
@@ -29,11 +32,18 @@ import ProInsightNarrativePreviewScreenNative from "../../games/predict/ProInsig
 import MatchupTeamStatsPreviewScreenNative from "../../games/predict/MatchupTeamStatsPreviewScreenNative";
 import RankingCommentDesignPreviewScreenNative from "../../rankings/RankingCommentDesignPreviewScreenNative";
 import MonthlyBadgePreviewScreenNative from "../MonthlyBadgePreviewScreenNative";
+import EventModalPreviewScreenNative from "../../events/EventModalPreviewScreenNative";
+import PostPredictSponsorPreviewScreenNative from "../../games/predict/PostPredictSponsorPreviewScreenNative";
+import RankingDeltaSponsorPreviewScreenNative from "../../rankings/RankingDeltaSponsorPreviewScreenNative";
+import DecemberRankingPrizePreviewScreenNative from "../../rankings/DecemberRankingPrizePreviewScreenNative";
+import ProLabPreviewScreenNative from "../reports/ProLabPreviewScreenNative";
 import ResultDetailPreviewScreenNative from "../../results/ResultDetailPreviewScreenNative";
 import ResultPickupPreviewScreenNative from "../../results/ResultPickupPreviewScreenNative";
 import { View } from "react-native";
 import NativePageBackground from "../../../components/NativePageBackground";
+import { armTabPagerHoldStill } from "../../../navigation/tabPagerTransition";
 import type {
+  MainTabParamList,
   ProfileStackParamList,
   RootStackParamList,
 } from "../../../navigation/types";
@@ -297,6 +307,18 @@ export function ProLeagueTeaserPreviewScreenWrapper() {
   );
 }
 
+export function FormFacePreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  return <FormFacePreviewScreenNative onClose={() => navigation.goBack()} />;
+}
+
+export function StreakTriviaPreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  return <StreakTriviaPreviewScreenNative onClose={() => navigation.goBack()} />;
+}
+
 export function StreakFramePreviewScreenWrapper() {
   const navigation =
     useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
@@ -426,6 +448,67 @@ export function MonthlyBadgePreviewScreenWrapper() {
       onClose={() => navigation.goBack()}
     />
   );
+}
+
+export function EventModalPreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  const { fUser } = useFirebaseUser();
+  const { language } = useNativeUserLanguage(fUser?.uid);
+  return (
+    <EventModalPreviewScreenNative
+      language={language}
+      onClose={() => navigation.goBack()}
+    />
+  );
+}
+
+export function PostPredictSponsorPreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  return (
+    <PostPredictSponsorPreviewScreenNative onClose={() => navigation.goBack()} />
+  );
+}
+
+export function RankingDeltaSponsorPreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  const landOnRankings = () => {
+    armTabPagerHoldStill();
+    navigation
+      .getParent<BottomTabNavigationProp<MainTabParamList>>()
+      ?.navigate("RankingsTab", {
+        screen: "RankingsHome",
+        params: { landOnMeAt: Date.now() },
+      });
+    navigation.goBack();
+  };
+  return (
+    <RankingDeltaSponsorPreviewScreenNative
+      onClose={() => navigation.goBack()}
+      onLand={landOnRankings}
+    />
+  );
+}
+
+export function DecemberRankingPrizePreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  const { fUser } = useFirebaseUser();
+  const { language } = useNativeUserLanguage(fUser?.uid);
+  return (
+    <DecemberRankingPrizePreviewScreenNative
+      language={resolveLocalizedLang(language)}
+      onClose={() => navigation.goBack()}
+    />
+  );
+}
+
+export function ProLabPreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  return <ProLabPreviewScreenNative onClose={() => navigation.goBack()} />;
 }
 
 export function MatchupTeamStatsPreviewScreenWrapper() {

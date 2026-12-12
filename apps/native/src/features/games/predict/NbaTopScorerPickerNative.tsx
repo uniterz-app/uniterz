@@ -26,6 +26,8 @@ import {
 import { useNbaMatchupInjuryReport } from "../../../../../../lib/nba/predict/useNbaMatchupInjuryReport";
 import { getUniterzApiBaseUrl } from "../submitPredictionApi";
 import { matchupTeamUiAccent } from "../../../../../../lib/team-colors";
+import { PlayerFormIconNative, PlayerFormLegendNative } from "../leagueHub/PlayerFormIconNative";
+import { usePlayerFormMapNative } from "../leagueHub/useNbaLeagueHubNative";
 
 const TOP_N = 5;
 const OXANIUM_800 = "Oxanium_800ExtraBold";
@@ -99,6 +101,7 @@ export default function NbaTopScorerPickerNative({
   injuryReport,
 }: Props) {
   const t = getGamesTexts(language);
+  const formMap = usePlayerFormMapNative();
   const apiBaseUrl = getUniterzApiBaseUrl();
   const { candidates, loading: candidatesLoading } = useNbaTopScorerCandidates({
     homeTeamId,
@@ -130,7 +133,19 @@ export default function NbaTopScorerPickerNative({
     setExpanded(false);
   }, [homeTeamId, awayTeamId]);
 
-  const visible = expanded ? sorted : sorted.slice(0, TOP_N);
+  const visible = useMemo(() => {
+    if (expanded) {
+      return sorted.map((row, index) => ({ row, rank: index + 1 }));
+    }
+    if (compact && value) {
+      const index = sorted.findIndex((row) => isSamePick(value, row));
+      if (index >= 0) return [{ row: sorted[index], rank: index + 1 }];
+    }
+    return sorted.slice(0, foldCount).map((row, index) => ({
+      row,
+      rank: index + 1,
+    }));
+  }, [expanded, foldCount, sorted, value]);
 
   const onPick = (row: NbaTopScorerCandidate) => {
     if (isSamePick(value, row)) {
@@ -144,8 +159,17 @@ export default function NbaTopScorerPickerNative({
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title}>{t.nbaTopScorerTitle}</Text>
-          <Text style={styles.hint}>{t.nbaTopScorerBonusHint}</Text>
+          <Text style={[styles.title, compact ? styles.titleCompact : null]}>
+            {t.nbaTopScorerTitle}
+          </Text>
+          <Text style={[styles.hint, compact ? styles.hintCompact : null]}>
+            {t.nbaTopScorerBonusHint}
+          </Text>
+          <PlayerFormLegendNative
+            ja={language === "ja"}
+            style={[styles.hint, compact ? styles.hintCompact : null]}
+            iconSize={11}
+          />
         </View>
         {value ? (
           <Pressable
@@ -208,10 +232,24 @@ export default function NbaTopScorerPickerNative({
                     <Text style={[styles.tdRank, { color: rankColor(rank) }]}>
                       {rank}
                     </Text>
-                    <View style={styles.playerCol}>
-                      <Text style={styles.tdPlayer} numberOfLines={1}>
-                        {row.name}
-                      </Text>
+                    <View
+                      style={[
+                        styles.playerCol,
+                        compact ? styles.playerColCompact : null,
+                      ]}
+                    >
+                      <View style={styles.nameLine}>
+                        <Text
+                          style={[
+                            styles.tdPlayer,
+                            compact ? styles.tdPlayerCompact : null,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {row.name}
+                        </Text>
+                        <PlayerFormIconNative form={formMap.get(String(row.playerId))} />
+                      </View>
                       {injuryStatus ? (
                         <InjuryChip status={injuryStatus} />
                       ) : null}
@@ -388,7 +426,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: 4,
   },
+  nameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minWidth: 0,
+  },
   tdPlayer: {
+    flexShrink: 1,
     fontFamily: METRIC_FONT,
     color: "#fff",
     fontSize: 13,

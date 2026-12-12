@@ -9,7 +9,7 @@ export const MOBILE_RESULT_PAGE_PAD_X = 18;
 export const MOBILE_RESULT_LIST_PAD_X = Math.max(0, MOBILE_RESULT_PAGE_PAD_X - spacing.xs);
 export const MOBILE_RESULT_PAGE_PAD_Y = 16;
 export const MOBILE_RESULT_SECTION_GAP = 6;
-export const MOBILE_RESULT_CARD_GAP = 8;
+export const MOBILE_RESULT_CARD_GAP = 6;
 /** 日付帯の下 → その日の先頭カード。日付はその日のカード側に付ける */
 export const MOBILE_RESULT_DAY_HEADER_TO_CARD_GAP = 8;
 /** 前日の最終カード → 次の日付の境。カード同士の隙間より広く取る */
@@ -38,9 +38,9 @@ export const OVERLAY_RESULT_STAT_VALUE_W = 36;
 export const OVERLAY_RESULT_STAT_ROW_GAP = 8;
 
 export const NUMERIC_FONT = Platform.select({
-  ios: "Oxanium_700Bold",
-  android: "Oxanium_700Bold",
-  default: "Oxanium_700Bold",
+  ios: "Oxanium_600SemiBold",
+  android: "Oxanium_600SemiBold",
+  default: "Oxanium_600SemiBold",
 });
 
 export const DISPLAY_FONT = Platform.select({

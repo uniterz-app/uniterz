@@ -85,6 +85,8 @@ type Props = {
   hub: NbaLeagueHubDoc | null;
   lang: HubLang;
   section: LeagueHubTeamSection;
+  /** 複数の図を同じ画面に出す。指定時は section よりこちらを使う */
+  sections?: readonly LeagueHubTeamSection[];
   onSelectTeam: (teamId: string) => void;
 };
 
@@ -1131,8 +1133,8 @@ function ScheduleStrength({
       <Text style={styles.mapHint}>
         {played
           ? ja
-            ? "これまで当たった相手の、今の勝率の平均。高いほど強い相手と戦ってきた（同じ成績でも価値が違う）。"
-            : "Average current win % of opponents faced so far. Higher = tougher schedule."
+            ? "これまで当たった相手の、試合前の勝率の平均。高いほど強い相手と戦ってきた（同じ成績でも価値が違う）。"
+            : "Average pregame win % of opponents faced so far. Higher = tougher schedule."
           : ja
             ? "残り日程の相手の、今の勝率の平均。高いほどこの先がきつい。"
             : "Average current win % of remaining opponents. Higher = tougher road ahead."}
@@ -1317,7 +1319,7 @@ function Conditions({
 }
 
 /** 他の切り替えと同じ斜めタブを横いっぱいに並べる */
-export default function LeagueHubTeamPanelNative({ hub, lang, section, onSelectTeam }: Props) {
+export default function LeagueHubTeamPanelNative({ hub, lang, section, sections, onSelectTeam }: Props) {
   const { bundle, loading } = useLeagueTeamStatsBundle({
     apiBaseUrl: getUniterzApiBaseUrl(),
     season: CURRENT_NBA_SEASON_KEY,
@@ -1331,7 +1333,8 @@ export default function LeagueHubTeamPanelNative({ hub, lang, section, onSelectT
   }, [rows, teams]);
 
   /** 切り替えてもマップの選択などを残すため、隠すだけでアンマウントしない */
-  const shown = (id: LeagueHubTeamSection) => (section === id ? null : styles.hidden);
+  const visible = new Set(sections ?? [section]);
+  const shown = (id: LeagueHubTeamSection) => (visible.has(id) ? null : styles.hidden);
   const rowsLoading = loading && rows.length === 0;
   const spinner = (
     <View style={styles.loading}>

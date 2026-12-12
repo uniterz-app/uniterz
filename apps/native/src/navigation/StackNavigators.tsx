@@ -29,7 +29,9 @@ const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 
 const screenOptions = {
   headerShown: false,
-  animation: "fade" as const,
+  animation: "slide_from_right" as const,
+  gestureEnabled: true,
+  fullScreenGestureEnabled: false,
   contentStyle: { backgroundColor: "transparent" },
   // タブ切替連打時のフリーズ回避（MainTab と同様）。深層 push の detach は維持
   detachInactiveScreens: true,
@@ -237,6 +239,22 @@ function ResultStackScreen() {
   );
 }
 
+function RankingsHomeRoute() {
+  const { bottomContentReserveY } = useBottomTabBarInsets();
+  const route = useRoute<RouteProp<RankingsStackParamList, "RankingsHome">>();
+  const RankingsHomeScreen =
+    require("../features/rankings/RankingsHomeScreen").default;
+  return (
+    <RankingsScreenBoundaryNative>
+      <RankingsHomeScreen
+        bottomReserveY={bottomContentReserveY}
+        landOnMeAt={route.params?.landOnMeAt}
+        previewClimb={__DEV__ ? route.params?.previewClimb : undefined}
+      />
+    </RankingsScreenBoundaryNative>
+  );
+}
+
 function RankingsStackScreen() {
   const { bottomContentReserveY } = useBottomTabBarInsets();
   const stackOptions = useStackScreenOptions();
@@ -250,6 +268,16 @@ function RankingsStackScreen() {
             </RankingsScreenBoundaryNative>
           )}
         </RankingsStack.Screen>
+        <RankingsStack.Screen
+          name="CommunityDetail"
+          options={{
+            animation: "slide_from_right",
+            contentStyle: { backgroundColor: "#000000", paddingTop: 0 },
+          }}
+          getComponent={() =>
+            require("../features/leaderboards/CommunityDetailScreenNative").default
+          }
+        />
         <RankingsStack.Screen
           name="SquadBattle"
           getComponent={() =>
@@ -295,10 +323,21 @@ function LeaderboardsStackScreen() {
   const stackOptions = useStackScreenOptions();
   return (
     <NativeStackBackdrop>
-      <LeaderboardsStack.Navigator screenOptions={stackOptions}>
-        <LeaderboardsStack.Screen name="LeaderboardsHome">
-          {() => <LeaderboardsHomeScreen bottomReserveY={bottomContentReserveY} />}
-        </LeaderboardsStack.Screen>
+      <LeaderboardsStack.Navigator
+        initialRouteName="StatsHome"
+        screenOptions={stackOptions}
+      >
+        <LeaderboardsStack.Screen
+          name="StatsHome"
+          getComponent={() =>
+            require("../features/games/screens/LeagueStatsScreenWrappers")
+              .StatsTabHomeWrapper
+          }
+        />
+        <LeaderboardsStack.Screen
+          name="LeaderboardsHome"
+          component={LeaderboardsHomeRoute}
+        />
         <LeaderboardsStack.Screen
           name="CommunityDetail"
           options={{
@@ -408,6 +447,12 @@ function ProfileStackScreen() {
           name="ProfilePassword"
           getComponent={() =>
             require("../features/profile/screens/ProfilePasswordScreenNative").default
+          }
+        />
+        <ProfileStack.Screen
+          name="ProfileEmail"
+          getComponent={() =>
+            require("../features/profile/screens/ProfileEmailScreenNative").default
           }
         />
         <ProfileStack.Screen
@@ -609,6 +654,24 @@ function ProfileStackScreen() {
         ) : null}
         {__DEV__ ? (
           <ProfileStack.Screen
+            name="StreakTriviaPreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .StreakTriviaPreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="FormFacePreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .FormFacePreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
             name="DustProSkinPreview"
             getComponent={() =>
               require("../features/profile/screens/ProfileStackWrappers")
@@ -694,6 +757,51 @@ function ProfileStackScreen() {
             getComponent={() =>
               require("../features/profile/screens/ProfileStackWrappers")
                 .MonthlyBadgePreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="EventModalPreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .EventModalPreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="PostPredictSponsorPreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .PostPredictSponsorPreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="RankingDeltaSponsorPreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .RankingDeltaSponsorPreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="DecemberRankingPrizePreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .DecemberRankingPrizePreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="ProLabPreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .ProLabPreviewScreenWrapper
             }
           />
         ) : null}
@@ -812,6 +920,14 @@ function ProfileStackScreen() {
             require("../features/legal/LandingScreenNative").default
           }
         />
+        {__DEV__ ? (
+          <ProfileStack.Screen
+            name="NavBarDesignPreview"
+            getComponent={() =>
+              require("../features/profile/NavBarDesignPreviewScreenNative").default
+            }
+          />
+        ) : null}
         {__DEV__ ? (
           <ProfileStack.Screen
             name="NotificationDev"

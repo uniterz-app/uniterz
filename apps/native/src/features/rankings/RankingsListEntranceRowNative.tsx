@@ -22,6 +22,8 @@ type Props = {
    * true になった時点で入場するか決める。
    */
   active?: boolean;
+  /** 順位演出からの着地。行を待たせず最初から出す */
+  instant?: boolean;
 };
 
 /** ランキング行：上方向からフェードイン（Web TopPodium / restItem に近い） */
@@ -33,11 +35,13 @@ export default function RankingsListEntranceRowNative({
   durationMs = 540,
   maxStaggerIndex = 10,
   active = true,
+  instant = false,
 }: Props) {
   const reduced = useReducedMotion();
   const key = String(entranceKey);
   /** null = まだ決めていない（画面が表示されるまで待つ） */
   const skipRef = useRef<boolean | null>(null);
+  if (instant) skipRef.current = true;
   if (skipRef.current == null && active) {
     skipRef.current = reduced || !rankingsEntranceShouldPlay(key);
   }

@@ -752,7 +752,7 @@ const styles = StyleSheet.create({
   impactText: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "700",
     letterSpacing: 0.4,
     includeFontPadding: false,
   },

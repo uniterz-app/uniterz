@@ -63,29 +63,10 @@ export async function loadProfileSettledTodayResultPostsNative(
 ): Promise<PostWithMillis[]> {
   const safeUid = uid.trim();
   if (!safeUid) return [];
-  const range = nbaSlateDayRange(slateDateKey);
-  if (!range) return [];
-
-  const q = query(
-    collection(db, "posts"),
-    where("authorUid", "==", safeUid),
-    where("schemaVersion", "==", 2),
-    where("settledAt", ">=", Timestamp.fromDate(range.start)),
-    orderBy("settledAt", "desc"),
-    limit(SLATE_FETCH_LIMIT)
-  );
-  const snap = await getDocs(q);
-  const posts = snap.docs
-    .map((d) => mapDocToPostWithMillis(d.id, d.data()))
-    .filter((p) => isSettledPostInSlate(p, range));
-
-  const rowCandidates = posts
-    .map(settledRowFromPost)
-    .filter((row): row is SettledPostRow => row != null);
-  const enrichedRows = await enrichSettledPostsFromGames(rowCandidates, db);
-  const visibleIds = new Set(
-    filterSettledRowsForScope(enrichedRows, ctx).map((row) => row.postId)
-  );
-
-  return sortSettledTodayPosts(posts.filter((post) => visibleIds.has(post.id)));
+  const wcStage = typeof ctx.wcStage === "string" ? ctx.wcStage : undefined;
+  return fetchSettledTodayPostsNative({
+    slate: slateDateKey,
+    uid: safeUid,
+    wcStage,
+  }) as Promise<PostWithMillis[]>;
 }

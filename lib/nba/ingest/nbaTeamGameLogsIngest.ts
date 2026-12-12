@@ -75,6 +75,19 @@ export async function ingestNbaTeamGameLogsFromGames(
     games: rows,
     priorMarginByTeam,
   });
+  const details = buildTeamGameLogDetailsFromGames({ seasonKey, games: rows });
+  for (const [teamId, log] of Object.entries(teams)) {
+    const byKey = new Map(
+      (details[teamId]?.games ?? []).map((game) => [
+        `${game.startMs ?? ""}|${game.oppTeamId}`,
+        game.oppWinPct,
+      ])
+    );
+    log.recentGames = log.recentGames.map((game) => {
+      const pct = byKey.get(`${game.startMs ?? ""}|${game.oppTeamId}`);
+      return pct != null ? { ...game, oppWinPct: pct } : game;
+    });
+  }
 
   await writeTeamGameLogsSnapshot(db, seasonKey, teams, {
     seasonYear,
@@ -83,7 +96,11 @@ export async function ingestNbaTeamGameLogsFromGames(
     serverTimestamp: FieldValue.serverTimestamp(),
   });
 
-  await writeTeamGameLogDetails(
+  const ts = FieldValue.serverTimestamp();
+  await writeTeamGameLogDetails(db, seasonKey, details, ts);
+  const seasonRows = (await loadLeagueTeamStatsSnapshot(db, seasonKey)).bundle
+    .season;
+  await writeTeamWindowSnapshotFromDetails(
     db,
     seasonKey,
     buildTeamGameLogDetailsFromGames({ seasonKey, games: rows }),

@@ -13,6 +13,13 @@ import { resolveNbaStatsDisplaySeasonKey, resolveNbaRosterInjuryDisplaySeasonKey
 import { loadMatchupRosters } from "@/lib/nba/teamRosters/loadTeamRostersSnapshot";
 import { loadTeamInjuriesSnapshot } from "@/lib/nba/teamInjuries/loadTeamInjuriesSnapshot";
 import { loadTeamGameLog } from "@/lib/nba/teamGameLog/loadTeamGameLog";
+import { loadTeamGameLogDetail } from "@/lib/nba/teamGameLog/loadTeamGameLogDetail";
+import { loadNbaConferenceStandings } from "@/lib/nba/standings/loadNbaConferenceStandings";
+import { findNbaConferenceStandingsRow } from "@/lib/nba/standings/findNbaConferenceStandingsRow";
+import {
+  averageLast10OpponentWinPct,
+  type NbaMatchupTrendSource,
+} from "@/lib/nba/predict/buildMatchupTrend";
 import { loadLeagueTeamStatsSnapshot } from "@/lib/nba/leagueTeamStats/loadLeagueTeamStatsSnapshot";
 import { enrichLeagueTeamStatsBundle } from "@/lib/predict/nbaLeagueTeamStatsMocks";
 import { buildMatchupTeamStatsBundle } from "@/lib/nba/predict/buildMatchupTeamStatsBundle";
@@ -142,6 +149,35 @@ export async function loadMatchupDetailBundle(
   const source: NbaStatsSnapshotSource = sources.some((s) => s === "firestore")
     ? "firestore"
     : "empty";
+
+  const stripDetail = (
+    detail: (typeof homeLogDetail)["detail"]
+  ): NbaMatchupTrendSource["gameLogDetail"] => {
+    if (!detail) return null;
+    const { positionDefense: _omit, ...rest } = detail;
+    return rest;
+  };
+
+  const trendHome: NbaMatchupTrendSource = {
+    season: formSeason,
+    gameLog: homeLogPayload.log,
+    gameLogDetail: stripDetail(homeLogDetail.detail),
+    standingsRow: findNbaConferenceStandingsRow(
+      standingsPayload.board,
+      homeTeamId
+    ),
+    last10OppWinPct: averageLast10OpponentWinPct(homeLogDetail.detail?.games ?? []),
+  };
+  const trendAway: NbaMatchupTrendSource = {
+    season: formSeason,
+    gameLog: awayLogPayload.log,
+    gameLogDetail: stripDetail(awayLogDetail.detail),
+    standingsRow: findNbaConferenceStandingsRow(
+      standingsPayload.board,
+      awayTeamId
+    ),
+    last10OppWinPct: averageLast10OpponentWinPct(awayLogDetail.detail?.games ?? []),
+  };
 
   return {
     ok: true,

@@ -32,6 +32,11 @@ function wl(r: NbaTrendWl | null | undefined): string {
   return r ? `${r.wins}-${r.losses}` : "—";
 }
 
+function oppWinPct(pct: number | null): string {
+  if (pct == null || !Number.isFinite(pct)) return "—";
+  return pct.toFixed(3).replace(/^0/, "");
+}
+
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
@@ -166,6 +171,12 @@ export default function NbaMatchupTrendPanelNative({
           label={ja ? "直近10試合" : "LAST 10"}
           home={{ text: wl(home.last10) }}
           away={{ text: wl(away.last10) }}
+        />
+        <CompareRow
+          label={ja ? "相手勝率" : "OPP WIN%"}
+          labelSub={ja ? "直近10試合" : "LAST 10"}
+          home={{ text: oppWinPct(home.last10OppWinPct) }}
+          away={{ text: oppWinPct(away.last10OppWinPct) }}
         />
       </Section>
 

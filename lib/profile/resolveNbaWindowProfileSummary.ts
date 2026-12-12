@@ -14,7 +14,6 @@ import {
   currentRankingPeriodLabel,
   enumerateDateKeysInclusive,
   resolveRankingPeriodRangeForLabel,
-  type RankingPeriod,
 } from "@/lib/rankings/rankingPeriod";
 import { readNbaPeriodRankingSnapshots } from "@/lib/rankings/server/readNbaPeriodRankingSnapshots";
 import type { ProfileSummaryForCards } from "@/lib/profile/resolveLiveProfileSummary";
@@ -22,7 +21,7 @@ import type { ProfileSummaryRanks } from "@/lib/rankings/server/fetchProfileSumm
 import { resolveNbaMonthlyProfileSummary } from "@/lib/profile/resolveNbaMonthlyProfileSummary";
 
 export type ProfileKinetikBoard = "season" | "playoffs";
-export type ProfileKinetikWindow = Exclude<RankingPeriod, "season">;
+export type ProfileKinetikWindow = "weekly" | "monthly";
 /** pickup = ピックアップのみ / all = 全試合（PRO LEAGUE と同じ集計）。playoffs は元から全試合 */
 export type ProfileKinetikGames = "pickup" | "all";
 

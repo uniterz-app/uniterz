@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     transform: [{ skewX: "-6deg" }],
   },
   scrollContent: {
-    paddingRight: 28,
+    paddingLeft: 28,
   },
   row: {
     flexDirection: "row",

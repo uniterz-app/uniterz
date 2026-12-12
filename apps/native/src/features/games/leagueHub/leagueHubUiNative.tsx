@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { PlayerFormIconNative } from "./PlayerFormIconNative";
 import { TEAM_SHORT } from "../../../../../../lib/team-short";
 import { getTeamAbbrBadgeColor } from "../../../../../../lib/team-colors";
 import type { LeagueHubAxisFormat } from "../../../../../../lib/nba/leagueHub/leagueHubScatterPresets";
@@ -42,7 +43,7 @@ export function recordPct(r: { wins: number; losses: number } | null | undefined
   return g > 0 ? r.wins / g : null;
 }
 
-/** 説明は隠しておき、見出し横の「?」で吹き出しとして出す */
+/** 見出しの下に、小さい説明をそのまま出す */
 export function HubSection({
   title,
   hint,
@@ -50,57 +51,19 @@ export function HubSection({
   children,
 }: {
   title: string;
-  hint?: string;
+  hint?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
 }) {
-  const [hintOpen, setHintOpen] = useState(false);
-  const [tailCenter, setTailCenter] = useState(28);
-  const showHint = Boolean(hint) && hintOpen;
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        {hint ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: hintOpen }}
-            onPress={() => setHintOpen((open) => !open)}
-            hitSlop={8}
-            onLayout={(e) => {
-              const { x, width } = e.nativeEvent.layout;
-              const next = Math.round(x + width / 2);
-              setTailCenter((prev) => (prev === next ? prev : next));
-            }}
-            style={[styles.hintToggle, hintOpen ? styles.hintToggleOn : null]}
-          >
-            <Text style={[styles.hintToggleText, hintOpen ? styles.hintToggleTextOn : null]}>
-              ?
-            </Text>
-          </Pressable>
-        ) : null}
         <View style={styles.sectionLine} />
         {right}
       </View>
-      <View>
-        {children}
-        {showHint ? (
-          <View pointerEvents="none" style={styles.hintBubble}>
-            <View style={[styles.hintTail, { left: tailCenter - 5 }]} />
-            <Text style={styles.hintBubbleText}>{hint}</Text>
-          </View>
-        ) : null}
-      </View>
-      {showHint ? (
-        <Modal
-          transparent
-          animationType="none"
-          statusBarTranslucent
-          onRequestClose={() => setHintOpen(false)}
-        >
-          <View style={StyleSheet.absoluteFill} onTouchStart={() => setHintOpen(false)} />
-        </Modal>
-      ) : null}
+      {hint ? <Text style={styles.sectionHint}>{hint}</Text> : null}
+      <View>{children}</View>
     </View>
   );
 }
@@ -288,6 +251,7 @@ export function HubRow({
   kind = "player",
   rankMove,
   framed,
+  form,
 }: {
   rank?: number;
   /** 先週からの順位変動（+ = 上昇）。"new" = 新しく圏内 */
@@ -306,6 +270,8 @@ export function HubRow({
   highlight?: boolean;
   /** チーム色の薄い枠で 1 行ずつ囲む */
   framed?: boolean;
+  /** 直近5試合の調子。名前の右に炎 / 氷 */
+  form?: "hot" | "cold" | null;
 }) {
   const ink = teamInk(teamId);
   return (
@@ -358,6 +324,7 @@ export function HubRow({
           >
             {name}
           </Text>
+          <PlayerFormIconNative form={form} />
           {kind === "player" ? <HubTeamTag teamId={teamId} /> : null}
         </View>
         {kind === "team" ? (
@@ -531,58 +498,11 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "rgba(0,245,255,0.22)",
   },
-  hintToggle: {
-    width: 18,
-    height: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(0,245,255,0.45)",
-  },
-  hintToggleOn: {
-    backgroundColor: CYBER_TAB_CYAN,
-    borderColor: CYBER_TAB_CYAN,
-  },
-  hintToggleText: {
-    fontFamily: METRIC_FONT,
-    color: CYBER_TAB_CYAN,
-    fontSize: 12,
-    fontWeight: "800",
-    lineHeight: 14,
-  },
-  hintToggleTextOn: {
-    color: "#050508",
-  },
-  hintBubble: {
-    position: "absolute",
-    top: 2,
-    left: 0,
-    right: 0,
-    zIndex: 2,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: CYBER_TAB_CYAN,
-    backgroundColor: CYBER_TAB_CYAN,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  hintTail: {
-    position: "absolute",
-    top: -5,
-    width: 10,
-    height: 10,
-    backgroundColor: CYBER_TAB_CYAN,
-    borderLeftWidth: 1,
-    borderTopWidth: 1,
-    borderColor: CYBER_TAB_CYAN,
-    transform: [{ rotate: "45deg" }],
-  },
-  hintBubbleText: {
-    fontFamily: METRIC_FONT,
-    color: "#050508",
+  sectionHint: {
+    marginTop: 4,
+    marginBottom: 8,
+    color: "rgba(255,255,255,0.55)",
     fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
     lineHeight: 16,
   },
   chips: {

@@ -6,6 +6,7 @@ export type HeaderWordmark =
   | "RESULT"
   | "RANKING"
   | "GROUP"
+  | "STATS"
   | "PROFILE"
   | "AWARDS"
   | "STANDINGS"
@@ -22,7 +23,7 @@ export const HEADER_WORDMARK_BY_MAIN_TAB: Partial<
 > = {
   ResultTab: "RESULT",
   RankingsTab: "RANKING",
-  LeaderboardsTab: "GROUP",
+  LeaderboardsTab: "STATS",
   ProfileTab: "PROFILE",
 };
 
@@ -83,6 +84,7 @@ const HEADER_WORDMARK_SET = new Set<string>([
   "RESULT",
   "RANKING",
   "GROUP",
+  "STATS",
   "PROFILE",
   "AWARDS",
   "STANDINGS",
@@ -149,6 +151,24 @@ export function resolveHeaderWordmarkFromGamesStack(
 ): HeaderWordmark | null {
   if (routeName !== "SeasonPredict") return null;
   return params?.mode === "awards" ? "AWARDS" : "STANDINGS";
+}
+
+/** スタッツタブ。グループ画面は GROUP のまま */
+export function resolveHeaderWordmarkFromLeaderboardsStack(
+  routeName: string | undefined
+): HeaderWordmark | null {
+  if (!routeName) return null;
+  if (
+    routeName === "StatsHome" ||
+    routeName === "TeamDetailPreview" ||
+    routeName === "PlayerDetailPreview"
+  ) {
+    return "STATS";
+  }
+  if (routeName === "LeaderboardsHome" || routeName === "CommunityDetail") {
+    return "GROUP";
+  }
+  return null;
 }
 
 /** Rankings / GROUP スタックの SQUAD BATTLE → 棚のワードマーク */

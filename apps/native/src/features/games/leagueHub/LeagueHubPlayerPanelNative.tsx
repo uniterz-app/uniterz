@@ -23,6 +23,7 @@ import type {
 import { CYBER_TAB_CYAN } from "../../../ui/cyberSideMenuNative";
 import { METRIC_FONT } from "../../rankings/rankingsUiTheme";
 import { useMyNbaFavoritesNative } from "../../profile/useMyNbaFavoritesNative";
+import { playerFormLegendBody } from "./PlayerFormIconNative";
 import LeagueHubScatterNative, { type HubScatterPoint } from "./LeagueHubScatterNative";
 import LeagueHubZoneKingsNative from "./LeagueHubZoneKingsNative";
 import HubShareSectionNative, { useHubCapturing } from "./HubShareSectionNative";
@@ -63,6 +64,8 @@ type Props = {
   hub: NbaLeagueHubDoc;
   lang: HubLang;
   section: LeagueHubPlayerSection;
+  /** 複数の図を同じ画面に出す。指定時は section よりこちらを使う */
+  sections?: readonly LeagueHubPlayerSection[];
   onSelectPlayer: (playerId: string) => void;
 };
 
@@ -689,6 +692,12 @@ function awardRowText(
   }
 }
 
+function formOf(hub: NbaLeagueHubDoc, playerId: string): "hot" | "cold" | null {
+  if (hub.hot.some((r) => r.playerId === playerId)) return "hot";
+  if (hub.cold.some((r) => r.playerId === playerId)) return "cold";
+  return null;
+}
+
 function HubPtsDeltaSection({
   hub,
   lang,
@@ -709,6 +718,7 @@ function HubPtsDeltaSection({
             key={r.playerId}
             teamId={r.teamId}
             name={r.name}
+            form={formOf(hub, r.playerId)}
             value={`${r.diff > 0 ? "+" : ""}${r.diff.toFixed(1)}`}
             valueSub={`${r.prevPts.toFixed(1)} → ${r.pts.toFixed(1)}`}
             onPress={() => onSelectPlayer(r.playerId)}
@@ -729,7 +739,7 @@ function HubPtsDeltaSection({
   );
 }
 
-export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelectPlayer }: Props) {
+export default function LeagueHubPlayerPanelNative({ hub, lang, section, sections, onSelectPlayer }: Props) {
   const [high, setHigh] = useState<LeagueHubHighStat>("pts");
   const [countId, setCountId] = useState<CountId>("pts20");
   const ja = lang === "ja";
@@ -750,7 +760,8 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
   const built = new Date(hub.builtAtMs);
   const stamp = `NBA ${hub.seasonKey} · ${built.getMonth() + 1}/${built.getDate()}`;
   /** 切り替えてもマップの追加選手などを残すため、隠すだけでアンマウントしない */
-  const shown = (id: LeagueHubPlayerSection) => (section === id ? null : styles.hidden);
+  const visible = new Set(sections ?? [section]);
+  const shown = (id: LeagueHubPlayerSection) => (visible.has(id) ? null : styles.hidden);
 
   return (
     <View>
@@ -810,6 +821,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
                       rankMove={ladderMove(r, i, hasPrev)}
                       teamId={r.teamId}
                       name={r.name}
+                      form={formOf(hub, r.playerId)}
                       {...awardRowText(award, r, ja)}
                       onPress={() => onSelectPlayer(r.playerId)}
                       framed
@@ -856,6 +868,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
                   rank={i + 1}
                   teamId={g.teamId}
                   name={g.name}
+                  form={formOf(hub, g.playerId)}
                   sub={topGameSub(g)}
                   cells={[String(g.pts), String(g.reb), String(g.ast)]}
                   valueSub={`Game Score ${g.gameScore.toFixed(1)}`}
@@ -871,7 +884,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
 
         <HubSection
           title="HOT / COLD"
-          hint={ja ? "直近 5 試合の平均得点とそれより前の比較。" : "Last 5 games vs earlier, points per game."}
+          hint={playerFormLegendBody(ja, 12)}
         >
           <HubTwoCol
             leftTitle="HOT"
@@ -884,6 +897,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
                       key={r.playerId}
                       teamId={r.teamId}
                       name={r.name}
+                      form="hot"
                       value={r.recent.toFixed(1)}
                       valueSub={`${ja ? "前" : "was"} ${r.before.toFixed(1)}`}
                       onPress={() => onSelectPlayer(r.playerId)}
@@ -899,6 +913,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
                       key={r.playerId}
                       teamId={r.teamId}
                       name={r.name}
+                      form="cold"
                       value={r.recent.toFixed(1)}
                       valueSub={`${ja ? "前" : "was"} ${r.before.toFixed(1)}`}
                       onPress={() => onSelectPlayer(r.playerId)}
@@ -930,6 +945,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
                   rank={i + 1}
                   teamId={r.teamId}
                   name={r.name}
+                  form={formOf(hub, r.playerId)}
                   sub={`vs ${r.oppAbbr} · ${r.dateLabel}`}
                   value={String(r.value)}
                   valueSub={`${r.pts} / ${r.reb} / ${r.ast}`}
@@ -968,6 +984,7 @@ export default function LeagueHubPlayerPanelNative({ hub, lang, section, onSelec
                   rank={i + 1}
                   teamId={r.teamId}
                   name={r.name}
+                  form={formOf(hub, r.playerId)}
                   value={String(r.count)}
                   valueSub={isStreak ? (ja ? "試合連続" : "straight") : ja ? "回" : "games"}
                   onPress={() => onSelectPlayer(r.playerId)}

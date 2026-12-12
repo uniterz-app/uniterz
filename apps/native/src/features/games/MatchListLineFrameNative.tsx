@@ -61,7 +61,7 @@ export {
 
 const RADIUS = 0;
 const STROKE = MATCH_LINE_FRAME_STROKE;
-const GLOW_STROKE = 5;
+const GLOW_STROKE = 2;
 const LABEL_GAP_PAD = 16;
 const MIN_TICK_GAP = 12;
 const CTA_WIDTH_PROBE = "REGULAR SEASON";

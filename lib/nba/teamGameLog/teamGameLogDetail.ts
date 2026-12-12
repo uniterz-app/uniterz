@@ -455,6 +455,7 @@ export function buildTeamGameLogDetailsFromGames(input: {
       if (oppConf === "east") addGame(s.self.splits.vsEast, line);
       else if (oppConf === "west") addGame(s.self.splits.vsWest, line);
       const oppGames = s.opp.wins + s.opp.losses;
+      const oppWinPct = g.regular && oppGames > 0 ? s.opp.wins / oppGames : null;
       if (g.regular && oppGames > 0) {
         const oppPct = s.opp.wins / oppGames;
         addGame(
@@ -487,6 +488,7 @@ export function buildTeamGameLogDetailsFromGames(input: {
         teamScore: pts,
         oppScore: oppPts,
         result: win ? "W" : "L",
+        ...(oppWinPct != null ? { oppWinPct } : null),
         conferenceGame: selfConf != null && selfConf === oppConf,
         ...(b2b ? { b2b: true } : null),
         ...(threeInFour ? { threeInFour: true } : null),
@@ -580,6 +582,7 @@ function resolveDetailGame(raw: unknown): NbaTeamGameLogDetailGame | null {
     teamScore: finiteOr(raw.teamScore, 0),
     oppScore: finiteOr(raw.oppScore, 0),
     result,
+    ...(finiteOrNull(raw.oppWinPct) != null ? { oppWinPct: finiteOrNull(raw.oppWinPct)! } : null),
     conferenceGame: raw.conferenceGame === true,
     ...(raw.b2b === true ? { b2b: true } : null),
     ...(raw.threeInFour === true ? { threeInFour: true } : null),

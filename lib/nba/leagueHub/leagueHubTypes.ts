@@ -315,9 +315,9 @@ export type LeagueHubPositionDefense = Record<
   } | null
 >;
 
-/** 対戦相手の平均勝率（今の順位表で計算） */
+/** 対戦相手の平均勝率。終わった試合は試合前、残り試合は今の順位表 */
 export type LeagueHubTeamSchedule = {
-  /** 終わった試合の相手 */
+  /** 終わった試合の相手（試合前勝率） */
   played: number | null;
   playedGames: number;
   /** 残り試合の相手 */

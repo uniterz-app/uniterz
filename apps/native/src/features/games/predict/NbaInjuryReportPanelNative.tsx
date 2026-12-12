@@ -69,10 +69,10 @@ function InjuryCard({
   const playerName = playerCardName(row.player);
 
   const body = (
-    <>
+    <View style={styles.card}>
       <View style={styles.cardHeaderRow}>
         <Text style={styles.playerName} numberOfLines={1}>
-          {playerName}
+          ・{playerName}
         </Text>
         <View
           collapsable={false}
@@ -91,7 +91,6 @@ function InjuryCard({
           </Text>
         </View>
       </View>
-
       <View style={styles.detailRow}>
         {detail ? (
           <Text style={styles.detail} numberOfLines={1}>
@@ -102,16 +101,10 @@ function InjuryCard({
           → {expected}
         </Text>
       </View>
-    </>
+    </View>
   );
 
-  const cardStyle = [
-    styles.card,
-    {
-      borderColor: colors.border,
-      backgroundColor: "rgba(8,10,14,0.92)",
-    },
-  ];
+  const cardStyle = [styles.row, { borderColor: colors.border }];
 
   if (!onPress) {
     return <View style={cardStyle}>{body}</View>;
@@ -208,27 +201,6 @@ function TeamColumn({
   );
 }
 
-function SharedHeaderTeam({
-  team,
-  totalCount,
-  language,
-}: {
-  team: NbaInjuryTeamReport;
-  totalCount: number;
-  language: GamesLanguage;
-}) {
-  return (
-    <View style={styles.sharedTeam}>
-      <Text style={styles.sharedTeamTitle} numberOfLines={1}>
-        {columnTeamLabel(team)}
-      </Text>
-      <Text style={styles.columnCount}>
-        {injuryReportCountLabel(totalCount, language)}
-      </Text>
-    </View>
-  );
-}
-
 export default function NbaInjuryReportPanelNative({
   report,
   language,
@@ -254,17 +226,23 @@ export default function NbaInjuryReportPanelNative({
     <View>
       {heading ? (
         <View style={styles.sharedHeader}>
-          <SharedHeaderTeam
-            team={report.home}
-            totalCount={homeRows.length}
-            language={language}
-          />
+          <View style={styles.sharedTeam}>
+            <Text style={styles.sharedTeamTitle} numberOfLines={1}>
+              {columnTeamLabel(report.home)}
+            </Text>
+            <Text style={styles.columnCount}>
+              {injuryReportCountLabel(homeRows.length, language)}
+            </Text>
+          </View>
           <Text style={styles.sharedHeading}>{heading}</Text>
-          <SharedHeaderTeam
-            team={report.away}
-            totalCount={awayRows.length}
-            language={language}
-          />
+          <View style={styles.sharedTeam}>
+            <Text style={styles.sharedTeamTitle} numberOfLines={1}>
+              {columnTeamLabel(report.away)}
+            </Text>
+            <Text style={styles.columnCount}>
+              {injuryReportCountLabel(awayRows.length, language)}
+            </Text>
+          </View>
         </View>
       ) : null}
       <View style={styles.grid}>
@@ -317,7 +295,7 @@ export default function NbaInjuryReportPanelNative({
 const OXANIUM = "Oxanium_700Bold";
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "row", gap: 8 },
+  grid: { flexDirection: "row", gap: 14 },
   column: { flex: 1, minWidth: 0, gap: 6 },
   columnHeader: {
     flexDirection: "row",
@@ -325,19 +303,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 4,
     paddingHorizontal: 2,
-  },
-  columnTitle: {
-    flex: 1,
-    fontFamily: MATCH_CARD_TEAM_NAME_FONT,
-    fontSize: 15,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-    lineHeight: 18,
-    color: "#fff",
-    textAlign: "center",
-    textTransform: "uppercase",
-    includeFontPadding: false,
-    transform: [{ skewX: "-6deg" }],
   },
   sharedHeader: {
     flexDirection: "row",
@@ -370,6 +335,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 1.6,
+  },
+  columnTitle: {
+    flex: 1,
+    fontFamily: MATCH_CARD_TEAM_NAME_FONT,
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    lineHeight: 18,
+    color: "#fff",
+    textAlign: "center",
+    textTransform: "uppercase",
+    includeFontPadding: false,
+    transform: [{ skewX: "-6deg" }],
   },
   columnCount: {
     fontFamily: OXANIUM,
@@ -423,21 +401,20 @@ const styles = StyleSheet.create({
     borderBottomColor: "#00f5ff",
   },
   empty: {
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(8,10,14,0.92)",
-    paddingVertical: 14,
+    paddingVertical: 10,
     fontSize: 12,
     color: "rgba(255,255,255,0.35)",
     textAlign: "center",
   },
-  card: {
-    borderWidth: 1,
+  row: {
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    gap: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.28)",
     borderRadius: 2,
-    paddingHorizontal: 9,
-    paddingVertical: 8,
-    gap: 4,
   },
+  card: { gap: 3 },
   cardPressed: {
     opacity: 0.9,
     transform: [{ scale: 0.98 }],
@@ -449,9 +426,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   playerName: {
-    fontFamily: OXANIUM,
+    fontFamily: "Oxanium_600SemiBold",
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
     letterSpacing: 0.3,
     color: "#fff",
     textTransform: "uppercase",

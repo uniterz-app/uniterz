@@ -849,7 +849,7 @@ const styles = StyleSheet.create({
   matchStatValue: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 22,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     color: "#F8FAFC",
   },
@@ -935,7 +935,7 @@ const styles = StyleSheet.create({
   topScorerPct: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     color: "rgba(226,232,240,0.9)",
     marginTop: 2,
@@ -1082,7 +1082,7 @@ const styles = StyleSheet.create({
   breakdownValue: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     color: "#F8FAFC",
   },
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
   breakdownTotalValue: {
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "700",
     fontStyle: "italic",
     color: CYBER_LIST_CYAN,
   },

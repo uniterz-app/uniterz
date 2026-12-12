@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 22,
     lineHeight: 26,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "#F8FAFC",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.4,

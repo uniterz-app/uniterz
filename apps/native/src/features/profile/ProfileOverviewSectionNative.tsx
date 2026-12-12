@@ -37,6 +37,7 @@ import ProfileOverviewEntranceBlock from "./ProfileOverviewEntranceBlock";
 import ProfileDailyTrendChartNative from "./ProfileDailyTrendChartNative";
 import ProfileRankTrendChartNative from "./ProfileRankTrendChartNative";
 import ProfileStreakTrackerNative from "./ProfileStreakTrackerNative";
+import ProfileLivePicksNative from "./ProfileLivePicksNative";
 import ProfileSettledTodayResultsNative from "./ProfileSettledTodayResultsNative";
 import { profileOverviewChartShellStyle } from "./profileOverviewChartShell";
 import { resolveLocalizedLang } from "../../../../../lib/i18n/localize";
@@ -123,6 +124,7 @@ export default function ProfileOverviewSectionNative({
   return (
     <View style={styles.overviewBlock}>
       <ProfileOverviewEntranceBlock index={0} entranceKey={entranceKey}>
+        <ProfileLivePicksNative uid={targetUid} language={language} />
         <ProfileSettledTodayResultsNative
           uid={targetUid}
           language={language}

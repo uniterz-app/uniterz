@@ -1,5 +1,6 @@
 /** Web `NbaLeaguePlayerStatLeadersPanel` 相当 — 左レール + リーダ表 */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import PageBannerDockNative from "../../ads/PageBannerDockNative";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ActivityIndicator,
@@ -11,6 +12,8 @@ import {
   View,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useMyNbaFavoritesNative } from "../../profile/useMyNbaFavoritesNative";
+import { NbaFavoriteMarkNative } from "../NbaFavoriteStarButtonNative";
 import { getTeamPrimaryColor } from "../../../../../../lib/team-colors";
 import {
   formatPlayerLeaderValue,
@@ -18,7 +21,21 @@ import {
   playerLeaderMetricDef,
   type NbaPlayerStatLeaderMetric,
 } from "@/lib/predict/nbaPlayerStatLeadersMocks";
+import { fetchLeaguePlayerWindow } from "@/lib/nba/playerStatLeaders/fetchLeaguePlayerWindowClient";
+import NbaStatsWindowChipsNative from "../stats/NbaStatsWindowChipsNative";
+import NbaStatsWindowCoachNative from "../stats/NbaStatsWindowCoachNative";
+import {
+  nbaStatsLeagueTableWindows,
+  nbaStatsWindowId,
+  type NbaStatsWindow,
+} from "@/lib/nba/nbaStatsWindow";
 import { formatNbaPlayerListName } from "@/lib/nba/formatNbaPlayerListName";
+import {
+  formatShotPerGame,
+  nbaShotPctParts,
+} from "@/lib/nba/playerStatLeaders/shotPctParts";
+import { PlayerFormIconNative } from "../leagueHub/PlayerFormIconNative";
+import { usePlayerFormMapNative } from "../leagueHub/useNbaLeagueHubNative";
 import { usePlayerStatLeadersBundle } from "../../../../../../lib/nba/usePlayerStatLeadersBundle";
 import { nbaDailyStatsUpdateFootnote } from "../../../../../../lib/nba/nbaStatsUpdateSchedule";
 import { isNbaLeagueStatsPreseason } from "../../../../../../lib/nba/leagueStatsPreseason";
@@ -28,7 +45,9 @@ import NbaLeagueStatsSeasonNavNative from "../NbaLeagueStatsSeasonNavNative";
 import {
   LeagueStatsCollapsedSummaryNative,
   LeagueStatsCollapsibleNative,
+  LeagueStatsRailFrameNative,
   useLeagueStatsCollapse,
+  useLeagueStatsRailMotion,
 } from "../stats/LeagueStatsCollapseNative";
 import {
   coercePlayerModeForPhase,
@@ -50,10 +69,7 @@ import {
   nbaLocalizedText,
   nbaLeagueStatsChrome,
 } from "../stats/nbaStatsUiCopy";
-import {
-  CyberSlantedTabBarNative,
-  CyberSlantedTabNative,
-} from "../../rankings/CyberSlantedTabNative";
+import NbaLeagueStatsSegmentNative from "../stats/NbaLeagueStatsSegmentNative";
 import {
   METRIC_FONT,
   RANK_DISPLAY_FONT,
@@ -63,6 +79,20 @@ import { useBottomTabBarInsets } from "../../../navigation/useBottomTabBarInsets
 import TeamAbbrBadgeNative from "../TeamAbbrBadgeNative";
 
 type SortDir = "desc" | "asc";
+
+/** 基本の1試合平均。リストが広がったとき GP の横に MIN を足す */
+const BASIC_BOX_WITH_MIN = new Set<NbaPlayerLeaderMetricId>([
+  "pts",
+  "reb",
+  "oreb",
+  "dreb",
+  "ast",
+  "stl",
+  "blk",
+  "tov",
+  "pf",
+  "fg3m",
+]);
 
 type Props = {
   language: string;
@@ -114,11 +144,19 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
   onSelectPlayer,
 }: Props) {
   const chrome = nbaLeagueStatsChrome(language);
+  const formMap = usePlayerFormMapNative();
+  const { favorites } = useMyNbaFavoritesNative();
+  const favoritePlayerIds = useMemo(
+    () => new Set(favorites.favoriteNbaPlayers.map((p) => String(p.playerId))),
+    [favorites.favoriteNbaPlayers]
+  );
   const { lang } = chrome;
   const { width: screenW } = useWindowDimensions();
   const railW = Math.round(screenW * 0.22);
   const { bottomContentReserveY } = useBottomTabBarInsets();
   const { onTableScroll } = useLeagueStatsCollapse();
+  const { pinned, wide, railWidth, onRailDragStart, onRailScroll } =
+    useLeagueStatsRailMotion(railW);
   const [seasonKey, setSeasonKey] = useState(nbaLeagueStatsDefaultSeasonKey);
   const { bundle, loading, error } = usePlayerStatLeadersBundle({
     apiBaseUrl: getUniterzApiBaseUrl(),
@@ -131,8 +169,77 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
   });
   const [phase, setPhase] = useState<NbaLeagueStatsPhase>("season");
   const [mode, setMode] = useState<NbaLeagueStatsMode>("per_game");
-  const groups = useMemo(() => leaguePlayerRailGroupsForMode(mode), [mode]);
-  const [metric, setMetric] = useState<NbaPlayerStatLeaderMetric>("pts");
+  const [statsWindow, setStatsWindow] = useState<NbaStatsWindow>({
+    kind: "season",
+  });
+  const windowCoachRef = useRef<View>(null);
+  const [windowBoard, setWindowBoard] = useState<Record<
+    NbaPlayerLeaderMetricId,
+    NbaPlayerStatLeaderRow[]
+  > | null>(null);
+  const [windowLoading, setWindowLoading] = useState(false);
+  const tableWindows = useMemo(() => nbaStatsLeagueTableWindows(), []);
+  const windowId = nbaStatsWindowId(statsWindow);
+  const useWindowBoard = phase === "season" && statsWindow.kind !== "season";
+
+  useEffect(() => {
+    if (!useWindowBoard) {
+      setWindowBoard(null);
+      setWindowLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const abort = new AbortController();
+    setWindowLoading(true);
+    void fetchLeaguePlayerWindow({
+      apiBaseUrl: getUniterzApiBaseUrl(),
+      season: seasonKey,
+      window: statsWindow,
+      signal: abort.signal,
+    })
+      .then((payload) => {
+        if (!cancelled) setWindowBoard(payload.board);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        if (
+          statsWindow.kind === "last" &&
+          statsWindow.n === 10 &&
+          (bundle.last10.pts?.length ?? 0) > 0
+        ) {
+          setWindowBoard(bundle.last10);
+          return;
+        }
+        setWindowBoard(
+          {} as Record<NbaPlayerLeaderMetricId, NbaPlayerStatLeaderRow[]>
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setWindowLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      abort.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useWindowBoard, windowId, seasonKey, bundle.last10]);
+
+  const railGroupsFor = (nextMode: NbaLeagueStatsMode) => {
+    if (useWindowBoard) {
+      const filled = leaguePlayerRailGroupsForFilledBoard(windowBoard ?? {});
+      if (filled.length > 0) return filled;
+      const last10Filled = leaguePlayerRailGroupsForFilledBoard(bundle.last10);
+      if (last10Filled.length > 0) return last10Filled;
+      return leaguePlayerRailGroupsForMode("last10");
+    }
+    return leaguePlayerRailGroupsForMode(nextMode);
+  };
+  const groups = useMemo(
+    () => railGroupsFor(mode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mode, useWindowBoard, windowBoard, bundle.last10]
+  );
+  const [metricState, setMetric] = useState<NbaPlayerStatLeaderMetric>("pts");
   const [sortDir, setSortDir] = useState<SortDir>(() =>
     defaultSortDir(playerLeaderMetricDef("pts").higherIsBetter)
   );
@@ -174,6 +281,28 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
     );
   }, [bundle, phase, mode, metric, sortDir]);
 
+  const minutesByPlayer = useMemo(() => {
+    const source = useWindowBoard ? windowBoard?.min ?? [] : undefined;
+    const list = resolvePlayerStatLeaderRows({
+      phase: useWindowBoard ? "season" : phase,
+      mode,
+      metric: "min",
+      season: source ?? bundle.season.min ?? [],
+      playoffs: bundle.playoffs?.min ?? [],
+    });
+    const map = new Map<string, number>();
+    for (const row of list) map.set(String(row.playerId), row.value);
+    return map;
+  }, [bundle, phase, mode, useWindowBoard, windowBoard]);
+
+  const shotParts = nbaShotPctParts(metric);
+  const showAttempts = wide && shotParts != null;
+  const showMinutes =
+    wide &&
+    metric !== "min" &&
+    BASIC_BOX_WITH_MIN.has(metric) &&
+    activeGroupId === "basic";
+
   const emptyCopy = leagueStatsTableEmptyCopy(lang, mode);
   const showEmptyTable = !loading && leaders.length === 0;
 
@@ -187,47 +316,68 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
 
       <LeagueStatsCollapsibleNative>
       <View style={styles.top}>
-        {updateFootnote ? <Text style={styles.asOf}>{updateFootnote}</Text> : null}
         {error ? (
           <Text style={styles.fetchWarn}>
             {chrome.loadFailed(error)}
           </Text>
         ) : null}
-        <NbaLeagueStatsSeasonNavNative
-          seasonKey={seasonKey}
-          onSeasonChange={setSeasonKey}
-        />
+        <View style={styles.seasonRow}>
+          <NbaLeagueStatsSeasonNavNative
+            seasonKey={seasonKey}
+            onSeasonChange={setSeasonKey}
+          />
+          {updateFootnote ? (
+            <Text style={styles.asOfInline} numberOfLines={1}>
+              {updateFootnote}
+            </Text>
+          ) : null}
+        </View>
                 <View style={styles.tabBlock}>
-          <CyberSlantedTabBarNative fill>
-            {NBA_LEAGUE_STATS_PHASES.map((p) => (
-              <CyberSlantedTabNative
-                key={p}
-                label={phaseTabLabel(p)}
-                active={phase === p}
-                onPress={() => {
-                  setPhase(p);
-                  setMode(coercePlayerModeForPhase(p, mode));
-                }}
-                compact
-                fontWeight="700"
+          {phase === "season" ? (
+            <View ref={windowCoachRef} collapsable={false}>
+              <NbaStatsWindowChipsNative
+                windows={tableWindows}
+                value={statsWindow}
+                onChange={setStatsWindow}
+                accent={CYBER_TAB_CYAN}
+                language={language}
+                large
               />
-            ))}
-          </CyberSlantedTabBarNative>
-          <View style={styles.subTabBlock}>
-            <CyberSlantedTabBarNative fill>
-              {modeOptions.map((m) => (
-                <CyberSlantedTabNative
-                  key={m}
-                  label={modeTabLabel(m)}
-                  active={mode === m}
-                  onPress={() => applyMode(m)}
-                  compact
-                  fontWeight="700"
-                />
-              ))}
-            </CyberSlantedTabBarNative>
+            </View>
+          ) : null}
+          <NbaLeagueStatsSegmentNative
+            options={NBA_LEAGUE_STATS_PHASES}
+            value={phase}
+            labelFor={phaseTabLabel}
+            onChange={(p) => {
+              setPhase(p);
+              setMode(coercePlayerModeForPhase(p, mode));
+            }}
+          />
+          <NbaLeagueStatsSegmentNative
+            options={modeOptions}
+            value={mode}
+            labelFor={modeTabLabel}
+            onChange={applyMode}
+          />
+          <View style={styles.sideNote}>
+            <Text style={styles.sideNoteLine} numberOfLines={1}>
+              <PlayerFormIconNative form="hot" size={11} />
+              {lang === "ja" ? " は最近好調" : " recently hot"}
+            </Text>
+            <Text style={styles.sideNoteLine} numberOfLines={1}>
+              <PlayerFormIconNative form="cold" size={11} />
+              {lang === "ja" ? " は最近不調" : " recently cold"}
+            </Text>
           </View>
         </View>
+          {phase === "season" ? (
+            <NbaStatsWindowCoachNative
+              targetRef={windowCoachRef}
+              active
+              language={language}
+            />
+          ) : null}
       </View>
       </LeagueStatsCollapsibleNative>
       <LeagueStatsCollapsedSummaryNative
@@ -239,6 +389,11 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
       />
 
       <View style={styles.split}>
+        <LeagueStatsRailFrameNative
+          pinned={pinned}
+          width={railW}
+          animatedWidth={railWidth}
+        >
         <View style={[styles.railWrap, { width: railW }]}>
           <ScrollView
             style={styles.railScroll}
@@ -304,6 +459,7 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
             })}
           </ScrollView>
         </View>
+        </LeagueStatsRailFrameNative>
 
         <View style={styles.main}>
           <Text
@@ -318,9 +474,13 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
           ) : (
           <ScrollView
             style={styles.tableScroll}
-            contentContainerStyle={{ paddingBottom: bottomContentReserveY }}
+            contentContainerStyle={{ paddingBottom: bottomContentReserveY + 76 }}
             showsVerticalScrollIndicator={false}
-            onScroll={onTableScroll}
+            onScroll={(e) => {
+              onTableScroll(e);
+              onRailScroll(e);
+            }}
+            onScrollBeginDrag={onRailDragStart}
             scrollEventThrottle={16}
           >
             <View style={styles.table}>
@@ -348,6 +508,14 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
                   {chrome.teamCol}
                 </Text>
                 <Text style={[styles.th, styles.colGp]}>GP</Text>
+                {showMinutes ? (
+                  <Text style={[styles.th, styles.colMin]}>MIN</Text>
+                ) : null}
+                {showAttempts ? (
+                  <Text style={[styles.th, styles.colAtt]}>
+                    {shotParts.attShort}
+                  </Text>
+                ) : null}
                 <Text style={[styles.th, styles.colMetric]}>
                   {metricMeta.short}
                 </Text>
@@ -386,13 +554,31 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
                     <Text style={[styles.tdRank, { color: rankColor(rank) }]}>
                       {rank}
                     </Text>
-                    <Text style={styles.tdPlayer} numberOfLines={1}>
-                      {formatNbaPlayerListName(row.playerName, row.playerId)}
-                    </Text>
+                    <View style={styles.playerName}>
+                      <Text style={styles.tdPlayer} numberOfLines={1}>
+                        {formatNbaPlayerListName(row.playerName, row.playerId)}
+                      </Text>
+                      {favoritePlayerIds.has(String(row.playerId)) ? (
+                        <NbaFavoriteMarkNative />
+                      ) : null}
+                      <PlayerFormIconNative form={formMap.get(String(row.playerId))} />
+                    </View>
                     <View style={styles.colTeam}>
                       <TeamAbbrBadgeNative teamId={row.teamId} />
                     </View>
                     <Text style={styles.tdGp}>{row.gamesPlayed}</Text>
+                    {showMinutes ? (
+                      <Text style={styles.tdMin}>
+                        {formatShotPerGame(
+                          row.mpg ?? minutesByPlayer.get(String(row.playerId))
+                        )}
+                      </Text>
+                    ) : null}
+                    {showAttempts ? (
+                      <Text style={styles.tdAtt}>
+                        {formatShotPerGame(row.att)}
+                      </Text>
+                    ) : null}
                     <Text style={styles.tdMetric}>
                       {formatPlayerLeaderValue(metric, row.value)}
                     </Text>
@@ -406,6 +592,7 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
           )}
         </View>
       </View>
+      <PageBannerDockNative placement="player_leaders" />
     </View>
   );
 }
@@ -434,13 +621,48 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     textAlign: "right",
   },
+  seasonRow: {
+    minHeight: 28,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  asOfInline: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    height: 28,
+    lineHeight: 28,
+    fontFamily: METRIC_FONT,
+    color: "rgba(0,245,255,0.45)",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  sideNote: {
+    flexShrink: 1,
+    justifyContent: "center",
+    gap: 1,
+    marginLeft: 2,
+  },
+  sideNoteLine: {
+    fontFamily: METRIC_FONT,
+    color: "rgba(0,245,255,0.55)",
+    fontSize: 9,
+    fontWeight: "600",
+    lineHeight: 12,
+  },
   fetchWarn: {
     fontFamily: METRIC_FONT,
     color: "rgba(252,211,77,0.75)",
     fontSize: 10,
     lineHeight: 14,
   },
-  tabBlock: { marginBottom: 2, gap: 6 },
+  tabBlock: {
+    marginBottom: 2,
+    flexDirection: "row",
+    flexWrap: "nowrap",
+    alignItems: "center",
+    gap: 8,
+  },
   subTabBlock: { marginTop: 0 },
   split: {
     flex: 1,
@@ -448,7 +670,7 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   railWrap: {
-    flexGrow: 0,
+    flex: 1,
     flexShrink: 0,
     borderRightWidth: 1,
     borderRightColor: "rgba(255,255,255,0.42)",
@@ -569,6 +791,8 @@ const styles = StyleSheet.create({
   colRank: { width: 26 },
   colTeamHead: { width: 46 },
   colGp: { width: 28, textAlign: "right" },
+  colMin: { width: 36, textAlign: "right" },
+  colAtt: { width: 40, textAlign: "right" },
   colMetric: { width: 52, textAlign: "right", color: CYBER_TAB_CYAN },
   row: {
     flexDirection: "row",
@@ -594,8 +818,15 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     transform: [{ skewX: "-10deg" }],
   },
-  tdPlayer: {
+  playerName: {
     flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  tdPlayer: {
+    flexShrink: 1,
     minWidth: 0,
     fontFamily: "Oxanium_600SemiBold",
     fontWeight: "600",
@@ -613,6 +844,26 @@ const styles = StyleSheet.create({
   },
   tdGp: {
     width: 28,
+    textAlign: "right",
+    fontFamily: METRIC_FONT,
+    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    transform: [{ skewX: "-6deg" }],
+  },
+  tdMin: {
+    width: 36,
+    textAlign: "right",
+    fontFamily: METRIC_FONT,
+    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    transform: [{ skewX: "-6deg" }],
+  },
+  tdAtt: {
+    width: 40,
     textAlign: "right",
     fontFamily: METRIC_FONT,
     color: "rgba(255,255,255,0.55)",

@@ -34,6 +34,16 @@ function matchupDetailHasRosterPlayers(
   );
 }
 
+function matchupDetailReady(payload: NbaMatchupDetailApiPayload): boolean {
+  const hasOppWinPct = (side: NbaMatchupDetailApiPayload["trendHome"]) =>
+    !!side && "last10OppWinPct" in side;
+  return (
+    matchupDetailHasRosterPlayers(payload) &&
+    hasOppWinPct(payload.trendHome) &&
+    hasOppWinPct(payload.trendAway)
+  );
+}
+
 export function matchupDetailCacheKey(
   apiBaseUrl: string | null | undefined,
   season: string,

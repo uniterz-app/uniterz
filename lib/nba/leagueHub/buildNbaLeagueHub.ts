@@ -139,6 +139,8 @@ const SCATTER_PLAYER_LIMIT = 220;
 const LIST_LIMIT = 5;
 /** エリア別・シーズンハイ・好調 / 不調 */
 const LONG_LIST_LIMIT = 10;
+/** HOT / COLD / 前季比。順位表に出すので 10 だと短い */
+const TREND_LIST_LIMIT = 20;
 const TOP_GAMES_DAYS = 7;
 /** 試合ログから作る指標（得点の振れ幅・36 分あたりファウル）の最低出場試合 */
 const LOG_METRIC_MIN_GAMES = 5;
@@ -839,11 +841,11 @@ export function buildNbaLeagueHub(input: BuildNbaLeagueHubInput): NbaLeagueHubDo
         up: ptsDeltaRows
           .filter((r) => r.diff > 0)
           .sort((a, b) => b.diff - a.diff || b.pts - a.pts)
-          .slice(0, LONG_LIST_LIMIT),
+          .slice(0, TREND_LIST_LIMIT),
         down: ptsDeltaRows
           .filter((r) => r.diff < 0)
           .sort((a, b) => a.diff - b.diff || b.prevPts - a.prevPts)
-          .slice(0, LONG_LIST_LIMIT),
+          .slice(0, TREND_LIST_LIMIT),
       }
     : null;
 
@@ -1030,8 +1032,8 @@ export function buildNbaLeagueHub(input: BuildNbaLeagueHubInput): NbaLeagueHubDo
       doubleDouble: topCount(ddCount),
       tripleDouble: topCount(tdCount),
     },
-    hot: [...trends].filter((t) => t.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, LONG_LIST_LIMIT),
-    cold: [...trends].filter((t) => t.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, LONG_LIST_LIMIT),
+    hot: [...trends].filter((t) => t.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, TREND_LIST_LIMIT),
+    cold: [...trends].filter((t) => t.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, TREND_LIST_LIMIT),
     ptsDelta,
     week,
     topGames,

@@ -697,6 +697,124 @@ const ENTRIES: Entry[] = [
   },
 ];
 
+/** どの話題にも入りきらない細かい仕様。AI が説明文から答えるときだけ使う（コード・規約で確かめたものだけ） */
+const FACTS: Array<(lang: Lang) => string> = [
+  (lang) => T(lang, "延長戦になった試合は、延長を含む最終スコアで採点します。", "Overtime games are scored on the final score including overtime."),
+  (lang) => T(lang, "最多得点者が同点のときは、同点の全員が当たりです。", "If players tie for the most points, picking any of them counts as a hit."),
+  (lang) =>
+    T(
+      lang,
+      "予想しなかった試合は、ポイントも付かず減点もありません。連勝も切れません（予想した試合だけで数えます。シーズンが変わると連勝は0に戻ります）。",
+      "Games you don't pick give no points and no penalty, and don't break your streak (only picked games count; streaks reset each season)."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "プレシーズンの試合も予想・採点されますが、ランキング・通算成績・連勝には入りません。",
+      "Preseason games can be picked and are scored, but they don't count toward rankings, career stats, or streaks."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "プレーオフの試合も予想できます。RANKING の MENU → PLAYOFFS に別のランキングがあります（総合と各ラウンド）。プレーインはランキングに入りません。",
+      "Playoff games can be picked too, with a separate ranking under RANKING → MENU → PLAYOFFS (overall and by round). Play-In games don't count."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "ランキングで同点の人は同じ順位です（Unit も同額）。一覧は100位まで（100位が同点ならその全員）。",
+      "Tied users share the same rank (and the same Units). Lists show the top 100 (everyone tied at 100th is included)."
+    ),
+  (lang) => T(lang, "PICK UP の試合は運営が週ごとに選びます。", "PICK UP games are chosen by the UNITERZ team each week."),
+  (lang) =>
+    T(
+      lang,
+      "招待コード・パートナーコードを入れられるのは新規登録のときだけです。登録したあとから入れることはできません。",
+      "Invite and partner codes can only be entered at sign-up, not afterwards."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "予想・ポイント・Unit・PRO はアカウントに保存されます。機種変更や再インストールのあとも、同じメールアドレスとパスワードでログインすればそのまま戻ります（ログインはメールアドレスとパスワード）。PRO が出ないときは購入画面の「購入を復元」。",
+      "Picks, points, Units, and PRO are saved to your account. After changing phones or reinstalling, log in with the same email and password and everything is back (sign-in is email and password). If PRO is missing, tap \"Restore purchases\" on the purchase screen."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "PRO は端末ではなくアカウントに付くので、同じアカウントなら iPhone でも Android でも PRO です。解約やプラン変更は買ったストア側（iPhone で買ったなら App Store）で行います。1つの購入は1つのアカウントにだけ紐づきます。",
+      "PRO belongs to your account, not the device, so the same account is PRO on both iPhone and Android. Cancel or change plans in the store you bought from (App Store if bought on iPhone). One purchase links to one account."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "Weekly と Monthly は、プロフィールのメニュー →「プランの確認」から切り替えられます（手続きは App Store / Google Play）。上げるときはストアの仕様どおりに反映、下げるときは今の期間が終わってからで返金はありません。Season Pass は買い切りで、Weekly / Monthly へ切り替えることはできません（期間が終わったら、あらためて好きなプランを購入）。",
+      "Switch between Weekly and Monthly from Profile → MENU → Plan Status (handled by the App Store / Google Play). Upgrades apply per the store's rules; downgrades start after the current period with no refund. The Season Pass is a one-time purchase and can't be switched to Weekly / Monthly (buy a plan again after it ends)."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "商品交換の送料（海外も）と関税は原則運営が負担します。住所の誤りなどで再配達・転送になったときは着払い770円（税込）。海外にも送れます（ブラジルは対象外）。申請には氏名・住所・電話番号が要ります。注文後の変更やキャンセルはできません。",
+      "Shipping (including overseas) and import duties for redemptions are generally covered by UNITERZ. Redelivery or forwarding due to a wrong address is cash on delivery, 770 JPY (tax incl.). Overseas shipping is available (except Brazil). You need your name, address, and phone number. Orders can't be changed or cancelled once placed."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "PRO の料金は、一度支払ったあとは途中で解約しても日割りや返金はありません（Season Pass も同じ）。返金を求めるときは、買ったストア（App Store / Google Play）の返金手続きになります。",
+      "PRO fees aren't prorated or refunded by UNITERZ after payment, even if you cancel mid-period (the Season Pass too). For a refund, use the refund process of the store you bought from (App Store / Google Play)."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "無料プランでは、PRO PICK とトレード Buzz を見るときに短いリワード広告が出ます。リザルト一覧ではカード4枚ごとにバナー広告が入ります。PRO は広告なしです。",
+      "On the free plan, a short rewarded ad plays to open PRO PICK or Trade Buzz. The results list inserts a banner ad after every 4 cards. PRO has no ads."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "ログインボーナスや毎日のボーナスはありません（Unit はランキング・スクワッドバトル・招待などでもらえます）。",
+      "There's no login or daily bonus (Units come from rankings, Squad Battle, invites, and so on)."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "Unit は買う・換金する・払い戻す・人に譲る（友達に送る）ことはできません。",
+      "Units can't be bought, cashed out, refunded, or transferred (you can't send them to friends)."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "アカウントを削除すると Unit の残高は0になり、戻せません。",
+      "Deleting your account sets your Unit balance to 0 and it can't be restored."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "スクワッドのメンバーの参加・脱退・入れ替えは、エントリー期間（募集中）だけです。バトルが始まると追加も交代もできません。",
+      "Squad members can join, leave, or be swapped only during the entry window. Once the battle starts, no additions or substitutions."
+    ),
+  (lang) =>
+    T(
+      lang,
+      "PRO PICK は勝つ確率や予想スコアなどの予想の材料で、当たることを保証するものではありません。",
+      "PRO PICK gives prediction inputs such as win probability and projected score; it doesn't guarantee a correct pick."
+    ),
+];
+
+/** AI が説明文から答えるときに渡す全文（毎回同じ文 → プロンプトキャッシュが効く） */
+export function nbaAskKnowledgeReference(language: string): string {
+  const lang = language === "ja" ? "ja" : "en";
+  const lines: string[] = [];
+  for (const e of ENTRIES) {
+    if (e.id === "scoring") {
+      for (const focus of ["overview", "upset", "win", "streak"] as const) lines.push(`[scoring:${focus}] ${e.answer(lang, focus)}`);
+      continue;
+    }
+    lines.push(`[${e.id}] ${e.answer(lang, null)}`);
+  }
+  for (const f of FACTS) lines.push(`[fact] ${f(lang)}`);
+  return lines.join("\n");
+}
+
 const BY_ID = new Map(ENTRIES.map((e) => [e.id, e]));
 
 export const NBA_ASK_KNOWLEDGE_IDS: readonly string[] = ENTRIES.map((e) => e.id);

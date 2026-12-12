@@ -1,5 +1,6 @@
 /**
  * NBA ランキング期間: Season（累計）/ Weekly（月曜始まり ET）/ Monthly（暦月 ET）
+ * / Cup（ノックアウト試合日のみ・疎な日付）
  * 期間時計は全員共通 America/New_York（US Eastern、DST あり）。
  * functions/src/rankings/nbaPeriod.ts と定義を同期すること。
  */
@@ -17,27 +18,53 @@ import {
 import { nbaSeasonKeyFromDateJST } from "@/lib/rankings/nbaSeason";
 import { resolveLocalizedLang } from "@/lib/i18n/localize";
 import { TIMEZONE_ET, zonedTimeToUtcMs } from "@/lib/time/zonedTime";
+import {
+  isNbaCupRankingLabel,
+  nbaCupRankingEtGameDatesForLabel,
+  nbaCupRankingLabel,
+} from "@/lib/rankings/nbaCupRankingPeriod";
+import {
+  isRankingEventPeriod,
+  rankingEventEtGameDates,
+  rankingEventSnapshotLabel,
+  rankingEventTabLabel,
+} from "@/lib/rankings/rankingEvents";
 
-export type RankingPeriod = "season" | "weekly" | "monthly";
+export type RankingPeriod =
+  | "season"
+  | "weekly"
+  | "monthly"
+  | "cup"
+  | "christmas";
 
 export const RANKING_PERIODS: readonly RankingPeriod[] = [
   "season",
   "weekly",
   "monthly",
+  "cup",
+  "christmas",
 ] as const;
 
 export function isRankingPeriod(
   v: string | null | undefined
 ): v is RankingPeriod {
-  return v === "season" || v === "weekly" || v === "monthly";
+  return (
+    v === "season" ||
+    v === "weekly" ||
+    v === "monthly" ||
+    v === "cup" ||
+    v === "christmas"
+  );
 }
 
 export type RankingPeriodRange = {
   period: Exclude<RankingPeriod, "season">;
   startKey: string;
   endKey: string;
-  /** 期間の識別子（weekly: 週初め月曜の dateKey / monthly: YYYY-MM） */
+  /** 期間の識別子（weekly: 週初め月曜 / monthly: YYYY-MM / cup: YYYY-MM-ko） */
   labelKey: string;
+  /** cup のみ。間のレギュラー日を集計から外す */
+  dateKeys?: readonly string[];
 };
 
 function pad2(n: number) {
@@ -81,13 +108,23 @@ export function resolveMonthlyRankingRange(
   };
 }
 
+export function resolveCupRankingRange(now: Date = new Date()): RankingPeriodRange {
+  return resolveRankingPeriodRangeForLabel("cup", nbaCupRankingLabel(), now);
+}
+
 export function resolveRankingPeriodRange(
   period: Exclude<RankingPeriod, "season">,
   now: Date = new Date()
 ): RankingPeriodRange {
-  return period === "weekly"
-    ? resolveWeeklyRankingRange(now)
-    : resolveMonthlyRankingRange(now);
+  if (period === "weekly") return resolveWeeklyRankingRange(now);
+  if (isRankingEventPeriod(period)) {
+    return resolveRankingPeriodRangeForLabel(
+      period,
+      rankingEventSnapshotLabel(period),
+      now
+    );
+  }
+  return resolveMonthlyRankingRange(now);
 }
 
 /** 現在期間の labelKey（weekly: 今週月曜 / monthly: 今月 YYYY-MM） */
@@ -98,11 +135,46 @@ export function currentRankingPeriodLabel(
   return resolveRankingPeriodRange(period, now).labelKey;
 }
 
-/** labelKey の形式チェック（weekly: YYYY-MM-DD / monthly: YYYY-MM） */
+/** 1 つ前の期間 labelKey（weekly: 7 日前の月曜 / monthly: 前月 YYYY-MM / cup: なし＝同じ label） */
+export function previousRankingPeriodLabel(
+  period: Exclude<RankingPeriod, "season">,
+  label: string
+): string {
+  if (isRankingEventPeriod(period)) return label;
+  if (period === "weekly") return addDaysToDateKey(label, -7);
+  const [y, m] = label.split("-").map(Number);
+  const prev = new Date(Date.UTC(y, m - 2, 1));
+  return `${prev.getUTCFullYear()}-${pad2(prev.getUTCMonth() + 1)}`;
+}
+
+/**
+ * 期間のフル終端（今日で切らない）。
+ * weekly: 月曜+6 / monthly: 月末。
+ */
+export function rankingPeriodFullEndKey(
+  period: Exclude<RankingPeriod, "season">,
+  label: string
+): string {
+  if (isRankingEventPeriod(period)) {
+    const dates =
+      period === "cup"
+        ? nbaCupRankingEtGameDatesForLabel(label)
+        : rankingEventEtGameDates(period, label);
+    return dates[dates.length - 1] ?? label;
+  }
+  if (period === "weekly") return addDaysToDateKey(label, 6);
+  const [y, m] = label.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${pad2(m)}-${pad2(lastDay)}`;
+}
+
+/** labelKey の形式チェック（weekly: YYYY-MM-DD / monthly: YYYY-MM / cup: YYYY-MM-ko） */
 export function isValidPeriodLabel(
   period: Exclude<RankingPeriod, "season">,
   label: string
 ): boolean {
+  if (period === "cup") return isNbaCupRankingLabel(label);
+  if (period === "christmas") return /^\d{4}-\d{2}-\d{2}$/.test(label);
   return period === "weekly"
     ? /^\d{4}-\d{2}-\d{2}$/.test(label)
     : /^\d{4}-\d{2}$/.test(label);
@@ -118,6 +190,23 @@ export function resolveRankingPeriodRangeForLabel(
   now: Date = new Date()
 ): RankingPeriodRange {
   const todayKey = rankingPeriodTodayKey(now);
+  if (isRankingEventPeriod(period)) {
+    const etDates =
+      period === "cup"
+        ? nbaCupRankingEtGameDatesForLabel(label)
+        : rankingEventEtGameDates(period, label);
+    const counted = etDates.filter((d) => d <= todayKey);
+    const first = etDates[0] ?? label;
+    const last = etDates[etDates.length - 1] ?? first;
+    const endKey = last < todayKey ? last : todayKey;
+    return {
+      period,
+      startKey: first,
+      endKey,
+      labelKey: label,
+      dateKeys: counted,
+    };
+  }
   if (period === "weekly") {
     const startKey = label;
     const fullEnd = addDaysToDateKey(startKey, 6);
@@ -140,11 +229,22 @@ export function resolveRankingPeriodRangeForLabel(
   };
 }
 
+/** 集計する日付。cup は疎、ほかは start〜end 連続 */
+export function rankingPeriodCountedDateKeys(
+  range: RankingPeriodRange
+): string[] {
+  if (range.dateKeys && range.dateKeys.length > 0) {
+    return range.dateKeys.filter((d) => d >= range.startKey && d <= range.endKey);
+  }
+  return enumerateDateKeysInclusive(range.startKey, range.endKey);
+}
+
 /** 期間内の最小投稿数（一覧参加） */
 export function periodMinPosts(
   period: Exclude<RankingPeriod, "season">
 ): number {
-  return period === "weekly" ? 1 : 10;
+  if (isRankingEventPeriod(period) || period === "weekly") return 1;
+  return 10;
 }
 
 const MONTHLY_MIN_POSTS_PICKUP_RATE = 0.65;
@@ -172,14 +272,15 @@ export function monthlyMinPostsFromStartedPickups(
 export function periodWinRateMinPosts(
   period: Exclude<RankingPeriod, "season">
 ): number {
+  if (isRankingEventPeriod(period)) return 1;
   return period === "weekly" ? 3 : 10;
 }
 
-/** 週間・月間の勝率は pickup 参加率ガードを使う */
+/** 週間・月間の勝率は pickup 参加率ガードを使う。cup は 7 試合なので使わない */
 export function periodWinRateUsesPickupParticipation(
-  _period: Exclude<RankingPeriod, "season">
+  period: Exclude<RankingPeriod, "season">
 ): boolean {
-  return true;
+  return !isRankingEventPeriod(period);
 }
 
 /** start〜end の dateKey を列挙（両端含む） */
@@ -220,6 +321,14 @@ export function listRankingPeriodLabels(
   const limit = opts?.limit ?? 52;
   const current = currentRankingPeriodLabel(period, now);
   const labels: string[] = [];
+
+  if (isRankingEventPeriod(period)) {
+    const label =
+      period === "cup"
+        ? nbaCupRankingLabel(seasonKey)
+        : rankingEventSnapshotLabel(period);
+    return [label].filter((l) => l <= current);
+  }
 
   if (period === "monthly") {
     const startYear = Number.parseInt(seasonKey.slice(0, 4), 10);
@@ -271,6 +380,9 @@ export function formatRankingPeriodDisplay(
   language: string | null | undefined
 ): string {
   const lang = resolveLocalizedLang(language);
+  if (isRankingEventPeriod(period)) {
+    return rankingEventTabLabel(period);
+  }
   if (period === "weekly") {
     const [, m1, d1] = label.split("-");
     const [, m2, d2] = weekEndLabelFromStart(label).split("-");

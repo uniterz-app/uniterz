@@ -38,6 +38,7 @@ import { suggestEmailTypoFix } from "@/lib/auth/emailDomainCheck";
 import AuthLandingBackgroundNative from "./AuthLandingBackgroundNative";
 import { AUTH_LANDING } from "./authLandingPalette";
 import AuthLegalConsentGateNative from "./AuthLegalConsentGateNative";
+import SocialAuthButtonsNative from "./SocialAuthButtonsNative";
 import SlantCtaNative from "../../ui/SlantCtaNative";
 import UniterzLogoNative from "../profile/UniterzLogoNative";
 import ProfileBackEdgeHandleNative from "../profile/ProfileBackEdgeHandleNative";
@@ -329,7 +330,16 @@ export default function AuthEntryScreen({
 
             {mode === "reset" ? (
               <Text style={styles.resetHint}>{copy.resetHint}</Text>
-            ) : null}
+            ) : (
+              <SocialAuthButtonsNative
+                copy={copy}
+                disabled={submitting}
+                onBusy={setSubmitting}
+                onError={(message) =>
+                  cyberAlert(copy.authErrorTitle, message)
+                }
+              />
+            )}
 
             <View style={[styles.field, styles.fieldEmail]}>
               <LinearGradient

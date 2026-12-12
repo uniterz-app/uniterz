@@ -76,6 +76,7 @@ export default function GamesDateNavigatorNative({
           dates={dates}
           selectedDate={selectedDate}
           timeZone={timeZone}
+          language={language}
           onSelect={onSelectDate}
           entranceEnabled={entranceEnabled}
           reduceMotion={reduceMotion}

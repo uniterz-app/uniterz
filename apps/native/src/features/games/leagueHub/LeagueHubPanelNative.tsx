@@ -1,5 +1,6 @@
 /** STATS の LEAGUE タブ — 今季の NBA を図で見る（TEAM / PLAYER） */
 import { useRef, useState } from "react";
+import PageBannerDockNative from "../../ads/PageBannerDockNative";
 import {
   ActivityIndicator,
   ScrollView,
@@ -185,7 +186,7 @@ export default function LeagueHubPanelNative({ lang, onSelectTeam, onSelectPlaye
         onScroll={onTableScroll}
         scrollEventThrottle={16}
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingBottom: bottomContentReserveY + 24 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomContentReserveY + 100 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -218,6 +219,7 @@ export default function LeagueHubPanelNative({ lang, onSelectTeam, onSelectPlaye
           <HubEmpty text={lang === "ja" ? "まだデータがありません" : "No data yet"} />
         )}
       </ScrollView>
+      <PageBannerDockNative placement="league" />
     </View>
   );
 }

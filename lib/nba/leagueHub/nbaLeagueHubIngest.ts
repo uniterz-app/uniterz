@@ -347,6 +347,7 @@ async function loadSeasonGames(db: Firestore, seasonKey: string) {
     const game = {
       homeTeamId,
       awayTeamId,
+      startMs,
       final: d.get("final") === true,
       homeScore: num(d.get("homeScore")),
       awayScore: num(d.get("awayScore")),

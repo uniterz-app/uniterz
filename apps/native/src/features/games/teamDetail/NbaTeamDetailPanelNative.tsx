@@ -1,5 +1,6 @@
 /** Team Detail 再構築 — 参考ダッシュボード UI をそのまま再現（微調整前提） */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import PageBannerDockNative from "../../ads/PageBannerDockNative";
 import { Animated as RNAnimated, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import DetailStickyTitleNative, {
   useDetailStickyTitleNative,
@@ -120,6 +121,7 @@ import { getNbaTeamDraftCapital } from "../../../../../../lib/nba/draftPicks/nba
 import { resolveDraftPickOrigin } from "../../../../../../lib/nba/draftPicks/nbaDraftPickViaTrade";
 import type {
   NbaDraftPickEntry,
+  NbaTeamDraftCapital,
 } from "../../../../../../lib/nba/draftPicks/draftPicksTypes";
 
 type Props = {
@@ -386,12 +388,14 @@ function RecentFormSection({
   accent,
   ui,
   trends = [],
+  isJa = false,
 }: {
   games: NbaTeamRecentGame[];
   streak: NbaTeamStreak;
   accent: string;
   ui: NbaTeamDetailUiCopy;
   trends?: DetailTrendDelta[];
+  isJa?: boolean;
 }) {
   const results = games
     .slice(0, 10)
@@ -402,6 +406,7 @@ function RecentFormSection({
   const streakLabel = formatStreakLabel(streak);
   const streakWin = streak.kind === "W";
   const emptyCopy = ui.noData;
+  const oppWinPct = last10OpponentWinPct(games);
 
   return (
     <View style={styles.formSection}>
@@ -441,6 +446,11 @@ function RecentFormSection({
           </Text>
         </View>
       )}
+      {oppWinPct ? (
+        <Text style={styles.formOpp}>
+          {isJa ? `直近10試合の相手勝率 ${oppWinPct}` : `LAST 10 OPP WIN% ${oppWinPct}`}
+        </Text>
+      ) : null}
       <DetailTrendTableNative trends={trends} />
     </View>
   );
@@ -448,7 +458,18 @@ function RecentFormSection({
 
 const GAME_LOGS_COLLAPSED = 10;
 
-function GameLogsSection({
+function last10OpponentWinPct(games: NbaTeamRecentGame[]): string | null {
+  const pcts: number[] = [];
+  for (const game of games.slice(0, 10)) {
+    if (game.oppWinPct == null || !Number.isFinite(game.oppWinPct)) continue;
+    pcts.push(game.oppWinPct);
+  }
+  if (pcts.length === 0) return null;
+  const avg = pcts.reduce((sum, pct) => sum + pct, 0) / pcts.length;
+  return avg.toFixed(3).replace(/^0/, "");
+}
+
+export function GameLogsSection({
   games,
   accent,
   ui,
@@ -1456,11 +1477,28 @@ function DraftPicksSection({
   accent: string;
   ui: NbaTeamDetailUiCopy;
 }) {
-  const draftCapital = useMemo(() => getNbaTeamDraftCapital(teamId), [teamId]);
+  const [draftCapital, setDraftCapital] = useState(() => getNbaTeamDraftCapital(teamId));
+  const [selectedPick, setSelectedPick] = useState<NbaDraftPickEntry | null>(null);
   const { summary } = draftCapital;
   const frame = hexToRgba(accent, 0.45);
 
-  const [selectedPick, setSelectedPick] = useState<NbaDraftPickEntry | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setDraftCapital(getNbaTeamDraftCapital(teamId));
+    setSelectedPick(null);
+    const base = getUniterzApiBaseUrl().replace(/\/$/, "");
+    if (!base) return;
+    void fetch(`${base}/api/nba/draft-capital?team=${encodeURIComponent(teamId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { ok?: boolean; capital?: NbaTeamDraftCapital } | null) => {
+        if (cancelled || !json?.ok || !json.capital?.years?.length) return;
+        setDraftCapital(json.capital);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId]);
 
   const flexColor =
     summary.flexibility === "VERY HIGH" || summary.flexibility === "HIGH"
@@ -1959,8 +1997,9 @@ export default function NbaTeamDetailPanelNative({
         seasonRow: bundle.season.find((r) => r.teamId === detail.teamId),
         last10Row: bundle.last10.find((r) => r.teamId === detail.teamId),
         aceOut,
+        positionDefense,
       }),
-    [detail, bundle.season, bundle.last10, aceOut]
+    [detail, bundle.season, bundle.last10, aceOut, positionDefense]
   );
   const jerseyPrimary = getTeamJerseyPrimaryColor("nba", detail.teamId);
   const jerseySecondary = getTeamJerseySecondaryColor("nba", detail.teamId);
@@ -1990,7 +2029,7 @@ export default function NbaTeamDetailPanelNative({
     <RNAnimated.ScrollView
       ref={sticky.scrollRef}
       style={styles.root}
-      contentContainerStyle={[styles.pad, { paddingBottom: bottomPad + 120 }]}
+      contentContainerStyle={[styles.pad, { paddingBottom: bottomPad + 196 }]}
       showsVerticalScrollIndicator={false}
       onScroll={sticky.onScroll}
       scrollEventThrottle={16}
@@ -2296,6 +2335,7 @@ export default function NbaTeamDetailPanelNative({
             accent={accent}
             ui={ui}
             trends={teamInsights.trends}
+            isJa={isJa}
           />
         </View>
 
@@ -2424,6 +2464,7 @@ export default function NbaTeamDetailPanelNative({
         accent={accent}
       />
     </DetailStickyTitleNative>
+    <PageBannerDockNative placement="team_detail" />
     </View>
   );
 }
@@ -3268,6 +3309,14 @@ const styles = StyleSheet.create({
     minWidth: 36,
     textAlign: "right",
     transform: [{ skewX: "-8deg" }],
+  },
+  formOpp: {
+    marginTop: 8,
+    color: "rgba(255,255,255,0.72)",
+    fontFamily: METRIC_FONT,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   schedSection: {
     zIndex: 1,

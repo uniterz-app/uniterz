@@ -1923,6 +1923,7 @@ export default function ProfileHomeScreen({
         else if (page === "privacy") navigation.navigate("Privacy");
         else if (page === "commercialLaw") navigation.navigate("CommercialLaw");
         else if (page === "password") navigation.navigate("ProfilePassword");
+        else if (page === "email") navigation.navigate("ProfileEmail");
         else if (page === "notifications") navigation.navigate("NotificationSettings");
         else if (page === "displaySettings") navigation.navigate("DisplaySettings");
         else if (page === "themeSettings") navigation.navigate("ThemeSettings");
@@ -1979,6 +1980,8 @@ export default function ProfileHomeScreen({
             pulseTutorialRestartNative();
           })();
         }
+        else if (page === "navBarPreview" && __DEV__)
+          navigation.navigate("NavBarDesignPreview");
         else if (page === "seasonPreview" && __DEV__)
           navigation.navigate("SeasonPredictPreview");
         else if (page === "weeklyReportPreview" && __DEV__)
@@ -2002,6 +2005,10 @@ export default function ProfileHomeScreen({
           navigation.navigate("ProLeagueTeaserPreview");
         else if (page === "streakFramePreview" && __DEV__)
           navigation.navigate("StreakFramePreview");
+        else if (page === "streakTriviaPreview" && __DEV__)
+          navigation.navigate("StreakTriviaPreview");
+        else if (page === "formFacePreview" && __DEV__)
+          navigation.navigate("FormFacePreview");
         else if (page === "dustProSkinPreview" && __DEV__)
           navigation.navigate("DustProSkinPreview");
         else if (page === "milestoneProSkinPreview" && __DEV__)
@@ -2022,6 +2029,16 @@ export default function ProfileHomeScreen({
           navigation.navigate("RankingCommentDesignPreview");
         else if (page === "monthlyBadgePreview" && __DEV__)
           navigation.navigate("MonthlyBadgePreview");
+        else if (page === "eventModalPreview" && __DEV__)
+          navigation.navigate("EventModalPreview");
+        else if (page === "postPredictSponsorPreview" && __DEV__)
+          navigation.navigate("PostPredictSponsorPreview");
+        else if (page === "rankingDeltaSponsorPreview" && __DEV__)
+          navigation.navigate("RankingDeltaSponsorPreview");
+        else if (page === "decemberRankingPrizePreview" && __DEV__)
+          navigation.navigate("DecemberRankingPrizePreview");
+        else if (page === "proLabPreview" && __DEV__)
+          navigation.navigate("ProLabPreview");
       }}
     />
     <ProfileBadgeDetailModal

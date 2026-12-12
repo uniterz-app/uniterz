@@ -5,10 +5,32 @@
 import { L, resolveLocalizedLang } from "@/lib/i18n/localize";
 
 export function rankingPeriodCalendarNote(
-  period: "weekly" | "monthly",
+  period: "weekly" | "monthly" | "cup" | "christmas",
   language: string | null | undefined
 ): string {
   const lang = resolveLocalizedLang(language);
+  if (period === "cup") {
+    return L(lang, {
+      ja: "NBAカップ ノックアウトの試合だけです。",
+      en: "NBA Cup knockout games only.",
+      ko: "NBA 컵 녹아웃 경기만 집계합니다.",
+      zh: "只计 NBA 杯淘汰赛。",
+      es: "Solo partidos de knockout de NBA Cup.",
+      pt: "Só jogos de knockout da NBA Cup.",
+      fr: "Uniquement les matchs knockout de la NBA Cup.",
+    });
+  }
+  if (period === "christmas") {
+    return L(lang, {
+      ja: "クリスマスゲームだけです。",
+      en: "Christmas games only.",
+      ko: "크리스마스 경기만 집계합니다.",
+      zh: "只计圣诞大战。",
+      es: "Solo partidos de Navidad.",
+      pt: "Só jogos de Natal.",
+      fr: "Uniquement les matchs de Noël.",
+    });
+  }
   if (period === "weekly") {
     return L(lang, {
       ja: "週間は米国東部時間基準です。日本の日付とズレます。",

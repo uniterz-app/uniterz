@@ -274,6 +274,8 @@ export type NbaPlayerDetailPreview = {
   teamId: string;
   teamAbbr: string;
   teamName: string;
+  /** 日本語のときの名前の下。辞書が無い選手は null */
+  nameKanaJa?: string | null;
   conference: NbaConferenceId;
   season: {
     gamesPlayed: number;

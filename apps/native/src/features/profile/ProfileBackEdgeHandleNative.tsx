@@ -1,5 +1,5 @@
 /**
- * MENU タブ同系 — 右端の縦 BACK タブ（白黒）。
+ * MENU タブ同系 — 左端の縦 BACK タブ（白黒）。
  * ランキング / リザルト詳細 / チーム・プレイヤー詳細 / レポート等の戻り用。
  */
 import { Pressable, StyleSheet, Text } from "react-native";
@@ -58,16 +58,16 @@ const styles = StyleSheet.create({
   },
   handle: {
     position: "absolute",
-    right: 0,
-    /** 中央付近だと誤タップしやすい。下寄り（上から約 80%・中心合わせ） */
-    top: "80%",
+    left: 0,
+    /** 中央付近だと誤タップしやすい。下寄りだが ASK FAB より上（上から約 68%） */
+    top: "68%",
     transform: [{ translateY: -42 }],
     width: 28,
     paddingVertical: 9,
     alignItems: "center",
     gap: 2,
     borderWidth: 1,
-    borderRightWidth: 0,
+    borderLeftWidth: 0,
     borderColor: BORDER,
     backgroundColor: "rgba(8,10,14,0.92)",
     shadowColor: "#ffffff",

@@ -88,6 +88,7 @@ type Props = {
     | "privacy"
     | "commercialLaw"
     | "password"
+    | "email"
     | "notifications"
     | "displaySettings"
     | "themeSettings"
@@ -105,6 +106,9 @@ type Props = {
     | "playerDetailPreview"
     | "proLeagueTeaserPreview"
     | "streakFramePreview"
+    | "streakTriviaPreview"
+    | "navBarPreview"
+    | "formFacePreview"
     | "dustProSkinPreview"
     | "milestoneProSkinPreview"
     | "candidateProSkinPreview"
@@ -115,6 +119,11 @@ type Props = {
     | "matchupTeamStatsPreview"
     | "rankingCommentDesignPreview"
     | "monthlyBadgePreview"
+    | "eventModalPreview"
+    | "postPredictSponsorPreview"
+    | "rankingDeltaSponsorPreview"
+    | "decemberRankingPrizePreview"
+    | "proLabPreview"
     | "adminFeatureInbox"
     | "adminContactInbox"
     | "adminRedemptions"
@@ -273,6 +282,7 @@ export default function ProfileSideMenuModal({
       | "privacy"
       | "commercialLaw"
       | "password"
+      | "email"
       | "notifications"
       | "displaySettings"
       | "themeSettings"
@@ -290,6 +300,9 @@ export default function ProfileSideMenuModal({
       | "playerDetailPreview"
       | "proLeagueTeaserPreview"
       | "streakFramePreview"
+      | "streakTriviaPreview"
+    | "navBarPreview"
+    | "formFacePreview"
       | "dustProSkinPreview"
       | "milestoneProSkinPreview"
       | "candidateProSkinPreview"
@@ -300,7 +313,12 @@ export default function ProfileSideMenuModal({
       | "matchupTeamStatsPreview"
       | "rankingCommentDesignPreview"
       | "monthlyBadgePreview"
-      | "adminFeatureInbox"
+      | "eventModalPreview"
+      | "postPredictSponsorPreview"
+      | "rankingDeltaSponsorPreview"
+      | "decemberRankingPrizePreview"
+      | "proLabPreview"
+        | "adminFeatureInbox"
       | "adminContactInbox"
       | "adminRedemptions"
       | "adminGroupBattles"
@@ -588,6 +606,14 @@ export default function ProfileSideMenuModal({
                       {labels.password}
                     </SideMenuItemButtonNative>
                     <SideMenuItemButtonNative
+                      icon="email-edit-outline"
+                      dense
+                      labelStyle={labelStyle}
+                      onPress={() => openUserPage("email")}
+                    >
+                      {labels.email}
+                    </SideMenuItemButtonNative>
+                    <SideMenuItemButtonNative
                       icon="lightbulb-on-outline"
                       dense
                       labelStyle={labelStyle}
@@ -671,6 +697,92 @@ export default function ProfileSideMenuModal({
                     <>
                       <CyberSideMenuSectionTitleNative>DEV</CyberSideMenuSectionTitleNative>
                       <View style={styles.itemGroup}>
+                        <SideMenuItemButtonNative
+                          icon="navigation-variant-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("navBarPreview")}
+                        >
+                          ナビバー案
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="fire"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("streakTriviaPreview")}
+                        >
+                          連続ログイン カード
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="emoticon-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("formFacePreview")}
+                        >
+                          調子の顔
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="gift-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("eventModalPreview")}
+                        >
+                          12月イベントモーダル
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="basketball"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() =>
+                            openUserPage("postPredictSponsorPreview")
+                          }
+                        >
+                          予想完了広告
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="podium"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() =>
+                            openUserPage("rankingDeltaSponsorPreview")
+                          }
+                        >
+                          Fanatics 順位変動
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="trophy-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() =>
+                            openUserPage("decemberRankingPrizePreview")
+                          }
+                        >
+                          12月 景品アイコン
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="star-four-points-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("proInsightGatePreview")}
+                        >
+                          PRO PICK 初回案内
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="lightbulb-on-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("proInsightGatePreview")}
+                        >
+                          PRO PICK ゲート
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="crown-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("proSubscribePreview")}
+                        >
+                          GET PRO
+                        </SideMenuItemButtonNative>
                         <SideMenuItemButtonNative
                           icon="bell-ring-outline"
                           dense

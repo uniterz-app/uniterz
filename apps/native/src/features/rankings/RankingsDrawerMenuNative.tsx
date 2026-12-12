@@ -22,6 +22,7 @@ type Props = {
   nbaBoard?: NbaRankingBoard;
   onSelectNbaRegular?: () => void;
   onSelectNbaPlayoffs?: () => void;
+  onSelectNbaEvents?: () => void;
   /** SQUAD BATTLE プレビュー（仮入口） */
   onOpenSquadBattlePreview?: () => void;
 };
@@ -48,6 +49,7 @@ export default function RankingsDrawerMenuNative({
   nbaBoard = "regular",
   onSelectNbaRegular,
   onSelectNbaPlayoffs,
+  onSelectNbaEvents,
   onOpenSquadBattlePreview,
 }: Props) {
   const t = rankingsTexts(language);
@@ -56,7 +58,9 @@ export default function RankingsDrawerMenuNative({
   const regularActive =
     league === "nba" && (nbaBoard === "regular" || nbaBoard === "open");
   const playoffsActive = league === "nba" && nbaBoard === "playoffs";
+  const eventsActive = league === "nba" && nbaBoard === "events";
   const showNbaBranch = Boolean(onSelectNbaRegular && onSelectNbaPlayoffs);
+  const showEventsBranch = Boolean(onSelectNbaEvents);
 
   return (
     <View style={styles.root}>
@@ -92,7 +96,7 @@ export default function RankingsDrawerMenuNative({
                   {t.nbaBoardRegular}
                 </SideMenuItemButtonNative>
               </BranchRow>
-              <BranchRow last>
+              <BranchRow last={!showEventsBranch}>
                 <SideMenuItemButtonNative
                   icon="trophy-outline"
                   dense
@@ -106,6 +110,22 @@ export default function RankingsDrawerMenuNative({
                   {t.nbaBoardPlayoffs}
                 </SideMenuItemButtonNative>
               </BranchRow>
+              {showEventsBranch ? (
+                <BranchRow last>
+                  <SideMenuItemButtonNative
+                    icon="flag-outline"
+                    dense
+                    active={eventsActive}
+                    labelStyle={{
+                      ...SIDE_MENU_LABEL_FONT,
+                      textTransform: "uppercase",
+                    }}
+                    onPress={() => onSelectNbaEvents?.()}
+                  >
+                    {t.nbaBoardEvents}
+                  </SideMenuItemButtonNative>
+                </BranchRow>
+              ) : null}
             </View>
           </View>
         ) : (

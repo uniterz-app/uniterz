@@ -3,6 +3,8 @@
  * 予想オーバーレイも同じ面を使う。
  */
 import { useLayoutEffect } from "react";
+import { PlayerFormIconNative } from "../games/leagueHub/PlayerFormIconNative";
+import { usePlayerFormMapNative } from "../games/leagueHub/useNbaLeagueHubNative";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -180,15 +182,19 @@ export function ResultCardMarketBiasNative({
 
 export function ResultCardTopScorerRowNative({
   name,
+  playerId = null,
   hit = null,
   settled = false,
 }: {
   name: string | null | undefined;
+  playerId?: string | null;
   hit?: boolean | null;
   settled?: boolean;
 }) {
+  const formMap = usePlayerFormMapNative();
   if (!name || name === "—") return null;
   const showOutcome = settled && hit != null;
+  const form = playerId ? formMap.get(String(playerId)) ?? null : null;
 
   return (
     <View style={styles.scorerBlock}>
@@ -201,6 +207,7 @@ export function ResultCardTopScorerRowNative({
             <Text style={styles.scorerName} numberOfLines={1}>
               {name}
             </Text>
+            <PlayerFormIconNative form={form} />
           </View>
         </View>
         {showOutcome ? (
@@ -397,6 +404,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   scorerNameSkew: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     transform: [{ skewX: "-10deg" }],
     maxWidth: "100%",
   },
@@ -463,7 +473,7 @@ const styles = StyleSheet.create({
     fontFamily: MATCH_CARD_SCORE_FONT,
     fontSize: 22,
     lineHeight: 26,
-    fontWeight: "900",
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.4,
     color: "#F8FAFC",

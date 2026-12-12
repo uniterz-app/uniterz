@@ -32,6 +32,11 @@ export type AuthFormCopy = {
   resetSentTitle: string;
   resetSentBody: string;
   backA11y: string;
+  continueApple: string;
+  continueGoogle: string;
+  socialOr: string;
+  socialFailed: string;
+  appleUnavailable: string;
 };
 
 const COPY: Record<keyof AuthFormCopy, UiStrings> = {
@@ -206,6 +211,51 @@ const COPY: Record<keyof AuthFormCopy, UiStrings> = {
     pt: "Voltar",
     fr: "Retour",
   },
+  continueApple: {
+    ja: "Apple で続ける",
+    en: "Continue with Apple",
+    ko: "Apple로 계속",
+    zh: "通过 Apple 继续",
+    es: "Continuar con Apple",
+    pt: "Continuar com a Apple",
+    fr: "Continuer avec Apple",
+  },
+  continueGoogle: {
+    ja: "Google で続ける",
+    en: "Continue with Google",
+    ko: "Google로 계속",
+    zh: "通过 Google 继续",
+    es: "Continuar con Google",
+    pt: "Continuar com o Google",
+    fr: "Continuer avec Google",
+  },
+  socialOr: {
+    ja: "または",
+    en: "or",
+    ko: "또는",
+    zh: "或",
+    es: "o",
+    pt: "ou",
+    fr: "ou",
+  },
+  socialFailed: {
+    ja: "ログインできませんでした。もう一度お試しください。",
+    en: "Could not sign in. Please try again.",
+    ko: "로그인하지 못했습니다. 다시 시도해 주세요.",
+    zh: "无法登录。请再试一次。",
+    es: "No se pudo iniciar sesión. Inténtalo de nuevo.",
+    pt: "Não foi possível entrar. Tente de novo.",
+    fr: "Connexion impossible. Réessayez.",
+  },
+  appleUnavailable: {
+    ja: "この端末では Apple でサインインできません。",
+    en: "Sign in with Apple is not available on this device.",
+    ko: "이 기기에서는 Apple로 로그인할 수 없습니다.",
+    zh: "此设备无法使用 Apple 登录。",
+    es: "Iniciar sesión con Apple no está disponible en este dispositivo.",
+    pt: "Entrar com a Apple não está disponível neste aparelho.",
+    fr: "Connexion avec Apple indisponible sur cet appareil.",
+  },
 };
 
 export function authFormCopy(
@@ -231,5 +281,10 @@ export function authFormCopy(
     resetSentTitle: L(lang, COPY.resetSentTitle),
     resetSentBody: L(lang, COPY.resetSentBody),
     backA11y: L(lang, COPY.backA11y),
+    continueApple: L(lang, COPY.continueApple),
+    continueGoogle: L(lang, COPY.continueGoogle),
+    socialOr: L(lang, COPY.socialOr),
+    socialFailed: L(lang, COPY.socialFailed),
+    appleUnavailable: L(lang, COPY.appleUnavailable),
   };
 }

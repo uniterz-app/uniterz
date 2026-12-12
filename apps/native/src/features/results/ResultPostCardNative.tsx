@@ -110,6 +110,7 @@ const RESULT_FRAME_EDGE_OFFSET = 14;
 const RESULT_SHARE_LOGO_W = 112;
 
 const JERSEY_SIZE_RESULT = MOBILE_RESULT_JERSEY_SIZE;
+const JERSEY_SIZE_RESULT_COMPACT = 40;
 const JERSEY_WIDTH_SCALE = MOBILE_RESULT_JERSEY_WIDTH_SCALE;
 const NUMERIC_FONT_FAMILY = NUMERIC_FONT;
 const DISPLAY_FONT_FAMILY = DISPLAY_FONT;
@@ -229,7 +230,7 @@ function ResultPostCardNativeInner({
   onRequestPredictEdit?: (post: PostWithMillis) => void;
   /** プロフィール等 — カード下マージンを抑える */
   compactSpacing?: boolean;
-  /** カード面の余白・文字を一段詰める（プロフィール Result Drop） */
+  /** カード面の余白・文字を一段詰める（リザルト一覧・プロフィール Result Drop） */
   compactFace?: boolean;
   /** 0 より大きいと、今日の最初へ着地したカードを一度光らせる */
   spotlightPlayId?: number;
@@ -363,8 +364,7 @@ function ResultPostCardNativeInner({
     });
   const isBasketballCard = leagueKey === "nba" || leagueKey === "bj";
   const listScoreDensity = isBasketballCard ? "listBasketball" : "list";
-  const pillText = LEAGUE_LABEL[leagueKey] ?? leagueKey.toUpperCase();
-
+  const jerseySizeWc = compactFace ? JERSEY_SIZE_RESULT_COMPACT : JERSEY_SIZE_RESULT;
   const home = post.home as { name?: string; teamId?: string } | undefined;
   const away = post.away as { name?: string; teamId?: string } | undefined;
   const homeRecordLine = useTeamRecordLineNative(
@@ -903,8 +903,8 @@ function ResultPostCardNativeInner({
           />
         </Animated.View>
         <Animated.View style={[resultCardShellNative.body, entrance.cardBodyGateStyle]}>
-          <View style={styles.cardContent}>
-          <View style={styles.matchArea}>
+          <View style={[styles.cardContent, compactFace && styles.cardContentCompact]}>
+          <View style={[styles.matchArea, compactFace && styles.matchAreaCompact]}>
             <View style={styles.matchGrid}>
               <View style={[styles.sideCol, styles.sideColHome]}>
                 <Animated.View
@@ -924,7 +924,7 @@ function ResultPostCardNativeInner({
                       <DeferredJerseyMarkNative
                         accent={homeJersey.primary}
                         accentEnd={homeJersey.secondary}
-                        size={JERSEY_SIZE_RESULT}
+                        size={jerseySizeWc}
                         density="coarse"
                       />
                     </View>
@@ -976,7 +976,7 @@ function ResultPostCardNativeInner({
                       <DeferredJerseyMarkNative
                         accent={awayJersey.primary}
                         accentEnd={awayJersey.secondary}
-                        size={JERSEY_SIZE_RESULT}
+                        size={jerseySizeWc}
                         density="coarse"
                       />
                     </View>
@@ -1056,8 +1056,8 @@ function ResultPostCardNativeInner({
             </View>
           </View>
 
-          <View style={styles.divider} />
-          <View style={styles.statBlock}>
+          <View style={[styles.divider, compactFace && styles.dividerCompact]} />
+          <View style={[styles.statBlock, compactFace && styles.statBlockCompact]}>
             {wcGoalScorer ? (
               <WcGoalScorerResultRowNative
                 label={resultCopy.wcGoalScorerLabel}
@@ -1092,7 +1092,7 @@ function ResultPostCardNativeInner({
                     : styles.statValueWhite;
               const ri = rowIndex as 0 | 1 | 2;
               return (
-                <View key={row.key} style={styles.statRow}>
+                <View key={row.key} style={[styles.statRow, compactFace && styles.statRowCompact]}>
                   <Text style={styles.statLabel} numberOfLines={1}>
                     {row.label}
                   </Text>
@@ -1280,7 +1280,7 @@ const styles = StyleSheet.create({
   /** 左上は連勝タグがあるので左下（右下の DETAIL と同じ高さ） */
   leftActionCluster: {
     position: "absolute",
-    bottom: 12,
+    bottom: 8,
     left: 10,
     zIndex: 60,
     overflow: "visible",
@@ -1357,6 +1357,22 @@ const styles = StyleSheet.create({
     marginTop: 0,
     minHeight: 88,
   },
+  matchAreaCompact: {
+    minHeight: 72,
+  },
+  cardContentCompact: {
+    paddingTop: 0,
+  },
+  dividerCompact: {
+    marginTop: 4,
+  },
+  statBlockCompact: {
+    marginTop: 2,
+    gap: 4,
+  },
+  statRowCompact: {
+    paddingVertical: 0,
+  },
   matchGrid: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1432,7 +1448,7 @@ const styles = StyleSheet.create({
   predictedScoreFallback: {
     fontSize: 30,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "700",
     color: "rgba(255,255,255,0.85)",
     fontFamily: MATCH_CARD_SCORE_FONT,
     textAlign: "center",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchNbaLeagueHub } from "../../../../../../lib/nba/leagueHub/fetchNbaLeagueHubClient";
 import type { NbaLeagueHubDoc } from "../../../../../../lib/nba/leagueHub/leagueHubTypes";
 import { getUniterzApiBaseUrl } from "../submitPredictionApi";
@@ -43,4 +43,18 @@ export function useNbaLeagueHubNative() {
   }, [tick]);
 
   return { hub, loading, error, reload };
+}
+
+/** 直近5試合の得点が上がっている / 下がっている選手 */
+export function usePlayerFormMapNative(): Map<string, "hot" | "cold"> {
+  const { hub } = useNbaLeagueHubNative();
+  return useMemo(() => {
+    const map = new Map<string, "hot" | "cold">();
+    for (const row of hub?.hot ?? []) map.set(String(row.playerId), "hot");
+    for (const row of hub?.cold ?? []) {
+      const id = String(row.playerId);
+      if (!map.has(id)) map.set(id, "cold");
+    }
+    return map;
+  }, [hub]);
 }

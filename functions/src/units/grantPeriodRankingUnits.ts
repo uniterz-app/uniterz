@@ -14,7 +14,6 @@ import {
   PERIOD_FINALIZE_GRACE_DAYS,
   previousLabel,
   weekStartDateKeyJST,
-  type NbaRankingPeriod,
 } from "../rankings/nbaPeriod";
 import {
   periodRankingUnitIdempotencyKey,
@@ -55,7 +54,7 @@ function periodStandardSnapshotDocId(
  * grace≥1: 開始日から grace 日以内は前期間の付与を待つ。
  */
 export function isNbaPeriodFinalForUnitGrants(
-  period: NbaRankingPeriod,
+  period: PeriodRankingUnitPeriod,
   labelKey: string,
   now: Date = new Date()
 ): boolean {

@@ -89,7 +89,9 @@ export function nbaTopScorerSegmentLabel(name: string): string {
   ) {
     parts.pop();
   }
-  return (parts[parts.length - 1] ?? name).toUpperCase();
+  const last = parts[parts.length - 1] ?? name;
+  if (last.toLowerCase() === "wembanyama") return "WEMBY";
+  return last.toUpperCase();
 }
 
 /** 今季出場ありを上に、平均得点が高い順。未出場（GP 0）は下にまとめる。同点は名前順 */

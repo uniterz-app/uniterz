@@ -4,7 +4,10 @@
 
 import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { RankingPeriod } from "../../../../../lib/rankings/rankingPeriod";
+import {
+  formatRankingPeriodDisplay,
+  type RankingPeriod,
+} from "../../../../../lib/rankings/rankingPeriod";
 import { rankingPeriodCalendarNote } from "../../../../../lib/rankings/rankingPeriodCalendarCopy";
 import { L, resolveLocalizedLang } from "../../../../../lib/i18n/localize";
 import type { RankingsLanguage } from "./rankingsTexts";
@@ -27,6 +30,9 @@ export function formatRankingPeriodLabel(
   label: string,
   language: RankingsLanguage
 ): string {
+  if (period === "cup" || period === "christmas") {
+    return formatRankingPeriodDisplay(period, label, language);
+  }
   if (period === "weekly") {
     const [, m1, d1] = label.split("-");
     const [, m2, d2] = weekEndLabel(label).split("-");

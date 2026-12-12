@@ -14,18 +14,18 @@ export const MATCH_CARD_TEAM_NAME_FONT = Platform.select({
   default: "Oxanium_700Bold",
 });
 
-/** Web `matchScoreClass`（Montserrat Black Italic） */
+/** スコア・予想の数字（Montserrat Bold Italic。Black より一段細い） */
 export const MATCH_CARD_SCORE_FONT = Platform.select({
-  ios: "Montserrat_900Black_Italic",
-  android: "Montserrat_900Black_Italic",
-  default: "Montserrat_900Black_Italic",
+  ios: "Montserrat_700Bold_Italic",
+  android: "Montserrat_700Bold_Italic",
+  default: "Montserrat_700Bold_Italic",
 });
 
 /** Web `resultStatsMetricNumClass`（戦績・順位） */
 export const MATCH_CARD_METRIC_FONT = Platform.select({
-  ios: "Oxanium_700Bold",
-  android: "Oxanium_700Bold",
-  default: "Oxanium_700Bold",
+  ios: "Oxanium_600SemiBold",
+  android: "Oxanium_600SemiBold",
+  default: "Oxanium_600SemiBold",
 });
 
 /** Web `bracketMarketTeamTypography` — チーム短名（Injury 選手名と同じ Oxanium_700Bold） */

@@ -545,13 +545,10 @@ export default function PredictProBriefPanelNative({
                     <ProCyberBadgeNative premium />
                   </View>
                 </View>
-                <TitleWithBrandFontsNative title={gate.title} />
-                {kitRecord ? (
-                  <PredictKitAccuracyHeroNative record={kitRecord} language={language} />
-                ) : (
-                  <Text style={styles.gateBody}>{gate.body}</Text>
-                )}
-                {onPressUpgrade ? (
+                <Text style={styles.gateBody}>
+                  {firstFreeAvailable ? gate.firstFreeAskBody : gate.body}
+                </Text>
+                {firstFreeAvailable && onPressProPickUnlock ? (
                   <Pressable
                     onPress={onPressUpgrade}
                     style={({ pressed }) => [
