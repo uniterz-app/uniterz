@@ -352,3 +352,65 @@ export function buildPlayerSplitsFromGameLogs(
 
   return { venueSplits, vsOpponentSamples };
 }
+
+export type NbaPlayerFavorableOpponent = {
+  oppTeamId: string;
+  oppAbbr: string;
+  games: number;
+  pts: number;
+  /** 今季の自分の平均得点との差 */
+  delta: number;
+};
+
+const FAVORABLE_MIN_GAMES = 2;
+const FAVORABLE_LIMIT = 5;
+
+/**
+ * 2 試合以上で、今季平均より多く得点し、相手の失点がリーグ平均より甘くない相手。
+ * 守備効率が無い相手は出さない。
+ */
+export function favorableOpponentsFromSamples(
+  samples: readonly NbaPlayerVsOpponentSample[],
+  defense: readonly { teamId: string; drtg: number }[]
+): NbaPlayerFavorableOpponent[] {
+  const drtg = new Map<string, number>();
+  for (const row of defense) {
+    if (typeof row.drtg === "number" && Number.isFinite(row.drtg)) {
+      drtg.set(row.teamId, row.drtg);
+    }
+  }
+  if (drtg.size === 0) return [];
+  let drtgSum = 0;
+  for (const value of drtg.values()) drtgSum += value;
+  const leagueDrtg = drtgSum / drtg.size;
+
+  let ptsSum = 0;
+  let games = 0;
+  for (const sample of samples) {
+    if (sample.games <= 0) continue;
+    ptsSum += sample.pts * sample.games;
+    games += sample.games;
+  }
+  if (games <= 0) return [];
+  const seasonPts = ptsSum / games;
+
+  return samples
+    .flatMap((sample) => {
+      if (sample.games < FAVORABLE_MIN_GAMES) return [];
+      const oppDrtg = drtg.get(sample.oppTeamId);
+      if (oppDrtg == null || oppDrtg > leagueDrtg) return [];
+      const delta = round1(sample.pts - seasonPts);
+      if (delta <= 0) return [];
+      return [
+        {
+          oppTeamId: sample.oppTeamId,
+          oppAbbr: sample.oppAbbr,
+          games: sample.games,
+          pts: sample.pts,
+          delta,
+        },
+      ];
+    })
+    .sort((a, b) => b.delta - a.delta || b.games - a.games)
+    .slice(0, FAVORABLE_LIMIT);
+}

@@ -137,6 +137,7 @@ import {
 } from "./NbaPlayerGameInsightsNative";
 import {
   buildPlayerGameSplits,
+  favorableOpponentsFromSamples,
   nbaPlayerGameSplitLabel,
 } from "../../../../../../lib/nba/playerDetail/buildPlayerSplitsFromGameLogs";
 import { useNbaConferenceStandings } from "../../../../../../lib/nba/useNbaConferenceStandings";
@@ -799,16 +800,37 @@ function PlayerVenueSplitsSectionNative({
 
 function PlayerVsOpponentSectionNative({
   samples,
+  defense,
   accent,
   language,
 }: {
   samples: NbaPlayerVsOpponentSample[];
+  defense: readonly { teamId: string; drtg: number }[];
   accent: string;
   language: string;
 }) {
   const chrome = nbaPlayerDetailChrome(language);
+  const favorable = favorableOpponentsFromSamples(samples, defense);
   return (
     <View style={styles.advWrap}>
+      {favorable.length > 0 ? (
+        <View style={styles.favorableBlock}>
+          <View style={styles.advTitleRow}>
+            <Text style={styles.advTitle}>{chrome.favorableOpp}</Text>
+            <View style={styles.advTitleLine} />
+          </View>
+          <Text style={styles.splitHint}>{chrome.favorableOppHint}</Text>
+          {favorable.map((row) => (
+            <View key={row.oppTeamId || row.oppAbbr} style={styles.favorableRow}>
+              <Text style={styles.favorableOpp}>{`vs ${row.oppAbbr}`}</Text>
+              <Text style={[styles.favorableDelta, { color: accent }]}>
+                {`+${row.delta.toFixed(1)} PTS`}
+              </Text>
+              <Text style={styles.favorableGames}>{`${row.games}G`}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.advTitleRow}>
         <Text style={styles.advTitle}>
           {chrome.vsOppAvg}
@@ -1754,6 +1776,7 @@ export default function NbaPlayerDetailPanelNative({
             <View style={[styles.divider, { backgroundColor: dividerColor }]} />
             <PlayerVsOpponentSectionNative
               samples={detail.vsOpponentSamples}
+              defense={teamStats?.season ?? []}
               accent={accent}
               language={language}
             />
@@ -2408,6 +2431,36 @@ const styles = StyleSheet.create({
     flex: 1,
     height: StyleSheet.hairlineWidth,
     backgroundColor: "rgba(255,255,255,0.35)",
+  },
+  favorableBlock: {
+    marginBottom: 16,
+  },
+  favorableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
+  },
+  favorableOpp: {
+    flex: 1,
+    fontFamily: METRIC_FONT,
+    color: "#fff",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  favorableDelta: {
+    fontFamily: METRIC_FONT,
+    fontSize: 13,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  favorableGames: {
+    width: 28,
+    fontFamily: METRIC_FONT,
+    color: "rgba(255,255,255,0.45)",
+    fontSize: 11,
+    textAlign: "right",
+    fontVariant: ["tabular-nums"],
   },
   splitHint: {
     fontFamily: METRIC_FONT,
