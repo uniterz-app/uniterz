@@ -148,6 +148,7 @@ export function buildTeamGameLogFromGames(input: {
         countsForSeason,
         recent: {
           dateLabel: formatDateLabel(startMs),
+          startMs,
           ...(gameId ? { gameId } : null),
           oppTeamId,
           oppAbbr,

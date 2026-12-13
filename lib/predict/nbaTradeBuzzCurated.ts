@@ -8,7 +8,7 @@
 import type { NbaTradeBuzzItem } from "@/lib/predict/nbaTradeBuzz";
 
 /** 取材の基準時刻（JST の表示用） */
-export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-08 15:10";
+export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-13 06:39";
 
 export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
   {
@@ -328,11 +328,38 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     rank: 4,
     playerId: null,
     playerName: "Michael Porter Jr. / Julius Randle",
-    fromTeamAbbr: "BKN",
-    confidence: "multi",
+    fromTeamAbbr: "NOP",
+    confidence: "official",
     headlineJa:
-      "Sidery によると、今季で切れる Porter Jr. の約4080万ドルは期限前に動かしてもいいと考えている。行き先としては Pistons が合うと言われている。",
+      "Porter Jr. は Pelicans へ移籍済み。Fischer は、Pelicans が評価を上げて要求を下げたと伝え、Green と Porter には長期契約の見込み。Randle と Sabonis の噂は、まだ枠組みの段階ではない。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "06:39",
+        kind: "report",
+        textJa:
+          "Ian Begley によると、このトレードで Nets へ向かう Trey Murphy III と Jordan Poole は手続き待ちで、ボストン戦は questionable。",
+        sourceLabel: "Ian Begley",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "report",
+        textJa:
+          "Jake Fischer（The Stein Line）によると、Pelicans はバン並みの見返りを求めていたが、Porter を高く評価して要求を下げた。Jalen Green と Porter には長期契約を結ぶ見込み。Herbert Jones と Bennedict Mathurin がトレード候補という位置づけは、この取引のあとも変わっていない。各球団幹部は、この時期に電話がこれほど多いのは初めてだと話していて、12/15 を前に動きが増えそうだという。期限は 2/11。",
+        sourceLabel: "Jake Fischer（The Stein Line・Hoops Rumors 要約）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-11",
+        time: null,
+        kind: "statement",
+        textJa:
+          "米東部時間 12/10 夜の Shams（ESPN）報道のあと、球団が公式発表。Nets が Michael Porter Jr.、Terance Mann、1巡目2つ（ニックスの2027年・上位16位保護、2029年のロケッツ／サンズ／マーベリックスで最も価値の低いもの）、2巡目2つを Pelicans へ。Pelicans からは Trey Murphy III と Jordan Poole が Nets へ。",
+        sourceLabel: "Shams Charania（ESPN）・球団発表（Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
       {
         day: "2026-12-02",
         time: "00:01",
@@ -381,8 +408,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "official",
     headlineJa:
-      "Pelicans が Suns から獲得。Suns は Dejounte Murray、2033年の2巡目、2032年2巡目のスワップを受け取る。現金300万ドルは Pelicans 側。球団が発表済み。",
+      "Pelicans が Suns から獲得済み。Fischer は、Porter と同じく長期契約を結ぶ見込みだと伝えている。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "report",
+        textJa:
+          "Jake Fischer によると、Pelicans は Jalen Green と、Nets から獲得した Michael Porter Jr. に長期契約を結ぶ見込み。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
       {
         day: "2026-12-04",
         time: "05:38",
@@ -469,12 +505,21 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     id: "bucks",
     rank: 7,
     playerId: null,
-    playerName: "Myles Turner / Kyle Kuzma",
+    playerName: "Tyler Herro / Kyle Kuzma / Caris LeVert",
     fromTeamAbbr: "MIL",
     confidence: "single",
     headlineJa:
-      "Bucks はオフシーズンから2人を動かそうとしている。Jaime Jaquez Jr. と Ryan Rollins の問い合わせには応じていない。",
+      "5勝20敗の Bucks は Herro、Kuzma、LeVert をショップする見込み、という ESPN。Herro はまだ延長オファーをもらっていない。",
     events: [
+      {
+        day: "2026-12-12",
+        time: null,
+        kind: "market",
+        textJa:
+          "ESPN によると、5勝20敗の Bucks は Tyler Herro、Kyle Kuzma、Caris LeVert をショップする見込み。Herro はまだ延長オファーをもらっていない。CBS Sports のまとめ経由。",
+        sourceLabel: "ESPN（CBS Sports 要約）",
+        sourceUrl: null,
+      },
       {
         day: "2026-11-13",
         time: null,
@@ -495,8 +540,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "LAC",
     confidence: "multi",
     headlineJa:
-      "Raptors が Brook Lopez の獲得を狙うチームに入っている、という Fischer。今季で切れる約900万ドル。",
+      "フロントコートを欲しいチームが多く、Clippers は Lopez で1巡目を取り戻せると考えている、という Fischer。確定したオファーではない。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "opinion",
+        textJa:
+          "Jake Fischer によると、フロントコート補強を狙うチームが多く、Clippers は Brook Lopez で1巡目指名権を取り戻せると考えている。確定した対価ではない。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
       {
         day: "2026-12-07",
         time: "12:13",
@@ -573,8 +627,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "SAC",
     confidence: "multi",
     headlineJa:
-      "Slater は Sabonis、LaVine、Monk の3人とも放出の対象になると報じた。Amick は本格的な関心はまだないという。",
+      "Nets との Randle ⇔ Sabonis の噂はあるが、枠組みを話す段階ではない、という Fischer。Kings は指名権の上乗せを狙い、Nets はそれを論外としている。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "report",
+        textJa:
+          "Jake Fischer によると、Nets との Julius Randle ⇔ Domantas Sabonis の噂はあるが、具体的な枠組みを話す段階には至っていない。Kings の GM Scott Perry はドラフト指名権の上乗せを狙っていて、Nets はそれを論外としている。Hornets が Sabonis に関心を持ったことはあるが、Naz Reid を絡めた意味のある協議はない。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
       {
         day: "2026-12-08",
         time: "03:25",
@@ -686,8 +749,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "WAS",
     confidence: "single",
     headlineJa:
-      "期限前に Wizards が Davis を出すと見ているチームが多い、という Fischer。候補に Raptors と Blazers。球団はオファーを聞いている話を否定し、本人も要求していない。",
+      "代理人のリッチ・ポールが、6270万ドルのプレーヤーオプションを辞退して FA になる意向だと各球団に伝えている、という ESPN。Wizards はまだ売り手と決めていない。",
     events: [
+      {
+        day: "2026-12-12",
+        time: null,
+        kind: "report",
+        textJa:
+          "ESPN によると、代理人のリッチ・ポールが、Davis は約6270万ドルのプレーヤーオプションを辞退して FA になる意向だと各球団に伝えている。獲得するなら延長するか、高額なレンタルになる。Wizards 自体はまだ売り手と決めておらず、9勝15敗でプレーイン圏まで0.5ゲーム差。CBS Sports のまとめ経由。",
+        sourceLabel: "ESPN（CBS Sports 要約）",
+        sourceUrl: null,
+      },
       {
         day: "2026-12-07",
         time: null,
@@ -784,8 +856,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "single",
     headlineJa:
-      "Pelicans の要求は1巡目指名権2つのまま、という Siegel。期限までに動くという見方が強まっている。",
+      "Porter のトレードのあとも、Herbert Jones はトレード候補のまま、という Fischer。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "report",
+        textJa:
+          "Jake Fischer によると、Michael Porter Jr. のトレードのあとでも、Herbert Jones がトレード候補という位置づけは変わっていない。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
       {
         day: "2026-12-08",
         time: "00:54",
@@ -939,11 +1020,29 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     rank: 15,
     playerId: null,
     playerName: "Trey Murphy III",
-    fromTeamAbbr: "NOP",
-    confidence: "single",
+    fromTeamAbbr: "BKN",
+    confidence: "official",
     headlineJa:
-      "Pelicans の要求は1巡目指名権3つのまま、という Siegel。Pacers が最近連絡した、という Sidery の単発もある。",
+      "Nets が Pelicans から獲得済み。Begley によると手続き待ちで、ボストン戦は questionable。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "06:39",
+        kind: "report",
+        textJa:
+          "Ian Begley によると、Murphy と Jordan Poole はトレードの手続き待ちで、ボストン戦は questionable。",
+        sourceLabel: "Ian Begley",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-11",
+        time: null,
+        kind: "statement",
+        textJa:
+          "球団が公式発表。Murphy は Porter Jr.、Mann、指名権との交換で Nets へ。同じ取引で Jordan Poole も Nets へ移る。",
+        sourceLabel: "球団発表（Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
       {
         day: "2026-12-08",
         time: "00:54",
@@ -1071,8 +1170,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "CHA",
     confidence: "single",
     headlineJa:
-      "ほかのチームの幹部は Hornets が売りに出すと見ている、という単発。球団の発表ではない。",
+      "本人のトレード要求はなく、Sabonis 絡みの意味ある協議もない、という Fischer。期限までには放出可能になる公算が大きく、複数チームが問い合わせ中。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "report",
+        textJa:
+          "Jake Fischer によると、Hornets が Sabonis に関心を持ったことはあるが、Naz Reid を絡めた意味のある協議はない。本人のトレード要求もない。ただ期限までに放出可能になる公算は大きく、複数チームが問い合わせ中。Hornets は価値が上がるのを待つかもしれない、という見方。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
       {
         day: "2026-11-28",
         time: "06:10",
@@ -1207,8 +1315,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "single",
     headlineJa:
-      "Sidery によると、獲得に強い興味を持ち始めた球団が複数ある。Pelicans はまだ放出に乗り気ではないが、いいオファーがあれば考えが変わるかもしれない、とのこと。",
+      "トレードの可能性は低い、という ESPN。本人も要求していない。",
     events: [
+      {
+        day: "2026-12-12",
+        time: null,
+        kind: "report",
+        textJa:
+          "ESPN によると、Zion Williamson のトレードは可能性が低い。本人も要求していない。CBS Sports のまとめ経由。",
+        sourceLabel: "ESPN（CBS Sports 要約）",
+        sourceUrl: null,
+      },
       {
         day: "2026-12-02",
         time: "01:11",
@@ -1301,8 +1418,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "MIL",
     confidence: "single",
     headlineJa:
-      "Bucks は Kuzma を出そうとしているが、今のところ関心はない、という Sidery。期限が近づけばバイアウトもあり得る、という見方。",
+      "ESPN は、Bucks が Kuzma を Herro、LeVert と一緒にショップする見込みだと伝えている。",
     events: [
+      {
+        day: "2026-12-12",
+        time: null,
+        kind: "market",
+        textJa:
+          "ESPN によると、5勝20敗の Bucks は Kyle Kuzma を Tyler Herro、Caris LeVert と一緒にショップする見込み。CBS Sports のまとめ経由。",
+        sourceLabel: "ESPN（CBS Sports 要約）",
+        sourceUrl: null,
+      },
       {
         day: "2026-12-06",
         time: "00:46",
@@ -1352,8 +1478,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "single",
     headlineJa:
-      "Jalen Green と役割が重なるため、12/15 から期限までに有力なトレード候補になりそう、という Fischer の見通し。売りに出すと決めた話ではない。",
+      "Porter のトレードのあともトレード候補のまま、という Fischer。売りに出すと決めた話ではない。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "report",
+        textJa:
+          "Jake Fischer によると、Michael Porter Jr. のトレードのあとでも、Bennedict Mathurin がトレード候補という位置づけは変わっていない。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
       {
         day: "2026-12-08",
         time: "01:37",
@@ -1422,6 +1557,48 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
           "Tim MacMahon（ESPN）は、複数のスカウトや幹部が Clippers を売り手候補と見ていると話した。名前が挙がったのは Lopez、Kris Dunn、八村、Max Strus、Derrick Jones Jr.。Lakers 復帰は、Jovan Buha がリスナーの質問に「面白いかも」と答えただけで、獲得の報道ではない。",
         sourceLabel: "Tim MacMahon（ESPN）",
         sourceUrl: "https://www.espn.com/",
+      },
+    ],
+  },
+  {
+    id: "sharpe",
+    rank: 16,
+    playerId: null,
+    playerName: "Day'Ron Sharpe",
+    fromTeamAbbr: "BKN",
+    confidence: "single",
+    headlineJa:
+      "かなりの関心を集めているが、Nets は高い要求額を設定している、という Fischer。",
+    events: [
+      {
+        day: "2026-12-13",
+        time: "05:12",
+        kind: "interest",
+        textJa:
+          "Jake Fischer によると、Day'Ron Sharpe はかなりの関心を集めている。Nets は高い要求額を設定している。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+    ],
+  },
+  {
+    id: "mobley",
+    rank: 20,
+    playerId: null,
+    playerName: "Evan Mobley",
+    fromTeamAbbr: "CLE",
+    confidence: "single",
+    headlineJa:
+      "Cavs は複数のオファーを断っていて、Mitchell と Harden も動かす気はない、という ESPN。",
+    events: [
+      {
+        day: "2026-12-12",
+        time: null,
+        kind: "report",
+        textJa:
+          "ESPN によると、Cavs は Evan Mobley への複数のオファーを断っている。Donovan Mitchell と James Harden も動かす気はない。CBS Sports のまとめ経由。",
+        sourceLabel: "ESPN（CBS Sports 要約）",
+        sourceUrl: null,
       },
     ],
   },

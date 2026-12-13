@@ -116,6 +116,12 @@ function GamesStackScreen() {
           }
         />
         <GamesStack.Screen
+          name="TradeBuzz"
+          getComponent={() =>
+            require("../features/games/screens/TradeBuzzScreenNative").default
+          }
+        />
+        <GamesStack.Screen
           name="NbaAsk"
           getComponent={() =>
             require("../features/games/ask/NbaAskScreenNative").default
@@ -316,6 +322,13 @@ function RankingsStackScreen() {
       </RankingsStack.Navigator>
     </NativeStackBackdrop>
   );
+}
+
+function LeaderboardsHomeRoute() {
+  const { bottomContentReserveY } = useBottomTabBarInsets();
+  const LeaderboardsHomeScreen =
+    require("../features/leaderboards/LeaderboardsHomeScreen").default;
+  return <LeaderboardsHomeScreen bottomReserveY={bottomContentReserveY} />;
 }
 
 function LeaderboardsStackScreen() {

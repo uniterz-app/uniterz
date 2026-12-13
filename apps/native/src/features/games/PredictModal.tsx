@@ -58,6 +58,10 @@ import PredictionScoringRulesChipNative from "./PredictionScoringRulesChipNative
 import MatchListLineFrameNative from "./MatchListLineFrameNative";
 import { resultOutcomeLineFramePaint } from "@/lib/games/matchListLineFrame";
 import NbaPredictToolsTabsNative from "./predict/NbaPredictToolsTabsNative";
+import type { ProPickRewardedResult } from "../ads/proPickRewardedAdNative";
+import ProPickFirstFreeModalNative, {
+  type ProPickFirstFreeMatch,
+} from "./predict/ProPickFirstFreeModalNative";
 import PredictMatchLast5PagerNative from "./predict/PredictMatchLast5PagerNative";
 import { normalizeLeague } from "../../../../../lib/leagues";
 import { isProInsightPreseasonPhase } from "../../../../../lib/predict/proInsightGateCopy";

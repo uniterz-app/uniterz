@@ -57,9 +57,10 @@ function isSamePlayoffSeriesMatchup(
   return setA.has(hb) && setA.has(ab);
 }
 
-async function fetchPlayoffSeriesPeerGamesAdmin(
+export async function fetchPlayoffSeriesPeerGamesAdmin(
   db: Firestore,
-  subject: Record<string, unknown> & { id?: string }
+  subject: Record<string, unknown> & { id?: string },
+  selectFields?: readonly string[]
 ): Promise<Array<Record<string, unknown>>> {
   const sid = String(subject.id ?? "");
   const onlySubject = (): Array<Record<string, unknown>> =>
@@ -89,7 +90,11 @@ async function fetchPlayoffSeriesPeerGamesAdmin(
       .where("season", "==", seasonEq)
       .where("home.teamId", "==", a)
       .where("away.teamId", "==", h);
-    const [s1, s2] = await Promise.all([q1.get(), q2.get()]);
+    const [s1, s2] = await Promise.all(
+      [q1, q2].map((q) =>
+        (selectFields?.length ? q.select(...selectFields) : q).get()
+      )
+    );
     const byId = new Map<string, Record<string, unknown>>();
     for (const d of s1.docs) {
       byId.set(d.id, { id: d.id, ...d.data() } as Record<string, unknown>);

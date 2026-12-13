@@ -39,6 +39,7 @@ export const PRO_FUNNEL_SOURCES = [
   "ask",
   "favorite",
   "pro_skin",
+  "trade_buzz",
   "other",
 ] as const;
 

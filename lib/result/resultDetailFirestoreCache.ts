@@ -9,6 +9,10 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import {
+  fetchPublicGameDoc,
+  primePublicGameDocCache,
+} from "@/lib/games/fetchPublicGameDoc";
+import {
   nbaRegularSeasonWinsLosses,
   type NbaTeamRecordFields,
 } from "@/lib/nbaRegularSeasonRecord";
@@ -84,7 +88,6 @@ export async function getCachedGameDocForResult(
     gameId: safeId,
     view: "full",
     includePeers: false,
-    apiBaseUrl,
   })
     .then(({ exists, game }) => {
       gameDocCache.set(safeId, { at: Date.now(), exists, full: true, data: game });

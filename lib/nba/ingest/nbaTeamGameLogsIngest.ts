@@ -20,6 +20,7 @@ import {
   writeTeamGameLogsSnapshot,
 } from "@/lib/nba/teamGameLog/loadTeamGameLog";
 import { writeTeamGameLogDetails } from "@/lib/nba/teamGameLog/loadTeamGameLogDetail";
+import { writeTeamWindowSnapshotFromDetails } from "@/lib/nba/leagueTeamStats/loadTeamWindowSnapshot";
 import {
   loadNbaSeasonGameRows,
   NBA_SEASON_GAME_ROWS_LIMIT,
@@ -103,7 +104,8 @@ export async function ingestNbaTeamGameLogsFromGames(
   await writeTeamWindowSnapshotFromDetails(
     db,
     seasonKey,
-    buildTeamGameLogDetailsFromGames({ seasonKey, games: rows }),
+    details,
+    seasonRows,
     FieldValue.serverTimestamp()
   );
 

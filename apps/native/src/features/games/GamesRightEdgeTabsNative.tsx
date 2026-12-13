@@ -46,8 +46,14 @@ type Props = {
   onOpenStanding?: () => void;
   onOpenStats?: () => void;
   onOpenToday?: () => void;
+  /** トレード Buzz（TODAY の下） */
+  onOpenBuzz?: () => void;
+  /** ASK（BUZZ の下） */
+  onOpenAsk?: () => void;
   /** TODAY UNITERZ に未読の更新あり（黄色の点） */
   todayUnread?: boolean;
+  /** トレード Buzz に未読の更新あり（黄色の点） */
+  buzzUnread?: boolean;
   hidden?: boolean;
   fadeIn?: boolean;
   /** STANDING + STATS まとめてチュートリアル穴 */
@@ -58,7 +64,10 @@ export default function GamesRightEdgeTabsNative({
   onOpenStanding,
   onOpenStats,
   onOpenToday,
+  onOpenBuzz,
+  onOpenAsk,
   todayUnread = false,
+  buzzUnread = false,
   hidden = false,
   fadeIn = false,
   statsTutorialTargetId,
@@ -152,12 +161,37 @@ export default function GamesRightEdgeTabsNative({
         ) : null}
         {onOpenToday || onOpenBuzz ? (
           <View style={styles.today} pointerEvents="box-none">
-            <ProfileMenuEdgeHandleNative
-              inline
-              label="TODAY"
-              onOpen={onOpenToday}
-              dotColor={todayUnread ? TODAY_UNITERZ_DOT_COLOR : null}
-            />
+            {onOpenToday ? (
+              <ProfileMenuEdgeHandleNative
+                inline
+                label="TODAY"
+                onOpen={onOpenToday}
+                dotColor={todayUnread ? TODAY_UNITERZ_DOT_COLOR : null}
+              />
+            ) : null}
+            {onOpenBuzz ? (
+              <View
+                style={onOpenToday ? styles.buzz : undefined}
+                pointerEvents="box-none"
+              >
+                <ProfileMenuEdgeHandleNative
+                  inline
+                  label="BUZZ"
+                  onOpen={onOpenBuzz}
+                  dotColor={buzzUnread ? TODAY_UNITERZ_DOT_COLOR : null}
+                />
+                {onOpenAsk ? (
+                  <View style={styles.buzz} pointerEvents="box-none">
+                    <ProfileMenuEdgeHandleNative
+                      inline
+                      label="ASK"
+                      variant="mark"
+                      onOpen={onOpenAsk}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -196,6 +230,13 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   today: {
+    position: "absolute",
+    right: 0,
+    top: "100%",
+    marginTop: 8,
+    zIndex: 1,
+  },
+  buzz: {
     position: "absolute",
     right: 0,
     top: "100%",

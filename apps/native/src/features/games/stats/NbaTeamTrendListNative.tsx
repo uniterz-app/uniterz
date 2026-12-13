@@ -62,7 +62,14 @@ const HINT: Record<TrendId, { ja: string; en: string }> = {
   three: { ja: "4日間で3試合目の勝率。", en: "Win percentage in the third game in four days." },
 };
 
-type Row = { teamId: string; value: string; sort: number; games: number | null };
+type Row = {
+  teamId: string;
+  value: string;
+  sort: number;
+  games: number | null;
+  /** 勝敗。表が広がったときだけ出す。連勝連敗は value 側 */
+  record: string | null;
+};
 
 function rankColor(rank: number): string {
   if (rank <= 6) return "rgba(110,231,183,0.95)";
@@ -93,7 +100,13 @@ function rowsFor(hub: NbaLeagueHubDoc, id: TrendId): Row[] {
         const streak = team.streak;
         if (!streak || streak.count <= 0) return [];
         const signed = streak.kind === "W" ? streak.count : -streak.count;
-        return [{ teamId: team.teamId, value: `${streak.kind}${streak.count}`, sort: signed, games: null }];
+        return [{
+          teamId: team.teamId,
+          value: `${streak.kind}${streak.count}`,
+          sort: signed,
+          games: null,
+          record: null,
+        }];
       }
       const record =
         id === "l10"
@@ -121,6 +134,7 @@ function rowsFor(hub: NbaLeagueHubDoc, id: TrendId): Row[] {
           value: `${value.toFixed(1)}%`,
           sort: value,
           games: record.wins + record.losses,
+          record: `${record.wins}-${record.losses}`,
         },
       ];
     })
@@ -138,7 +152,7 @@ export default function NbaTeamTrendListNative({
 }) {
   const [id, setId] = useState<TrendId>("l10");
   const railW = Math.round(useWindowDimensions().width * 0.22);
-  const { pinned, railWidth, onRailDragStart, onRailScroll } = useLeagueStatsRailMotion(railW);
+  const { pinned, wide, railWidth, onRailDragStart, onRailScroll } = useLeagueStatsRailMotion(railW);
   const { onTableScroll } = useLeagueStatsCollapse();
   const { bottomContentReserveY } = useBottomTabBarInsets();
   const { favorites } = useMyNbaFavoritesNative();
@@ -148,6 +162,7 @@ export default function NbaTeamTrendListNative({
   const hint = language === "ja" ? HINT[id].ja : HINT[id].en;
   const rows = rowsFor(hub, id);
   const showGames = id !== "streak";
+  const showRecord = wide && id !== "streak";
 
   return (
     <View style={styles.root}>
@@ -200,7 +215,9 @@ export default function NbaTeamTrendListNative({
               <Text style={[styles.th, styles.colRank]}>#</Text>
               <Text style={[styles.th, styles.nameHead]}>TEAM</Text>
               {showGames ? <Text style={[styles.th, styles.colGames]}>G</Text> : null}
-              <Text style={[styles.th, styles.colMetric]}>{LABEL[id]}</Text>
+              <Text style={[styles.th, styles.colMetric, showRecord ? styles.colMetricWide : null]}>
+                {LABEL[id]}
+              </Text>
             </View>
             {rows.map((row, index) => {
               const rank = index + 1;
@@ -232,7 +249,9 @@ export default function NbaTeamTrendListNative({
                       {showGames ? (
                         <Text style={styles.tdGames}>{row.games ?? "—"}</Text>
                       ) : null}
-                      <Text style={styles.tdMetric}>{row.value}</Text>
+                      <Text style={[styles.tdMetric, showRecord ? styles.colMetricWide : null]}>
+                        {showRecord && row.record ? `${row.value}  ${row.record}` : row.value}
+                      </Text>
                     </>
                   )}
                 </Pressable>
@@ -310,6 +329,7 @@ const styles = StyleSheet.create({
   nameHead: { flex: 1 },
   colGames: { width: 36, textAlign: "right" },
   colMetric: { width: 64, textAlign: "right", color: CYBER_TAB_CYAN },
+  colMetricWide: { width: 108 },
   row: {
     flexDirection: "row",
     alignItems: "center",

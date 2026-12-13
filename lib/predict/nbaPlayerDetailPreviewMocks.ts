@@ -95,6 +95,8 @@ export type NbaPlayerGameLog = {
   ftm: number;
   fta: number;
   plusMinus: number;
+  /** 先発だった試合。liveStarterIds があるときだけ付く */
+  starter?: boolean;
 };
 
 /** キャリアのシーズン平均 1 行（BRef Per Game 相当・プレビュー） */

@@ -339,6 +339,7 @@ function ResultPostCardNativeInner({
     league: post.league,
     gameId: post.gameId,
   });
+  const pillText = LEAGUE_LABEL[leagueKey] ?? leagueKey.toUpperCase();
   const isWcCard = leagueKey === "wc";
   const { prefs: scorePrefs } = useMatchScoreDisplayPrefsNative(callViewerUid);
   const liveScore = useResultCardLiveScore({

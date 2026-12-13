@@ -21,6 +21,7 @@ import type { ProfileStatsStreakContext } from "../../../../../lib/profile/profi
 import { sortResultPostsForDisplay } from "../../../../../lib/result/resultPostDaySort";
 import type { PostWithMillis as LibPostWithMillis } from "../../../../../lib/result/result-page-data";
 import { db } from "../../lib/firebase";
+import { fetchSettledTodayPostsNative } from "../../lib/myPostsApiNative";
 import {
   mapDocToPostWithMillis,
   type PostWithMillis,

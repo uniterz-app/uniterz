@@ -3777,6 +3777,7 @@ export default function GamesHomeScreen({
         onOpenStanding={() => navigation.navigate("Standings")}
         onOpenToday={() => navigation.navigate("DailyLeaders")}
         onOpenBuzz={() => navigation.navigate("TradeBuzz")}
+        onOpenAsk={() => navigation.navigate("NbaAsk")}
         todayUnread={todayUniterzUnread}
         buzzUnread={tradeBuzzUnread}
         statsTutorialTargetId="games-stats-edge"

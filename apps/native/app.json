@@ -117,7 +117,14 @@
       ],
       "./plugins/withPlayBillingSdkVersion.js",
       "./plugins/withPodsMinDeploymentTarget.js",
-      "./plugins/withUISceneLifecycle.js"
+      "./plugins/withUISceneLifecycle.js",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-8832864372815461~5211302252",
+          "iosAppId": "ca-app-pub-8832864372815461~3898879729"
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
@@ -134,5 +141,9 @@
         "note": "App Store Connect / Play Console の年齢区分と揃える。競技予想アプリとして 12+ 想定。"
       }
     }
+  },
+  "react-native-google-mobile-ads": {
+    "android_app_id": "ca-app-pub-8832864372815461~5211302252",
+    "ios_app_id": "ca-app-pub-8832864372815461~3898879729"
   }
 }

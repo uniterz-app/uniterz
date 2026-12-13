@@ -73,6 +73,12 @@ import { phoneColumnStyle } from "../layout/phoneColumnNative";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
+function DeferredLaunchHostsGate() {
+  const DeferredLaunchHosts =
+    require("./DeferredLaunchHostsNative").default as typeof import("./DeferredLaunchHostsNative").default;
+  return <DeferredLaunchHosts />;
+}
+
 function resolveTabWordmark(
   state: NavigationState | PartialState<NavigationState> | undefined
 ): HeaderWordmark {
@@ -236,14 +242,9 @@ export default function MainTabNavigator() {
 
   return (
     <>
-      <ProfileStatsPrefetchHost />
+      <AppAnalyticsUserHostNative />
       <NativePushNotificationsHost />
-      <SquadBattleLaunchPromptHostNative />
-      <UnitEarnLaunchHostNative />
-      <SeasonPredictCrowdLaunchHostNative />
-      <ProSkinUnlockLaunchHostNative />
-      <MonthlyBadgeUnlockLaunchHostNative />
-      <StoreReviewLaunchHostNative />
+      <DeferredLaunchHostsGate />
       <View style={styles.root}>
         <View style={styles.phoneStage}>
           <View style={styles.tabHost}>

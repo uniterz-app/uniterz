@@ -1,16 +1,11 @@
 /** その日の未入力を1画面に積む。スコアは触った試合だけ確定し、NBA は最多得点も同じ塊で選ぶ */
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
-  nbaTopScorerSegmentLabel,
   normalizeNbaTopScorerCandidates,
-  sortNbaTopScorerCandidatesByPpg,
-  type NbaTopScorerCandidate,
   type NbaTopScorerPick,
 } from "../../../../../lib/nba/topScorer";
-import { useNbaTopScorerCandidates } from "../../../../../lib/nba/useNbaTopScorerCandidates";
-import { getTeamRosterMarkColor } from "../../../../../lib/team-colors";
 import { batchPredictWinnerFromScores } from "../../../../../lib/predict/batchPredict";
 import type { MarginPickBucket, MarginPickSide } from "../../../../../lib/predict/marginPickCounts";
 import { useNativeLanguage } from "../../i18n/NativeLanguageProvider";
@@ -19,12 +14,8 @@ import { MATCH_CARD_DISPLAY_FONT, MATCH_CARD_METRIC_FONT } from "./matchCardTypo
 import NbaTopScorerPickerNative from "./predict/NbaTopScorerPickerNative";
 import PredictScoreQuickFillNative from "./PredictScoreQuickFillNative";
 
-const TOP_BOTH_TEAMS = 4;
 const WIN_SCORE = "#F5C518";
 const UNCONFIRMED = "rgba(255,255,255,0.38)";
-/** 予想シートの OUT チップと同じ */
-const OUT_PINK = "#FF8AB4";
-const OUT_HOT = "#FF2D78";
 
 export type BatchDayEntryRow = {
   gameId: string;
@@ -116,6 +107,7 @@ function BatchDayBlock({
     Number.isInteger(awayNum) &&
     !batchPredictWinnerFromScores(row.league, homeNum, awayNum, row.knockout).ok;
   const nba = row.league.toLowerCase() === "nba" && !!row.homeTeamId && !!row.awayTeamId;
+  const [scorerOpen, setScorerOpen] = useState(false);
 
   function commit(side: "home" | "away", raw: string) {
     const next = digits(raw);
@@ -130,7 +122,7 @@ function BatchDayBlock({
   }
 
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, scorerOpen ? styles.blockOpen : null]}>
       {nba ? (
         <PredictScoreQuickFillNative
           language={language}
@@ -211,6 +203,7 @@ function BatchDayBlock({
           overrideCandidates={row.overrideCandidates}
           pick={pick}
           onPick={(next) => onScorer(row.gameId, next)}
+          onExpandedChange={setScorerOpen}
         />
       ) : null}
       {tie ? (
@@ -263,101 +256,33 @@ function ScorerPick({
   overrideCandidates,
   pick,
   onPick,
+  onExpandedChange,
 }: {
   homeTeamId: string;
   awayTeamId: string;
   overrideCandidates?: unknown;
   pick: NbaTopScorerPick | null;
   onPick: (pick: NbaTopScorerPick | null) => void;
+  onExpandedChange: (open: boolean) => void;
 }) {
+  const { language } = useNativeLanguage();
   const override = useMemo(
     () => normalizeNbaTopScorerCandidates(overrideCandidates),
     [overrideCandidates]
   );
-  const { candidates, loading } = useNbaTopScorerCandidates({
-    homeTeamId,
-    awayTeamId,
-    apiBaseUrl: getUniterzApiBaseUrl(),
-    override: override.length > 0 ? override : null,
-    enabled: true,
-  });
-  const top = useMemo(
-    () => sortNbaTopScorerCandidatesByPpg(candidates).slice(0, TOP_BOTH_TEAMS),
-    [candidates]
-  );
-  const { report: injuryReport } = useNbaMatchupInjuryReport({
-    homeTeamId,
-    awayTeamId,
-    apiBaseUrl: getUniterzApiBaseUrl(),
-    enabled: true,
-  });
-  const injuryById = useMemo(
-    () => (injuryReport ? injuryStatusByPlayerId(injuryReport) : {}),
-    [injuryReport]
-  );
-  if (!loading && top.length === 0) return null;
-  const slots: Array<NbaTopScorerCandidate | null> =
-    top.length > 0 ? top : Array.from({ length: TOP_BOTH_TEAMS }, () => null);
-  const outFlags = slots.map((player) =>
-    player
-      ? injuryStatusTone(injuryById[player.playerId] ?? "") === "out"
-      : false
-  );
   return (
     <View style={styles.scorerRow}>
-      <CyberSlantedTabBarNative fill>
-        {slots.map((player, index) => {
-          if (!player) {
-            return (
-              <CyberSlantedTabNative
-                key={`slot-${index}`}
-                label="—"
-                active={false}
-                compact
-                onPress={() => {}}
-              />
-            );
-          }
-          const selected =
-            pick?.playerId === player.playerId && pick.teamId === player.teamId;
-          const out = outFlags[index];
-          return (
-            <CyberSlantedTabNative
-              key={`${player.teamId}:${player.playerId}`}
-              label={nbaTopScorerSegmentLabel(player.name)}
-              active={selected}
-              compact
-              theme={{
-                accent: out ? OUT_PINK : CYBER_TAB_CYAN,
-                inactiveText: out ? OUT_PINK : CYBER_TAB_CYAN,
-                inactiveBorder: out
-                  ? OUT_HOT
-                  : getTeamRosterMarkColor("nba", player.teamId),
-              }}
-              onPress={() =>
-                onPick(
-                  selected
-                    ? null
-                    : {
-                        playerId: player.playerId,
-                        teamId: player.teamId,
-                        name: player.name,
-                      }
-                )
-              }
-            />
-          );
-        })}
-      </CyberSlantedTabBarNative>
-      {outFlags.some(Boolean) ? (
-        <View style={styles.outRow}>
-          {outFlags.map((out, index) => (
-            <View key={`out-${index}`} style={styles.outCell}>
-              {out ? <Text style={styles.outLabel}>OUT</Text> : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <NbaTopScorerPickerNative
+        homeTeamId={homeTeamId}
+        awayTeamId={awayTeamId}
+        candidates={override.length > 0 ? override : undefined}
+        value={pick}
+        onChange={onPick}
+        language={toNativeGamesLanguage(language)}
+        compact
+        collapsedCount={1}
+        onExpandedChange={onExpandedChange}
+      />
     </View>
   );
 }
@@ -367,7 +292,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 14,
     paddingBottom: 8,
-    gap: 12,
   },
   block: {
     gap: 10,
@@ -376,6 +300,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(0,245,255,0.35)",
     backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  blockOpen: {
+    zIndex: 8,
   },
   startTime: {
     color: "rgba(239,245,255,0.96)",
@@ -421,7 +348,6 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   team: {
-    flex: 1,
     color: "#F8FAFC",
     fontFamily: "Oxanium_600SemiBold",
     fontSize: 13,
@@ -481,22 +407,6 @@ const styles = StyleSheet.create({
   },
   scorerRow: {
     marginTop: 2,
-  },
-  outRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: -4,
-  },
-  outCell: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-  },
-  outLabel: {
-    color: OUT_HOT,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    fontFamily: "Oxanium_700Bold",
   },
   tie: {
     color: "#F87171",

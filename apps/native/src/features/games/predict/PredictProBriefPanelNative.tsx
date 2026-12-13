@@ -52,6 +52,9 @@ type Props = {
   /** Free: タイトル + 精度（無ければ説明 1 文）+ CTA + この試合の伏せ字カード */
   locked?: boolean;
   onPressUpgrade?: () => void;
+  /** Free: この試合だけ解除（初回は無料 / それ以外は広告） */
+  onPressProPickUnlock?: () => void;
+  firstFreeAvailable?: boolean;
   /** Free に出す今季の的中率（20 試合未満は null） */
   kitRecord?: ProInsightPredictKitRecord | null;
   /** みんなの予想（伏せ字カードに出す公開情報） */
@@ -396,6 +399,8 @@ export default function PredictProBriefPanelNative({
   awayTeamName,
   locked = false,
   onPressUpgrade,
+  onPressProPickUnlock,
+  firstFreeAvailable = false,
   kitRecord = null,
   crowd = null,
 }: Props) {

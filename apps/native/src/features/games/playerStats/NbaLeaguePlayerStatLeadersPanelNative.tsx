@@ -17,9 +17,12 @@ import { NbaFavoriteMarkNative } from "../NbaFavoriteStarButtonNative";
 import { getTeamPrimaryColor } from "../../../../../../lib/team-colors";
 import {
   formatPlayerLeaderValue,
+  leaguePlayerRailGroupsForFilledBoard,
   leaguePlayerRailGroupsForMode,
   playerLeaderMetricDef,
+  type NbaPlayerLeaderMetricId,
   type NbaPlayerStatLeaderMetric,
+  type NbaPlayerStatLeaderRow,
 } from "@/lib/predict/nbaPlayerStatLeadersMocks";
 import { fetchLeaguePlayerWindow } from "@/lib/nba/playerStatLeaders/fetchLeaguePlayerWindowClient";
 import NbaStatsWindowChipsNative from "../stats/NbaStatsWindowChipsNative";
@@ -35,7 +38,8 @@ import {
   nbaShotPctParts,
 } from "@/lib/nba/playerStatLeaders/shotPctParts";
 import { PlayerFormIconNative } from "../leagueHub/PlayerFormIconNative";
-import { usePlayerFormMapNative } from "../leagueHub/useNbaLeagueHubNative";
+import { useNbaLeagueHubNative } from "../leagueHub/useNbaLeagueHubNative";
+import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";
 import { usePlayerStatLeadersBundle } from "../../../../../../lib/nba/usePlayerStatLeadersBundle";
 import { nbaDailyStatsUpdateFootnote } from "../../../../../../lib/nba/nbaStatsUpdateSchedule";
 import { isNbaLeagueStatsPreseason } from "../../../../../../lib/nba/leagueStatsPreseason";
@@ -144,7 +148,16 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
   onSelectPlayer,
 }: Props) {
   const chrome = nbaLeagueStatsChrome(language);
-  const formMap = usePlayerFormMapNative();
+  const { hub } = useNbaLeagueHubNative();
+  const formMap = useMemo(() => {
+    const map = new Map<string, "hot" | "cold">();
+    for (const row of hub?.hot ?? []) map.set(String(row.playerId), "hot");
+    for (const row of hub?.cold ?? []) {
+      const id = String(row.playerId);
+      if (!map.has(id)) map.set(id, "cold");
+    }
+    return map;
+  }, [hub]);
   const { favorites } = useMyNbaFavoritesNative();
   const favoritePlayerIds = useMemo(
     () => new Set(favorites.favoriteNbaPlayers.map((p) => String(p.playerId))),
@@ -158,6 +171,16 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
   const { pinned, wide, railWidth, onRailDragStart, onRailScroll } =
     useLeagueStatsRailMotion(railW);
   const [seasonKey, setSeasonKey] = useState(nbaLeagueStatsDefaultSeasonKey);
+  const hubMinutesByPlayer = useMemo(() => {
+    const map = new Map<string, number>();
+    if (seasonKey !== CURRENT_NBA_SEASON_KEY) return map;
+    for (const player of hub?.players ?? []) {
+      if (typeof player.min === "number" && Number.isFinite(player.min)) {
+        map.set(String(player.playerId), player.min);
+      }
+    }
+    return map;
+  }, [hub, seasonKey]);
   const { bundle, loading, error } = usePlayerStatLeadersBundle({
     apiBaseUrl: getUniterzApiBaseUrl(),
     season: seasonKey,
@@ -239,7 +262,7 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [mode, useWindowBoard, windowBoard, bundle.last10]
   );
-  const [metricState, setMetric] = useState<NbaPlayerStatLeaderMetric>("pts");
+  const [metric, setMetric] = useState<NbaPlayerStatLeaderMetric>("pts");
   const [sortDir, setSortDir] = useState<SortDir>(() =>
     defaultSortDir(playerLeaderMetricDef("pts").higherIsBetter)
   );
@@ -570,7 +593,11 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
                     {showMinutes ? (
                       <Text style={styles.tdMin}>
                         {formatShotPerGame(
-                          row.mpg ?? minutesByPlayer.get(String(row.playerId))
+                          row.mpg ??
+                            minutesByPlayer.get(String(row.playerId)) ??
+                            (phase === "season" && !useWindowBoard
+                              ? hubMinutesByPlayer.get(String(row.playerId))
+                              : undefined)
                         )}
                       </Text>
                     ) : null}

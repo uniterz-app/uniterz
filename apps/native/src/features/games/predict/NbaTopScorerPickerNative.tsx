@@ -1,6 +1,6 @@
 /** Web `NbaTopScorerPicker` 相当 */
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   sortNbaTopScorerCandidatesByPpg,
   type NbaTopScorerCandidate,
@@ -51,6 +51,12 @@ type Props = {
   onChange: (next: NbaTopScorerPick | null) => void;
   language: GamesLanguage;
   injuryReport?: NbaInjuryReport | null;
+  /** 折りたたみ時に出す人数。まとめて入力は 1 */
+  collapsedCount?: number;
+  /** 余白を詰める。折りたたみ中の行タップは展開（選択しない） */
+  compact?: boolean;
+  /** まとめて入力。開いても親のスクロール位置を動かさない */
+  onExpandedChange?: (open: boolean) => void;
 };
 
 function InjuryChip({ status }: { status: string }) {
@@ -99,6 +105,9 @@ export default function NbaTopScorerPickerNative({
   onChange,
   language,
   injuryReport,
+  collapsedCount = TOP_N,
+  compact = false,
+  onExpandedChange,
 }: Props) {
   const t = getGamesTexts(language);
   const formMap = usePlayerFormMapNative();
@@ -125,8 +134,9 @@ export default function NbaTopScorerPickerNative({
     () => (liveInjury ? injuryStatusByPlayerId(liveInjury) : {}),
     [liveInjury]
   );
-  const restCount = Math.max(0, sorted.length - TOP_N);
-  /** 初回は常に上位 5。選択が下位でも自動展開しない */
+  const foldCount = Math.max(1, collapsedCount);
+  const restCount = Math.max(0, sorted.length - foldCount);
+  /** まとめて入力は、選んだ選手を先頭に残して閉じる */
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -145,9 +155,13 @@ export default function NbaTopScorerPickerNative({
       row,
       rank: index + 1,
     }));
-  }, [expanded, foldCount, sorted, value]);
+  }, [expanded, foldCount, sorted, value, compact]);
 
   const onPick = (row: NbaTopScorerCandidate) => {
+    if (compact) {
+      setExpanded(false);
+      onExpandedChange?.(false);
+    }
     if (isSamePick(value, row)) {
       onChange(null);
       return;
@@ -155,8 +169,25 @@ export default function NbaTopScorerPickerNative({
     onChange({ playerId: row.playerId, teamId: row.teamId, name: row.name });
   };
 
+  const toggleExpanded = () => {
+    setExpanded((open) => {
+      const next = !open;
+      if (compact) onExpandedChange?.(next);
+      return next;
+    });
+  };
+
+  const collapsedVisible =
+    compact && expanded
+      ? value
+        ? visible.filter(({ row }) => isSamePick(value, row)).slice(0, 1)
+        : visible.slice(0, foldCount)
+      : visible;
+  const rowsToShow =
+    compact && expanded ? collapsedVisible : visible;
+
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, compact && expanded ? styles.rootOpen : null]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={[styles.title, compact ? styles.titleCompact : null]}>
@@ -205,8 +236,7 @@ export default function NbaTopScorerPickerNative({
             <Text style={[styles.th, styles.colMetric]}>PTS</Text>
           </View>
 
-          {visible.map((row, index) => {
-            const rank = index + 1;
+          {rowsToShow.map(({ row, rank }) => {
             const selected = isSamePick(value, row);
             const injuryStatus = injuryById[row.playerId];
             return (
@@ -279,7 +309,7 @@ export default function NbaTopScorerPickerNative({
 
           {restCount > 0 ? (
             <Pressable
-              onPress={() => setExpanded((v) => !v)}
+              onPress={toggleExpanded}
               accessibilityRole="button"
               accessibilityState={{ expanded }}
               style={({ pressed }) => [
@@ -297,6 +327,44 @@ export default function NbaTopScorerPickerNative({
           ) : null}
         </View>
       )}
+      {compact && expanded && sorted.length > 0 ? (
+        <View style={styles.openList}>
+          <ScrollView
+            style={styles.openListScroll}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {sorted.map((row, index) => {
+              const rank = index + 1;
+              const selected = isSamePick(value, row);
+              return (
+                <Pressable
+                  key={`${row.teamId}:${row.playerId}`}
+                  onPress={() => onPick(row)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.row, selected ? styles.rowSelected : null]}
+                >
+                  <Text style={[styles.tdRank, { color: rankColor(rank) }]}>
+                    {rank}
+                  </Text>
+                  <View style={[styles.playerCol, styles.playerColCompact]}>
+                    <Text style={[styles.tdPlayer, styles.tdPlayerCompact]} numberOfLines={1}>
+                      {row.name}
+                    </Text>
+                  </View>
+                  <View style={styles.colTeam}>
+                    <TeamAbbrBadgeNative teamId={row.teamId} />
+                  </View>
+                  <Text style={styles.tdGp}>{row.gp ?? "—"}</Text>
+                  <Text style={styles.tdMetric}>{fmtPpg(row.ppg)}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -313,6 +381,24 @@ const styles = StyleSheet.create({
     borderColor: "rgba(0,245,255,0.32)",
     backgroundColor: "rgba(0,14,20,0.55)",
   },
+  rootOpen: {
+    overflow: "visible",
+    zIndex: 8,
+  },
+  openList: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "100%",
+    zIndex: 9,
+    maxHeight: 320,
+    borderWidth: 1,
+    borderColor: "rgba(0,245,255,0.32)",
+    backgroundColor: "rgba(4,16,24,0.96)",
+  },
+  openListScroll: {
+    maxHeight: 320,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -327,6 +413,24 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "baseline",
     gap: 8,
+  },
+  titleCompact: {
+    fontSize: 14,
+    lineHeight: 16,
+    letterSpacing: 0.9,
+  },
+  hintCompact: {
+    fontSize: 11,
+    letterSpacing: 0.4,
+  },
+  playerColCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingRight: 2,
+  },
+  tdPlayerCompact: {
+    fontSize: 13,
   },
   title: {
     color: "#fff",

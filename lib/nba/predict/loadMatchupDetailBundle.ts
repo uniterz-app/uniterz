@@ -48,6 +48,8 @@ export type NbaMatchupDetailApiPayload = {
   injuryAway: NbaTeamInjuryEntry[];
   injuryUpdatedAt: string | null;
   stats: NbaTeamStatsBundle;
+  trendHome: NbaMatchupTrendSource;
+  trendAway: NbaMatchupTrendSource;
   source: NbaStatsSnapshotSource;
   updatedAt: string | null;
 };
@@ -89,13 +91,24 @@ export async function loadMatchupDetailBundle(
     ? statsDisplay.calendarSeasonKey
     : statsSeason;
 
-  const [rosterPayload, injurySnap, leaguePayload, homeLogPayload, awayLogPayload] =
-    await Promise.all([
+  const [
+    rosterPayload,
+    injurySnap,
+    leaguePayload,
+    homeLogPayload,
+    awayLogPayload,
+    homeLogDetail,
+    awayLogDetail,
+    standingsPayload,
+  ] = await Promise.all([
       loadMatchupRosters(db, liveSeason, homeTeamId, awayTeamId),
       loadTeamInjuriesSnapshot(db, liveSeason),
       loadLeagueTeamStatsSnapshot(db, statsSeason),
       loadTeamGameLog(db, formSeason, homeTeamId),
       loadTeamGameLog(db, formSeason, awayTeamId),
+      loadTeamGameLogDetail(db, formSeason, homeTeamId),
+      loadTeamGameLogDetail(db, formSeason, awayTeamId),
+      loadNbaConferenceStandings(db, statsDisplay.calendarSeasonKey),
     ]);
 
   const roster = buildMatchupRosterReport(
@@ -145,6 +158,7 @@ export async function loadMatchupDetailBundle(
     leaguePayload.source,
     homeLogPayload.source,
     awayLogPayload.source,
+    standingsPayload.source === "firestore" ? "firestore" : "empty",
   ];
   const source: NbaStatsSnapshotSource = sources.some((s) => s === "firestore")
     ? "firestore"
@@ -191,13 +205,18 @@ export async function loadMatchupDetailBundle(
     injuryAway,
     injuryUpdatedAt: injurySnap.updatedAt,
     stats,
+    trendHome,
+    trendAway,
     source,
     updatedAt: newestIso(
       rosterPayload.updatedAt,
       injurySnap.updatedAt,
       leaguePayload.updatedAt,
       homeLogPayload.updatedAt,
-      awayLogPayload.updatedAt
+      awayLogPayload.updatedAt,
+      homeLogDetail.updatedAt,
+      awayLogDetail.updatedAt,
+      standingsPayload.updatedAt
     ),
   };
 }

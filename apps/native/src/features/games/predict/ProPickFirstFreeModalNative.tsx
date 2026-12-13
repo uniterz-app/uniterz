@@ -27,7 +27,7 @@ import {
 } from "../../profile/reports/reportThemeNative";
 
 const LOGO_FLAT = require("../../../../assets/brand/uniterz-logo-flat.png");
-const HERO = require("../../../assets/pro/pro-pick-hero.jpg") as ImageSourcePropType;
+const HERO = require("../../../../assets/pro/pro-pick-hero.jpg") as ImageSourcePropType;
 
 const JERSEY_SIZE = 40;
 const LOGO_W = 108;

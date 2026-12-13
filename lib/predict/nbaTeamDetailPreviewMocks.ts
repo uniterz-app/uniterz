@@ -36,6 +36,8 @@ export type NbaTeamMetricWithRank = {
 
 export type NbaTeamRecentGame = {
   dateLabel: string;
+  /** 試合開始 ms。期間の突き合わせ用。古い doc には無い */
+  startMs?: number;
   /** Firestore `games/{id}`。あればボックススコアへ遷移可 */
   gameId?: string;
   oppTeamId: string;

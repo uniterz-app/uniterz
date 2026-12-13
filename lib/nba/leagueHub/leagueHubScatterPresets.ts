@@ -661,7 +661,19 @@ export type LeagueHubTeamMetric =
   | "fgPctAllowed"
   | "fg3PctAllowed"
   | "cnsPts"
-  | "pullupPts";
+  | "pullupPts"
+  /** FORM: 終わった試合の相手の今の勝率の平均（0–1） */
+  | "scheduleSos"
+  /** FORM: 5 点差以内の勝率（0–1） */
+  | "closeWinPct"
+  /** FORM: 3IN4 の勝率（0–1） */
+  | "threeInFourWinPct"
+  /** FORM: UNITERZ 予想の勝ち数（選んだ割合の合計） */
+  | "picksExpectedWins"
+  /** FORM: その対象試合での実際の勝ち数 */
+  | "picksWins"
+  /** FORM: エース欠場時の勝率（0–1） */
+  | "aceOutWinPct";
 
 export const LEAGUE_HUB_TEAM_STRENGTH: LeagueHubScatterPreset<LeagueHubTeamMetric> = {
   id: "strength",

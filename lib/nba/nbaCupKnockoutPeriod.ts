@@ -13,15 +13,32 @@ import {
   zonedTimeToUtcMs,
 } from "@/lib/time/zonedTime";
 
-/** シーズンごとのノックアウト公式日（東部） */
+/** シーズンごとのノックアウト公式日（東部）。間のレギュラー（12/6–7・10）は入れない */
 export const NBA_CUP_KNOCKOUT_BY_SEASON: Readonly<
-  Record<string, { etStartDate: string; etEndDate: string }>
+  Record<
+    string,
+    { etStartDate: string; etEndDate: string; etGameDates: readonly string[] }
+  >
 > = {
   "2026-27": {
     etStartDate: "2026-12-04",
     etEndDate: "2026-12-11",
+    etGameDates: [
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-11",
+    ],
   },
 };
+
+/** ノックアウトの東部試合日。無い季は空 */
+export function nbaCupKnockoutEtGameDates(
+  season: string = GAME_SCHEDULE_SEASON
+): readonly string[] {
+  return NBA_CUP_KNOCKOUT_BY_SEASON[season]?.etGameDates ?? [];
+}
 
 function parseYmd(key: string): { y: number; m: number; d: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);

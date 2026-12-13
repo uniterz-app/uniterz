@@ -73,11 +73,33 @@ export type NbaTeamHeadToHeadStatRow = NbaTeamSplitStatRow & {
   oppAbbr: string;
 };
 
+/** 1 試合のチーム合計（liveStats.box の選手行を足したもの） */
+export type NbaTeamGameLogBoxTotals = {
+  fgm: number;
+  fga: number;
+  fg3m: number;
+  fg3a: number;
+  ftm: number;
+  fta: number;
+  reb: number;
+  oreb: number;
+  ast: number;
+  stl: number;
+  blk: number;
+  tov: number;
+  pf: number;
+};
+
 export type NbaTeamGameLogDetailGame = NbaTeamRecentGame & {
+  startMs?: number;
   /** 前日（米国東部）にも試合があった連戦 2 日目 */
   b2b?: boolean;
   /** 東部暦日で 4 日のうち 3 試合目（3in4。B2B と重なることがある） */
   threeInFour?: boolean;
+  /** 自チーム box 合計。無い試合は省略 */
+  box?: NbaTeamGameLogBoxTotals;
+  /** 相手 box 合計 */
+  oppBox?: NbaTeamGameLogBoxTotals;
 };
 
 export type NbaTeamGameLogDetail = {
@@ -94,21 +116,7 @@ export type NbaTeamGameLogDetail = {
 
 type RawGame = Record<string, unknown> & { id?: string };
 
-type BoxTotals = {
-  fgm: number;
-  fga: number;
-  fg3m: number;
-  fg3a: number;
-  ftm: number;
-  fta: number;
-  reb: number;
-  oreb: number;
-  ast: number;
-  stl: number;
-  blk: number;
-  tov: number;
-  pf: number;
-};
+type BoxTotals = NbaTeamGameLogBoxTotals;
 
 type Acc = {
   wins: number;
@@ -482,6 +490,7 @@ export function buildTeamGameLogDetailsFromGames(input: {
       s.self.games.push({
         dateLabel: formatDateLabel(g.startMs),
         ...(g.id ? { gameId: g.id } : null),
+        startMs: g.startMs,
         oppTeamId: s.oppId,
         oppAbbr: TEAM_SHORT[s.oppId] ?? s.oppId,
         home: s.isHome,
@@ -492,6 +501,7 @@ export function buildTeamGameLogDetailsFromGames(input: {
         conferenceGame: selfConf != null && selfConf === oppConf,
         ...(b2b ? { b2b: true } : null),
         ...(threeInFour ? { threeInFour: true } : null),
+        ...(box && oppBox ? { box, oppBox } : null),
       });
     }
 

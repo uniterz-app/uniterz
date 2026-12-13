@@ -27,11 +27,20 @@ export type ProInsightGateCopy = {
   cta: string;
   /** Native: 無料トライアル誘導のボタン文言 */
   trialCta: string;
+  trialKicker: string;
+  disclaimer: string;
   /** ゲート下に出す実画面サンプルの見出し */
   exampleLabel: string;
   /** ゲート下に出すこの試合の伏せ字カードの見出し */
   lockedCardLabel: string;
   proMemberAria: string;
+  firstFreeKicker: string;
+  firstFreeTitle: string;
+  firstFreeBody: string;
+  firstFreeAskTitle: string;
+  firstFreeAskBody: string;
+  firstFreeDeck: string;
+  firstFreeLater: string;
 };
 
 /** Pro Insight はプレシーズンを生成しない（ingest の isProInsightEligibleNbaGame と同じ判定） */

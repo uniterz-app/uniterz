@@ -105,6 +105,16 @@ export function periodRankingUnitMaxRank(
     : 0;
 }
 
+export function plannedMonthlyRankingUnitsIfFull(): number {
+  const sumUnits = (table: readonly number[]) =>
+    table.reduce((sum, units) => sum + units, 0);
+  return (
+    sumUnits(MONTHLY_OVERALL_BY_RANK) +
+    PERIOD_RANKING_UNIT_DEPARTMENT_METRICS.length *
+      sumUnits(MONTHLY_DEPARTMENT_BY_RANK)
+  );
+}
+
 export function unitsForPeriodRankingRank(
   period: PeriodRankingUnitPeriod,
   metric: PeriodRankingUnitMetric,

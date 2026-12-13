@@ -32,6 +32,61 @@ export type NbaConfirmedTrade = {
 
 export const NBA_CONFIRMED_TRADES_2026_27: readonly NbaConfirmedTrade[] = [
   {
+    id: "2026-12-porter-bkn-nop",
+    day: "2026-12-12",
+    time: "02:45",
+    playerId: null,
+    playerName: "Michael Porter Jr.",
+    fromTeamAbbr: "BKN",
+    toTeamAbbr: "NOP",
+    summaryJa:
+      "Pelicans が Nets から Porter と Terance Mann を獲得。Nets は Trey Murphy III と Jordan Poole。指名は 2027年ニックス1巡目（1〜16位保護）、2029年のサンズ／ロケッツ／マーベリックスでいちばん悪い1巡目、2027年レイカーズ2巡目、2028年ネッツ2巡目。",
+    sourceLabel: "Brooklyn Nets 公式",
+    sourceUrl:
+      "https://www.nba.com/nets/news/brooklyn-nets-acquire-trey-murphy-iii-and-jordan-poole",
+  },
+  {
+    id: "2026-12-mann-bkn-nop",
+    day: "2026-12-12",
+    time: "02:45",
+    playerId: null,
+    playerName: "Terance Mann",
+    fromTeamAbbr: "BKN",
+    toTeamAbbr: "NOP",
+    summaryJa:
+      "Porter と同じ取引。Pelicans が Mann を獲得。対価の選手は Murphy と Poole、指名は上記のとおり。",
+    sourceLabel: "Brooklyn Nets 公式",
+    sourceUrl:
+      "https://www.nba.com/nets/news/brooklyn-nets-acquire-trey-murphy-iii-and-jordan-poole",
+  },
+  {
+    id: "2026-12-murphy-nop-bkn",
+    day: "2026-12-12",
+    time: "02:45",
+    playerId: null,
+    playerName: "Trey Murphy III",
+    fromTeamAbbr: "NOP",
+    toTeamAbbr: "BKN",
+    summaryJa:
+      "Nets が Pelicans から Murphy を獲得。同じ取引で Jordan Poole もネッツへ。",
+    sourceLabel: "Brooklyn Nets 公式",
+    sourceUrl:
+      "https://www.nba.com/nets/news/brooklyn-nets-acquire-trey-murphy-iii-and-jordan-poole",
+  },
+  {
+    id: "2026-12-poole-nop-bkn",
+    day: "2026-12-12",
+    time: "02:45",
+    playerId: null,
+    playerName: "Jordan Poole",
+    fromTeamAbbr: "NOP",
+    toTeamAbbr: "BKN",
+    summaryJa: "Murphy と同じ取引。Nets が Poole を獲得。",
+    sourceLabel: "Brooklyn Nets 公式",
+    sourceUrl:
+      "https://www.nba.com/nets/news/brooklyn-nets-acquire-trey-murphy-iii-and-jordan-poole",
+  },
+  {
     id: "2026-12-murray-nop-phx",
     day: "2026-12-04",
     time: "05:38",

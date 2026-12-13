@@ -48,6 +48,8 @@ export type NbaTeamDetailApiPayload = {
   gameLog: NbaTeamGameLogSlice | null;
   /** 全試合・スプリット平均・H2H 平均（ingest 前の季は null）。ポジション別失点は `positionDefense` 側だけに載せる */
   gameLogDetail: Omit<NbaTeamGameLogDetail, "positionDefense"> | null;
+  /** 直近 10 試合の、試合前の相手勝率の平均 */
+  last10OppWinPct?: number | null;
   /** ポジション別失点（スタッツ表示シーズン。box の無い季は null） */
   positionDefense: (NbaTeamPositionDefense & { season: string }) | null;
   standingsRow: NbaConferenceStandingsRow | null;

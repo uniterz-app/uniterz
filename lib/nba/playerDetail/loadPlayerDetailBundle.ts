@@ -2,8 +2,13 @@
  * プレイヤー詳細の寄せ読み（Firestore のみ）。
  * 公開 API /api/nba/player-detail が使う。
  */
-import type { Firestore } from "firebase-admin/firestore";
-import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";
+import type { Firestore, DocumentReference } from "firebase-admin/firestore";
+import { CURRENT_NBA_SEASON_KEY, nbaLeagueStatsSeasonKeys } from "@/lib/rankings/nbaSeason";
+import { nbaGameDocIdFromBdlId } from "@/lib/nba/bdl/mapBdlGameToNbaGameDoc";
+import { formatCareerSeasonLabel } from "@/lib/predict/nbaPlayerDetailPreviewMocks";
+import type { NbaPlayerGameLog, NbaPlayerCareerSeasonRow } from "@/lib/predict/nbaPlayerDetailPreviewMocks";
+import type { NbaPlayerLeaderMetricId } from "@/lib/predict/nbaPlayerStatLeadersMocks";
+import type { NbaPlayerSeasonMetricCell } from "@/lib/nba/playerSeasonMetrics/playerSeasonMetricsTypes";
 import { resolveNbaStatsDisplaySeasonKey, resolveNbaRosterInjuryDisplaySeasonKey } from "@/lib/nba/resolveNbaStatsDisplaySeason";
 import { loadPlayerRosterHit } from "@/lib/nba/teamRosters/loadTeamRostersSnapshot";
 import { loadTeamInjury } from "@/lib/nba/teamInjuries/loadTeamInjuriesSnapshot";
@@ -274,8 +279,8 @@ export async function loadPlayerDetailBundle(
     roster,
     injury,
     contract,
-    careerSeasons,
-    gameLogs,
+    careerSeasons: careerFilled,
+    gameLogs: { ...gameLogs, gameLogs: logsWithStarters },
     shotZones,
     seasonMetrics,
     offRosterIdentity,
@@ -292,6 +297,113 @@ export async function loadPlayerDetailBundle(
       seasonMetrics.updatedAt
     ),
   };
+}
+
+function metricCell(cell: NbaPlayerSeasonMetricCell | undefined): number | null {
+  return cell && Number.isFinite(cell.value) ? cell.value : null;
+}
+
+function fillCareerOptionalFromMetrics(
+  rows: NbaPlayerCareerSeasonRow[],
+  bySeason: Map<
+    string,
+    Partial<Record<NbaPlayerLeaderMetricId, NbaPlayerSeasonMetricCell>>
+  >
+): NbaPlayerCareerSeasonRow[] {
+  if (bySeason.size === 0) return rows;
+  return rows.map((row) => {
+    const m = bySeason.get(formatCareerSeasonLabel(row.seasonStart));
+    if (!m) return row;
+    const oreb = row.oreb ?? metricCell(m.oreb);
+    const dreb = row.dreb ?? metricCell(m.dreb);
+    const pf = row.pf ?? metricCell(m.pf);
+    if (oreb == null && dreb == null && pf == null) return row;
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+    return {
+      ...row,
+      ...(oreb != null ? { oreb: round1(oreb) } : {}),
+      ...(dreb != null ? { dreb: round1(dreb) } : {}),
+      ...(pf != null ? { pf: round1(pf) } : {}),
+    };
+  });
+}
+
+async function enrichCareerOptionalStats(
+  db: Firestore,
+  playerId: string,
+  career: NbaPlayerCareerSeasonsApiPayload,
+  alreadySeason: string,
+  alreadyMetrics: Partial<Record<NbaPlayerLeaderMetricId, NbaPlayerSeasonMetricCell>>
+): Promise<NbaPlayerCareerSeasonsApiPayload> {
+  const known = nbaLeagueStatsSeasonKeys();
+  const bySeason = new Map<
+    string,
+    Partial<Record<NbaPlayerLeaderMetricId, NbaPlayerSeasonMetricCell>>
+  >();
+  if (Object.keys(alreadyMetrics).length > 0) {
+    bySeason.set(alreadySeason, alreadyMetrics);
+  }
+  const missing = new Set<string>();
+  for (const row of career.careerSeasons.regular) {
+    if (row.oreb != null && row.dreb != null && row.pf != null) continue;
+    const key = formatCareerSeasonLabel(row.seasonStart);
+    if (bySeason.has(key) || !known.includes(key)) continue;
+    missing.add(key);
+  }
+  if (missing.size > 0) {
+    const extras = await Promise.all(
+      [...missing].map((season) => loadPlayerSeasonMetricsSnapshot(db, season, playerId))
+    );
+    for (const extra of extras) {
+      if (Object.keys(extra.metrics).length > 0) bySeason.set(extra.season, extra.metrics);
+    }
+  }
+  if (bySeason.size === 0) return career;
+  return {
+    ...career,
+    careerSeasons: {
+      regular: fillCareerOptionalFromMetrics(career.careerSeasons.regular, bySeason),
+      playoffs: career.careerSeasons.playoffs,
+    },
+  };
+}
+
+async function attachStartersToPlayerGameLogs(
+  db: Firestore,
+  playerId: string,
+  logs: NbaPlayerGameLog[]
+): Promise<NbaPlayerGameLog[]> {
+  if (logs.length === 0) return logs;
+  const pid = String(playerId);
+  const refs: DocumentReference[] = [];
+  const indexByDoc = new Map<string, number[]>();
+  logs.forEach((g, i) => {
+    const n = Number(g.gameId);
+    if (!Number.isFinite(n) || n <= 0) return;
+    const id = nbaGameDocIdFromBdlId(n);
+    const list = indexByDoc.get(id);
+    if (list) {
+      list.push(i);
+      return;
+    }
+    indexByDoc.set(id, [i]);
+    refs.push(db.collection("games").doc(id));
+  });
+  if (refs.length === 0) return logs;
+  const snaps = await db.getAll(...refs, { fieldMask: ["liveStarterIds"] });
+  const next = logs.slice();
+  for (const snap of snaps) {
+    if (!snap.exists) continue;
+    const ids = snap.get("liveStarterIds");
+    if (!Array.isArray(ids) || ids.length === 0) continue;
+    const set = new Set(ids.map(String));
+    for (const i of indexByDoc.get(snap.id) ?? []) {
+      const row = next[i];
+      if (!row) continue;
+      next[i] = { ...row, starter: set.has(pid) };
+    }
+  }
+  return next;
 }
 
 function attachCuratedDeadSalary(
