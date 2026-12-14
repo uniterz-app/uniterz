@@ -19,19 +19,12 @@ import {
   type NbaPeriodRange,
   type NbaRankingPeriod,
 } from "./nbaPeriod";
-import {
-  christmasRangeForNow,
-  cupRangeForNow,
-  shouldBuildNbaChristmasRanking,
-  shouldBuildNbaCupRanking,
-} from "./nbaCupPeriod";
 import { countNbaPickupGamesSoFar } from "./countNbaPickupGamesSoFar";
 import {
   isPeriodUpsetEligible,
   winRateMinPostsFromPickupCount,
 } from "../units/periodRankingUnitRewards";
 import { userDataIsPro } from "../shared/userPlanActive";
-import { writeWeeklyScoreClimbWindows } from "./writeWeeklyScoreClimbWindows";
 
 function db() {
   return getFirestore();
@@ -150,17 +143,6 @@ function metricValue(
   return row.totalPoints;
 }
 
-function rankTieKey(
-  row: Omit<SnapshotRow, "rank" | "rankDeltaPlaces">,
-  metric: PeriodMetric,
-  period: NbaRankingPeriod
-): string {
-  if ((period === "cup" || period === "christmas") && metric === "totalPoints") {
-    return `${row.totalPoints}\t${row.totalGoalScorerHits}`;
-  }
-  return String(metricValue(row, metric));
-}
-
 export function periodSnapshotDocId(
   period: NbaRankingPeriod,
   label: string,
@@ -219,17 +201,13 @@ function resolvePrevRankBasis(
   };
 }
 
-async function buildOne(
-  range: NbaPeriodRange,
-  todayKey: string,
-  recordClimb = false
-): Promise<void> {
+async function buildOne(range: NbaPeriodRange, todayKey: string): Promise<void> {
   const firestore = db();
   let minPosts = periodMinPosts(range.period);
   /** open は固定最低投稿。standard 勝率は週間・月間とも pickup 65%（パターン B） */
   const winRateMinFallback = periodWinRateMinPosts(range.period);
   let winRateMinStandard = winRateMinFallback;
-  if (range.period !== "cup" && range.period !== "christmas") {
+  {
     const asOfKey = todayKey < range.endKey ? todayKey : range.endKey;
     const pickupSoFar = await countNbaPickupGamesSoFar({
       db: firestore,
@@ -249,35 +227,29 @@ async function buildOne(
     }
   }
   const upsetWinRateGuard = range.period === "monthly";
-  const allowedDates =
-    range.dateKeys && range.dateKeys.length > 0
-      ? new Set(range.dateKeys)
-      : null;
+
+  const statsSnap = await firestore
+    .collection("user_stats_v2_daily")
+    .where("date", ">=", range.startKey)
+    .where("date", "<=", range.endKey)
+    .get();
 
   const aggByUidStandard = new Map<string, Agg>();
   const aggByUidOpen = new Map<string, Agg>();
-  if (range.startKey <= range.endKey && (allowedDates == null || allowedDates.size > 0)) {
-    const statsSnap = await firestore
-      .collection("user_stats_v2_daily")
-      .where("date", ">=", range.startKey)
-      .where("date", "<=", range.endKey)
-      .get();
-    for (const doc of statsSnap.docs) {
-      const data = doc.data() as Record<string, unknown>;
-      const dateKey = String(data.date ?? "");
-      if (allowedDates && !allowedDates.has(dateKey)) continue;
-      const uid = uidFromDailyDocId(doc.id, dateKey);
-      if (!uid) continue;
-      const incStandard = pickNbaInc(data, "standard");
-      if (incStandard) {
-        if (!aggByUidStandard.has(uid)) aggByUidStandard.set(uid, emptyAgg());
-        addInc(aggByUidStandard.get(uid)!, incStandard);
-      }
-      const incOpen = pickNbaInc(data, "open");
-      if (incOpen) {
-        if (!aggByUidOpen.has(uid)) aggByUidOpen.set(uid, emptyAgg());
-        addInc(aggByUidOpen.get(uid)!, incOpen);
-      }
+  for (const doc of statsSnap.docs) {
+    const data = doc.data() as Record<string, unknown>;
+    const dateKey = String(data.date ?? "");
+    const uid = uidFromDailyDocId(doc.id, dateKey);
+    if (!uid) continue;
+    const incStandard = pickNbaInc(data, "standard");
+    if (incStandard) {
+      if (!aggByUidStandard.has(uid)) aggByUidStandard.set(uid, emptyAgg());
+      addInc(aggByUidStandard.get(uid)!, incStandard);
+    }
+    const incOpen = pickNbaInc(data, "open");
+    if (incOpen) {
+      if (!aggByUidOpen.has(uid)) aggByUidOpen.set(uid, emptyAgg());
+      addInc(aggByUidOpen.get(uid)!, incOpen);
     }
   }
 
@@ -384,7 +356,6 @@ async function buildOne(
     winRateMin: winRateMinStandard,
     upsetWinRateGuard,
     participantCount: standardParticipantCount,
-    recordClimb,
   });
   await writePeriodDivisionSnapshots({
     firestore,
@@ -413,8 +384,6 @@ async function writePeriodDivisionSnapshots(opts: {
   upsetWinRateGuard: boolean;
   /** その期間・部門で 1 回以上投稿した人数（最低投稿数の足切り前） */
   participantCount: number;
-  /** 今週の PICK UP スコアだけ。前日比の通過列を書く */
-  recordClimb?: boolean;
 }): Promise<void> {
   const {
     firestore,
@@ -425,17 +394,7 @@ async function writePeriodDivisionSnapshots(opts: {
     winRateMin,
     upsetWinRateGuard,
     participantCount,
-    recordClimb = false,
   } = opts;
-
-  let climbPeople: Array<{
-    uid: string;
-    name: string;
-    photo: string | null;
-    points: number;
-    rank: number;
-  }> | null = null;
-  let climbPrev: Record<string, number> | null = null;
 
   const metricRefs = PERIOD_METRICS.map((metric) =>
     firestore
@@ -464,13 +423,6 @@ async function writePeriodDivisionSnapshots(opts: {
     const sorted = [...eligible].sort((a, b) => {
       const diff = metricValue(b, metric) - metricValue(a, metric);
       if (diff !== 0) return diff;
-      if (
-        (range.period === "cup" || range.period === "christmas") &&
-        metric === "totalPoints"
-      ) {
-        const hits = b.totalGoalScorerHits - a.totalGoalScorerHits;
-        if (hits !== 0) return hits;
-      }
       if (metric === "winRate") {
         const postsDiff = b.totalPosts - a.totalPosts;
         if (postsDiff !== 0) return postsDiff;
@@ -483,19 +435,18 @@ async function writePeriodDivisionSnapshots(opts: {
       prevDateKey: null,
     };
 
-    // 同値は同順位（cup 総合は得点＋最多得点者的中）
+    // 同値は同順位
     const ranks: Record<string, number> = {};
-    let lastKey: string | null = null;
+    let lastVal: number | null = null;
     let lastRank = 0;
     const rankedRows: SnapshotRow[] = [];
     let rewardableMaxRank = 0;
     sorted.forEach((row, i) => {
-      const key = rankTieKey(row, metric, range.period);
-      const rank = lastKey != null && key === lastKey ? lastRank : i + 1;
-      lastKey = key;
+      const v = metricValue(row, metric);
+      const rank = lastVal != null && v === lastVal ? lastRank : i + 1;
+      lastVal = v;
       lastRank = rank;
       ranks[row.uid] = rank;
-      const v = metricValue(row, metric);
       if (v > 0) rewardableMaxRank = rank;
       if (rank <= RANKING_LIST_MAX_RANK) {
         const prevRank = basis.prevRanks?.[row.uid];
@@ -510,17 +461,6 @@ async function writePeriodDivisionSnapshots(opts: {
       }
     });
 
-    if (recordClimb && division === "standard" && metric === "totalPoints") {
-      climbPrev = basis.prevRanks;
-      climbPeople = sorted.map((row) => ({
-        uid: row.uid,
-        name: row.displayName,
-        photo: row.photoURL,
-        points: row.totalPoints,
-        rank: ranks[row.uid] ?? 0,
-      }));
-    }
-
     batch.set(metricRefs[metricIndex], {
       league: "nba",
       division,
@@ -528,11 +468,7 @@ async function writePeriodDivisionSnapshots(opts: {
       periodKey: periodKeyForDivision(range.period, division),
       label: range.labelKey,
       metric,
-      range: {
-        startKey: range.startKey,
-        endKey: range.endKey,
-        ...(range.dateKeys ? { dateKeys: range.dateKeys } : {}),
-      },
+      range: { startKey: range.startKey, endKey: range.endKey },
       count: sorted.length,
       participantCount,
       rows: rankedRows,
@@ -547,46 +483,6 @@ async function writePeriodDivisionSnapshots(opts: {
     });
   });
   await batch.commit();
-
-  if (recordClimb && division === "standard" && climbPeople) {
-    try {
-      await writeWeeklyScoreClimbWindows(firestore, {
-        slotKey: todayKey,
-        label: range.labelKey,
-        prevRanks: climbPrev,
-        people: climbPeople,
-      });
-    } catch (err) {
-      console.error("[writeWeeklyScoreClimbWindows] failed", err);
-    }
-  }
-}
-
-/** ノックアウト試合確定後用。週・月は触らない。 */
-export async function buildNbaCupPeriodRankingSnapshots(
-  now: Date = new Date()
-): Promise<void> {
-  const todayKey = dateKeyJST(now);
-  if (shouldBuildNbaCupRanking(now)) {
-    await buildOne(cupRangeForNow(now), todayKey);
-  }
-  if (shouldBuildNbaChristmasRanking(now)) {
-    await buildOne(christmasRangeForNow(now), todayKey);
-  }
-  if (!shouldBuildNbaCupRanking(now) && !shouldBuildNbaChristmasRanking(now)) {
-    return;
-  }
-  try {
-    const { bumpNbaRankingSnapshotGeneration } = await import(
-      "./bumpNbaRankingSnapshotGeneration"
-    );
-    await bumpNbaRankingSnapshotGeneration();
-  } catch (err) {
-    console.error(
-      "[buildNbaCupPeriodRankingSnapshots] generation bump failed",
-      err
-    );
-  }
 }
 
 /**
@@ -616,20 +512,9 @@ export async function buildNbaPeriodRankingSnapshots(
     );
   }
 
-  if (shouldBuildNbaCupRanking(now)) {
-    targets.push(cupRangeForNow(now));
-  }
-  if (shouldBuildNbaChristmasRanking(now)) {
-    targets.push(christmasRangeForNow(now));
-  }
-
   for (const range of targets) {
     try {
-      await buildOne(
-        range,
-        todayKey,
-        range.period === "weekly" && range.labelKey === weekLabel
-      );
+      await buildOne(range, todayKey);
     } catch (err) {
       console.error(
         `[buildNbaPeriodRankingSnapshots] failed ${range.period} ${range.labelKey}`,

@@ -14,7 +14,6 @@ import { rankingsTexts, type RankingsLanguage } from "./rankingsTexts";
 import {
   CyberSlantedTabBarNative,
   CyberSlantedTabNative,
-  type CyberSlantedTabThemeNative,
 } from "./CyberSlantedTabNative";
 import TutorialTargetNative from "../tutorial/TutorialTargetNative";
 
