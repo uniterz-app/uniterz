@@ -975,7 +975,7 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
             }
             onBackToPickUp={() => setNbaBoard("regular")}
           />
-        ) : category === "playoffs" ? (
+        ) : !showGroups && category === "playoffs" ? (
           <>
             <View style={styles.scheduleNoticeRow}>
               <Text

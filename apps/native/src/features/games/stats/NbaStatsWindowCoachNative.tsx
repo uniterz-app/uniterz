@@ -120,6 +120,7 @@ export default function NbaStatsWindowCoachNative({
                     }
                   : next;
               setRect(tab);
+              setOpen(true);
               return;
             }
             if (tries++ < 20) later(() => void measureTarget(), 200);

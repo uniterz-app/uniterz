@@ -59,7 +59,6 @@ import {
   pickNearestDateKey,
 } from "../../../../../lib/games/fetchNextGameDayAfter";
 import {
-  clearScheduleMyPostsAbsent,
   mergeScheduleMyPostsCache,
   missingScheduleMyPostGameIds,
   peekScheduleMyPosts,
@@ -682,6 +681,10 @@ export default function GamesHomeScreen({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const mainScrollRef = useRef<FlatList<Record<string, unknown>> | null>(null);
   const mainScrollYRef = useRef(0);
+  /** 予想後に一覧を空にしない（一度出した日は、裏の再取得で隠さない） */
+  const [gamesListRevealed, setGamesListRevealed] = useState(false);
+  /** モーダル閉鎖でスクロールが飛んだとき戻す */
+  const pinnedListScrollYRef = useRef<number | null>(null);
   const didInitPreferredLeagueRef = useRef(false);
   /**
    * リーグは実質 NBA 固定（wc は後段で寄せる）。
@@ -1843,10 +1846,12 @@ export default function GamesHomeScreen({
    * 未取得の予想を青で先塗りしない。ただしチュートリアル中やプレビュー試合、
    * 0.38s 超過では一覧を隠さない（穴が測れず案内が中央モーダルのまま固まる）。
    * Android は Firestore が遅く一覧隠しが初回遅延に直結するため、待たずに出す。
+   * 一度一覧を出したあとは隠さない（予想保存後の再取得で先頭に飛ぶのを防ぐ）。
    */
   const predictionPaintPending = Boolean(
     Platform.OS !== "android" &&
       !tutorialActive &&
+      !gamesListRevealed &&
       missingRemotePredictionIds.length > 0 &&
       !predictionWaitExpired
   );
@@ -1919,13 +1924,8 @@ export default function GamesHomeScreen({
         mergeScheduleMyPostsCache(fUser.uid, localOnlyIds, {});
       }
       try {
-        // 予想保存後の再読込では absent を捨てて差分取得
-        if (myPredictionsReloadNonce > 0) {
-          clearScheduleMyPostsAbsent(
-            fUser.uid,
-            gameIds.filter((id) => !isLocalOnlyScheduleGameId(id))
-          );
-        }
+        // 予想保存後は投稿済みを merge 済み。absent を全部捨てると
+        // 未予想試合が「不明」扱いになり iOS で一覧が空→先頭に戻る。
         const applyMap = (found: ScheduleMyPostsMap) => {
           const ids = new Set<string>();
           const postMap: Record<string, string> = {};
@@ -2075,8 +2075,21 @@ export default function GamesHomeScreen({
   }, [showInitialSkeleton]);
 
   useEffect(() => {
+    setGamesListRevealed(false);
+    pinnedListScrollYRef.current = null;
     mainScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [selectedDate, selectedLeague]);
+
+  useEffect(() => {
+    if (
+      !showInitialSkeleton &&
+      !predictionPaintPending &&
+      !error &&
+      games.length > 0
+    ) {
+      setGamesListRevealed(true);
+    }
+  }, [showInitialSkeleton, predictionPaintPending, error, games.length]);
 
   /**
    * 今日がすべて終了なら翌日へ（手動で今日に戻した直後など、窓内再フェッチなしのケース）。
@@ -2792,6 +2805,7 @@ export default function GamesHomeScreen({
           ?.teamId,
       });
       const goalScorer = payload.goalScorer ?? undefined;
+      let savedPostId = existingPostId ?? "";
       if (existingPostId) {
         await updatePredictionPostApi(existingPostId, {
           winner: payload.winner,
@@ -2801,7 +2815,7 @@ export default function GamesHomeScreen({
         });
       } else {
         try {
-          await createPredictionPostApi({
+          savedPostId = await createPredictionPostApi({
             gameId,
             winner: payload.winner,
             scoreHome: payload.score.home,
@@ -2814,6 +2828,7 @@ export default function GamesHomeScreen({
             err.code === "duplicate" &&
             err.existingPostId
           ) {
+            savedPostId = err.existingPostId;
             await updatePredictionPostApi(err.existingPostId, {
               winner: payload.winner,
               scoreHome: payload.score.home,
@@ -2824,6 +2839,26 @@ export default function GamesHomeScreen({
             throw err;
           }
         }
+      }
+
+      /** 一覧を空にしないよう、保存直後にキャッシュへ載せる */
+      if (fUser?.uid && savedPostId) {
+        mergeScheduleMyPostsCache(
+          fUser.uid,
+          [gameId],
+          {
+            [gameId]: {
+              postId: savedPostId,
+              winner: payload.winner,
+              score: {
+                home: payload.score.home,
+                away: payload.score.away,
+              },
+              comment: "",
+              goalScorer: goalScorer ?? null,
+            },
+          }
+        );
       }
 
       const currentLeague = String(selectedGame.league ?? "");
@@ -2888,6 +2923,21 @@ export default function GamesHomeScreen({
             : null;
 
       setPredictedGameIds(nextPredictedIds);
+      if (savedPostId) {
+        setMyPostIdByGameId((prev) => ({ ...prev, [gameId]: savedPostId }));
+        setMyPredictionByGameId((prev) => ({
+          ...prev,
+          [gameId]: {
+            winner: payload.winner,
+            score: {
+              home: payload.score.home,
+              away: payload.score.away,
+            },
+            comment: "",
+            goalScorer: goalScorer ?? null,
+          },
+        }));
+      }
       setMyPredictionsReloadNonce((prev) => prev + 1);
       /** ヒント途中で予想したら試合タブのヒントは済み扱い（残すと他タブのヒントが止まる） */
       if (isTutorialGamesSubstep(tutorialPhase)) {
@@ -2900,6 +2950,7 @@ export default function GamesHomeScreen({
         await AsyncStorage.removeItem(draftStorageKey(fUser.uid, gameId));
       }
 
+      pinnedListScrollYRef.current = mainScrollYRef.current;
       setWinner(null);
       setPkWinner(null);
       setScoreHome("");
@@ -2919,6 +2970,19 @@ export default function GamesHomeScreen({
         (await takeFirstPostUnitPendingNative(fUser.uid));
 
       scheduleAfterPredictModalDismissed(() => {
+        const pinnedY = pinnedListScrollYRef.current;
+        if (pinnedY != null && pinnedY > 0) {
+          requestAnimationFrame(() => {
+            mainScrollRef.current?.scrollToOffset({
+              offset: pinnedY,
+              animated: false,
+            });
+            mainScrollYRef.current = pinnedY;
+            pinnedListScrollYRef.current = null;
+          });
+        } else {
+          pinnedListScrollYRef.current = null;
+        }
         const continueAfterPostUi = () => {
           if (isEditing) {
             cyberAlert(t.updateDone, t.updateDoneOnly);

@@ -361,6 +361,7 @@ const styles = StyleSheet.create({
   scoreCluster: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
     gap: 6,
   },
   mid: {

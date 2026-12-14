@@ -1,5 +1,5 @@
 /**
- * トレード Buzz — 手で集めた 2026-11-08〜12-08 の動き（日本時間）。
+ * トレード Buzz — 手で集めた 2026-11-08〜12-14 の動き（日本時間）。
  * 確度順（rank 1 が最も確度が高い）。手更新。
  *
  * 出典の記者名・媒体は取材メモのまま。記事は二次配信（まとめ・X・転載）のものも含む。
@@ -8,7 +8,7 @@
 import type { NbaTradeBuzzItem } from "@/lib/predict/nbaTradeBuzz";
 
 /** 取材の基準時刻（JST の表示用） */
-export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-13 06:39";
+export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-14 11:23";
 
 export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
   {
@@ -331,8 +331,35 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NOP",
     confidence: "official",
     headlineJa:
-      "Porter Jr. は Pelicans へ移籍済み。Fischer は、Pelicans が評価を上げて要求を下げたと伝え、Green と Porter には長期契約の見込み。Randle と Sabonis の噂は、まだ枠組みの段階ではない。",
+      "Porter Jr. は Pelicans へ移籍済み。Murphy と Poole は日本時間 12/14 の Celtics 戦でデビュー可能、との後日談。Stein によると Randle ⇔ Sabonis 案は両チーム間でアクティブとは見られていない。",
     events: [
+      {
+        day: "2026-12-14",
+        time: "00:30",
+        kind: "report",
+        textJa:
+          "Marc Stein（The Stein Line）によると、Julius Randle と Domantas Sabonis を交換する案について、複数の関係者は「両チーム間の協議はアクティブとは見られていない」としている。正式な枠組み提案もまだ交わしていない。Kings の GM Scott Perry はニックス時代の縁で Randle に関心はあるが、Sabonis を出すならドラフト指名権を求めており、Nets 側は今のところ受け入れていない、という内容。過去24時間の大型の新規速報ではなく、既存の噂への見解。",
+        sourceLabel: "Marc Stein（The Stein Line・ClutchPoints 引用）",
+        sourceUrl: "https://clutchpoints.com/",
+      },
+      {
+        day: "2026-12-14",
+        time: null,
+        kind: "market",
+        textJa:
+          "NBC Sports などによると、12/15 からオフに契約した選手がトレード可能になる「トレードシーズン」が本格化する、という位置づけ。期限は 2027年2/11。今回の動きはその前哨戦、という見方。",
+        sourceLabel: "NBC Sports ほか",
+        sourceUrl: null,
+      },
+      {
+        day: "2026-12-14",
+        time: null,
+        kind: "report",
+        textJa:
+          "成立済みの Nets⇄Pelicans トレードの後日談。Murphy と Poole は日本時間 12/14 の Celtics 戦でデビュー可能と報じられている。新しい成立の噂ではない。",
+        sourceLabel: "Hoops Rumors",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
       {
         day: "2026-12-13",
         time: "06:39",
@@ -627,8 +654,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "SAC",
     confidence: "multi",
     headlineJa:
-      "Nets との Randle ⇔ Sabonis の噂はあるが、枠組みを話す段階ではない、という Fischer。Kings は指名権の上乗せを狙い、Nets はそれを論外としている。",
+      "Stein によると、Randle ⇔ Sabonis 案は両チーム間でアクティブとは見られていない。Perry は指名権を求めており、Nets は受け入れていない、という内容。",
     events: [
+      {
+        day: "2026-12-14",
+        time: "00:30",
+        kind: "report",
+        textJa:
+          "Marc Stein によると、Nets の Julius Randle と Kings の Domantas Sabonis を交換する案について、複数の関係者は「協議はアクティブとは見られていない」としている。正式な枠組み提案もまだない。Scott Perry は Randle に関心がある一方、Sabonis を出すならドラフト指名権を求めており、Nets は今のところ受け入れていない、と報じられている。新規の成立報道ではない。",
+        sourceLabel: "Marc Stein（The Stein Line・ClutchPoints 引用）",
+        sourceUrl: "https://clutchpoints.com/",
+      },
       {
         day: "2026-12-13",
         time: "05:12",
@@ -749,8 +785,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "WAS",
     confidence: "single",
     headlineJa:
-      "代理人のリッチ・ポールが、6270万ドルのプレーヤーオプションを辞退して FA になる意向だと各球団に伝えている、という ESPN。Wizards はまだ売り手と決めていない。",
+      "Windhorst は、噂の3チーム以外にも1〜2チームが潜んでいると発言（チーム名なし）。Hawks 行きはタイムラインが合わない、とも。ポールのオプション辞退意向報道は継続。",
     events: [
+      {
+        day: "2026-12-13",
+        time: "20:04",
+        kind: "opinion",
+        textJa:
+          "HoopsHype が再掲した内容。Brian Windhorst（ESPN）が番組 The Hoop Collective（12/10）で、Anthony Davis の市場には噂の3チーム以外にも1〜2チームが潜んでいると発言。チーム名は挙げていない。同じ流れで「ADが Hawks に行くとは思わない。タイムラインが合わない」とも話している。新規の成立報道ではない。",
+        sourceLabel: "Brian Windhorst（ESPN）・HoopsHype 再掲",
+        sourceUrl: "https://www.hoopshype.com/",
+      },
       {
         day: "2026-12-12",
         time: null,
@@ -1023,8 +1068,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "BKN",
     confidence: "official",
     headlineJa:
-      "Nets が Pelicans から獲得済み。Begley によると手続き待ちで、ボストン戦は questionable。",
+      "Nets が Pelicans から獲得済み。日本時間 12/14 の Celtics 戦でデビュー可能、との後日談。",
     events: [
+      {
+        day: "2026-12-14",
+        time: null,
+        kind: "report",
+        textJa:
+          "成立済みトレードの後日談。Murphy と Jordan Poole は日本時間 12/14 の Celtics 戦でデビュー可能と報じられている。新しい噂ではない。",
+        sourceLabel: "Hoops Rumors",
+        sourceUrl: "https://www.hoopsrumors.com/",
+      },
       {
         day: "2026-12-13",
         time: "06:39",
