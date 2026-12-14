@@ -432,7 +432,6 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   team: {
-    flex: 1,
     color: "#F8FAFC",
     fontFamily: "Oxanium_600SemiBold",
     fontSize: 13,
@@ -446,6 +445,7 @@ const styles = StyleSheet.create({
   scoreCluster: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
     gap: 6,
   },
   mid: {
