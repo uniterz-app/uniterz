@@ -1,7 +1,7 @@
 /**
  * NBA Cup ノックアウトのユーザーランキング期間。
  * 対象は東部の試合日だけ（12/6–7・10 のレギュラーは含めない）。
- * スナップショット書き込みは Next の `writeNbaCupRankingSnapshots`（CF では書かない）。
+ * functions/src/rankings/nbaCupPeriod.ts と定義を同期すること。
  */
 import { GAME_SCHEDULE_SEASON } from "@/lib/games/gameScheduleSeason";
 import {

@@ -91,7 +91,6 @@ import {
 import { FanaticsSlimBannerNative } from "../games/predict/FanaticsSponsorFormatMocksNative";
 import { RankingsPeriodLabelNavNative } from "./RankingsPeriodLabelNavNative";
 import { RankingsEventTabsNative } from "./RankingsEventTabsNative";
-import { useTrackViewNative } from "../../analytics/useTrackViewNative";
 import PeriodRankingUnitRewardsSheetNative from "./PeriodRankingUnitRewardsSheetNative";
 import {
   december2026ChristmasPrizeKindForRank,
@@ -114,6 +113,7 @@ import { RankingsDivisionTabsNative } from "./RankingsDivisionTabsNative";
 import RankingsCommunityPanelNative from "../leaderboards/RankingsCommunityPanelNative";
 import { RankingsProLeagueTeaserNative } from "./RankingsProLeagueTeaserNative";
 import RankingCommentEditorNative from "./RankingCommentEditorNative";
+import { useTrackViewNative } from "../../analytics/useTrackViewNative";
 import {
   divisionFromNbaBoard,
   type NbaRankingBoard,
@@ -173,7 +173,10 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
   );
   const wcStageForHook: WcRankingStage | null = null;
 
-  /** Regular / PRO LEAGUE は Season・Weekly・Monthly。Playoffs はラウンド別。 */
+  const showEventBoard = isNbaEventRankingBoardVisible();
+  const showCupPeriod = isNbaCupRankingTabVisible();
+  const showChristmasPeriod = isNbaChristmasRankingTabVisible();
+  /** Regular / PRO LEAGUE は Season・Weekly・Monthly。EVENT は Cup/Christmas。Playoffs はラウンド別。 */
   const showNbaPeriodTabs =
     rankingsLeague === "nba" &&
     (nbaBoard === "regular" || nbaBoard === "open");
@@ -229,6 +232,8 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
   const { user } = useNativeMyRankingUser(myUid);
   const language = user.language;
   const t = rankingsTexts(language);
+  const { climb: rankClimb, dismiss: dismissRankClimb } =
+    useWeeklyScoreClimbNative(isFocused);
 
   const rankingLeagueSource = "nba" as const;
 
@@ -243,10 +248,41 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
   }, [rankingPeriod, rankingsLeague, nbaBoard]);
 
   useEffect(() => {
+    if (nbaBoard === "event") {
+      if (!showEventBoard) {
+        setNbaBoard("regular");
+        setRankingPeriod("weekly");
+        return;
+      }
+      if (!isEventRankingPeriod(rankingPeriod)) {
+        setRankingPeriod(defaultNbaEventRankingPeriod() ?? "cup");
+        return;
+      }
+      if (rankingPeriod === "cup" && !showCupPeriod && showChristmasPeriod) {
+        setRankingPeriod("christmas");
+        return;
+      }
+      if (rankingPeriod === "christmas" && !showChristmasPeriod && showCupPeriod) {
+        setRankingPeriod("cup");
+      }
+      return;
+    }
+    /** Regular / PRO LEAGUE に cup/christmas を残さない（イベントはサイドメニュー専用） */
+    if (isEventRankingPeriod(rankingPeriod)) {
+      setRankingPeriod("weekly");
+      return;
+    }
     if (!showNbaPeriodTabs && rankingPeriod !== "season") {
       setRankingPeriod("season");
     }
-  }, [showNbaPeriodTabs, rankingPeriod]);
+  }, [
+    showNbaPeriodTabs,
+    rankingPeriod,
+    nbaBoard,
+    showEventBoard,
+    showCupPeriod,
+    showChristmasPeriod,
+  ]);
 
   useEffect(() => {
     if (!showEventsMenu && nbaBoard === "events") {
@@ -270,6 +306,20 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
         ? { title: "Rankings: Playoffs", path: "rankings/playoffs" }
         : nbaBoard === "events"
           ? { title: "Rankings: Events", path: "rankings/events" }
+        : nbaBoard === "open"
+          ? openProLocked
+            ? { title: "Rankings: PRO LEAGUE (Locked)", path: "rankings/pro-league-locked" }
+            : { title: "Rankings: PRO LEAGUE", path: "rankings/pro-league" }
+          : { title: "Rankings: PICK UP", path: "rankings/pick-up" };
+  useTrackViewNative(analyticsView.title, analyticsView.path);
+
+  const analyticsView =
+    category === "bracket"
+      ? { title: "Rankings: Bracket", path: "rankings/bracket" }
+      : nbaBoard === "playoffs"
+        ? { title: "Rankings: Playoffs", path: "rankings/playoffs" }
+        : nbaBoard === "event"
+          ? { title: "Rankings: EVENT", path: "rankings/event" }
         : nbaBoard === "open"
           ? openProLocked
             ? { title: "Rankings: PRO LEAGUE (Locked)", path: "rankings/pro-league-locked" }
@@ -764,7 +814,13 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
           ? t.periodSeason
           : rankingPeriod === "weekly"
             ? t.periodWeekly
-            : t.periodMonthly
+            : rankingPeriod === "monthly"
+              ? t.periodMonthly
+              : rankingPeriod === "cup"
+                ? t.periodCup
+                : rankingPeriod === "christmas"
+                  ? t.periodChristmas
+                  : t.periodMonthly
       );
     }
     if (usePeriodBoard && !showEventsBoard && periodBulk.activeLabel) {
@@ -878,6 +934,9 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
               period={rankingPeriod}
               onChange={setRankingPeriod}
               language={language}
+              mode={nbaBoard === "event" ? "event" : "regular"}
+              showCup={showCupPeriod}
+              showChristmas={showChristmasPeriod}
               tabTheme={
                 nbaBoard === "open" ? PRO_LEAGUE_TAB_THEME : undefined
               }

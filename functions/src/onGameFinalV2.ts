@@ -81,9 +81,10 @@ async function claimSettlementStep(
   });
 }
 
+/** 起動は `gameFinalTriggers/{gameId}`。`games/{id}` のライブ書き込みでは起こさない */
 export const onGameFinalV2 = onDocumentWritten(
   {
-    document: "games/{gameId}",
+    document: "gameFinalTriggers/{gameId}",
     region: "asia-northeast1",
     /** 投稿数が多い試合でヒープ不足（signal 6）になりやすいため明示 */
     memory: "1GiB",
@@ -91,14 +92,16 @@ export const onGameFinalV2 = onDocumentWritten(
   },
   async (event) => {
     const firestore = db();
-    const before = event.data?.before?.data();
-    const after = event.data?.after?.data();
-    if (!after) return;
+    if (!event.data?.after?.exists) return;
 
     const gameId = event.params.gameId;
+    const gameSnap = await firestore.doc(`games/${gameId}`).get();
+    if (!gameSnap.exists) return;
+    const after = gameSnap.data();
+    if (!after?.final) return;
 
-    const becameFinal = !before?.final && !!after?.final;
-    if (!becameFinal) return;
+    /** トリガーが来た = 精算してよい（posts の settledAt / claim で冪等） */
+    const becameFinal = true;
 
     /* ===== ① context 取得 ===== */
     const ctx = await fetchGameContext({
@@ -341,11 +344,6 @@ export const onGameFinalV2 = onDocumentWritten(
         updatedAtMillis: Date.now(),
       },
       ...(topScorerMarket ? { topScorerMarket } : {}),
-      "game.status": "final",
-      "game.finalScore": {
-        home: game.homeScore,
-        away: game.awayScore,
-      },
       resultComputedAtV2: FieldValue.serverTimestamp(),
     };
 
@@ -374,6 +372,33 @@ export const onGameFinalV2 = onDocumentWritten(
     await firestore.doc(`games/${gameId}`).set(gamePatch, { merge: true });
 
     await revalidateDailyScoreLeaders(gameId);
+
+    if (
+      becameFinal &&
+      String(game.league ?? "").toLowerCase() === "nba"
+    ) {
+      try {
+        const played =
+          game.playedAt && typeof game.playedAt.toDate === "function"
+            ? game.playedAt.toDate()
+            : null;
+        if (played) {
+          const { dateKeyET } = await import("./rankings/nbaPeriod");
+          const { isNbaChristmasEtDate, isNbaCupKnockoutEtDate } = await import(
+            "./rankings/nbaCupPeriod"
+          );
+          const day = dateKeyET(played);
+          if (isNbaCupKnockoutEtDate(day) || isNbaChristmasEtDate(day)) {
+            const { buildNbaCupPeriodRankingSnapshots } = await import(
+              "./rankings/buildNbaPeriodRankingSnapshots"
+            );
+            await buildNbaCupPeriodRankingSnapshots();
+          }
+        }
+      } catch (err) {
+        console.error("[onGameFinalV2] cup ranking snapshot failed", err);
+      }
+    }
 
     if (becameFinal && (await claimSettlementStep(firestore, gameId, "finalPush"))) {
       try {
