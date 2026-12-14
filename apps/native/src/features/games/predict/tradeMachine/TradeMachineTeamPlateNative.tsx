@@ -23,7 +23,7 @@ import Svg, {
 import { getTradeMachineTeamMock } from "../../../../../../../lib/predict/nbaTradeMachinePreviewMocks";
 import { useBottomTabBarInsets } from "../../../../navigation/useBottomTabBarInsets";
 import { tradeMachineJersey } from "./tradeMachineColors";
-import { TRADE_METRIC_FONT, TRADE_TAB_FONT } from "./tradeMachineFonts";
+import { TRADE_TAB_FONT } from "./tradeMachineFonts";
 
 const STROKE = 1.25;
 const INSET = STROKE / 2;
@@ -91,7 +91,6 @@ type TeamPaint = {
   /** 非選択の周囲。面よりさらに暗い溝 */
   well: string;
   ink: string;
-  line: string;
 };
 
 function labelInk(hex: string): string {
@@ -114,8 +113,6 @@ function teamPaint(teamId: string): TeamPaint {
   const cap = mixHex(base, "#000000", lum < 0.07 ? 0.62 : 0.86);
   const capMid = mixHex(base, "#000000", lum < 0.07 ? 0.74 : 0.94);
   const well = mixHex(base, "#000000", lum < 0.07 ? 0.82 : 0.96);
-  const line =
-    lum < 0.07 ? "#F3F5F8" : mixHex(jersey, "#FFFFFF", lum > 0.7 ? 0.08 : 0.42);
   return {
     lit,
     top,
@@ -127,7 +124,6 @@ function teamPaint(teamId: string): TeamPaint {
     capMid,
     well,
     ink: labelInk(mixHex(top, mid, 0.45)),
-    line,
   };
 }
 
@@ -139,7 +135,11 @@ type Props = {
   teamIds: readonly string[];
   selectedTeamId: string;
   onSelectTeam: (teamId: string) => void;
-  selectedCount?: number;
+  /**
+   * 下端の余白。省略時はタブバー分。
+   * 親が判定バーをタブの上に置くときは 0 にする。
+   */
+  bottomReserve?: number;
   children: ReactNode;
 };
 
@@ -401,7 +401,7 @@ export default function TradeMachineTeamPlateNative({
   teamIds,
   selectedTeamId,
   onSelectTeam,
-  selectedCount = 0,
+  bottomReserve,
   children,
 }: Props) {
   const paintKey = teamIds.join("|");
@@ -415,6 +415,7 @@ export default function TradeMachineTeamPlateNative({
   }, [paintKey]);
   const selectedPaint = paints.get(selectedTeamId) ?? teamPaint(selectedTeamId);
   const { bottomContentReserveY } = useBottomTabBarInsets();
+  const padBottom = bottomReserve ?? bottomContentReserveY;
   const reduceMotion = useReducedMotion() === true;
   const motionMs = reduceMotion ? 0 : SWITCH_MS;
   const selectedIndex = Math.max(0, teamIds.indexOf(selectedTeamId));
@@ -450,7 +451,7 @@ export default function TradeMachineTeamPlateNative({
       : null;
 
   return (
-    <View style={[styles.root, { paddingBottom: bottomContentReserveY }]}>
+    <View style={[styles.root, { paddingBottom: padBottom }]}>
       <View
         style={styles.plateWrap}
         onLayout={(e) => {
@@ -704,15 +705,6 @@ export default function TradeMachineTeamPlateNative({
             })
           : null}
 
-        {selectedCount > 0 ? (
-          <Text
-            style={[styles.count, { color: selectedPaint.line }]}
-            pointerEvents="none"
-          >
-            {selectedCount}
-          </Text>
-        ) : null}
-
         <View style={styles.plateBody} pointerEvents="box-none">
           {children}
         </View>
@@ -745,15 +737,6 @@ const styles = StyleSheet.create({
     fontFamily: TRADE_TAB_FONT,
     fontSize: 22,
     letterSpacing: 1.6,
-  },
-  count: {
-    position: "absolute",
-    zIndex: 3,
-    right: 14,
-    top: 8,
-    fontFamily: TRADE_METRIC_FONT,
-    fontSize: 12,
-    letterSpacing: 0.4,
   },
   plateBody: {
     flex: 1,

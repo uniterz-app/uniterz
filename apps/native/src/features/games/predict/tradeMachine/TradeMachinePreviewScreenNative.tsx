@@ -12,9 +12,12 @@ import {
   type ReactNode,
 } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MobilePageShell from "../../../profile/mobileScreens/MobilePageShell";
 import { useBottomTabBarInsets } from "../../../../navigation/useBottomTabBarInsets";
+import {
+  buildNbaTradeMachineSummary,
+  type NbaTradeMachineSummary,
+} from "../../../../../../../lib/predict/nbaTradeMachineSummary";
 import { getUniterzApiBaseUrl } from "../../submitPredictionApi";
 import { fetchTeamDetailBundle } from "../../../../../../../lib/nba/teamDetail/fetchTeamDetailClient";
 import {
@@ -32,6 +35,7 @@ import {
   getTradeMachineTeamMock,
   setTradeMachineLiveTeams,
   tradeMachineCapLinesMock,
+  tradeMachineTeamSalaryForMatch,
   tradeMachineVerdictMock,
   type NbaTradeMachineCapLinesMock,
   type NbaTradeMachineCashLeg,
@@ -41,21 +45,42 @@ import {
 } from "../../../../../../../lib/predict/nbaTradeMachinePreviewMocks";
 import type { NbaTradeMachineFrontOfficeAction } from "../../../../../../../lib/predict/nbaTradeMachineFrontOffice";
 import {
-  tradeMachineCashLimit,
+  tradeMachineCanUseExistingTpe,
+  tradeMachineCashRemaining,
   tradeMachineCreatedTpe,
 } from "../../../../../../../lib/predict/nbaTradeMachineRules";
 import { CURRENT_NBA_SEASON_KEY } from "../../../../../../../lib/rankings/nbaSeason";
 import TradeMachineBackdropNative from "./TradeMachineBackdropNative";
 import TradeMachineBoardNative from "./TradeMachineBoardNative";
 import TradeMachineBuzzListNative from "./TradeMachineBuzzListNative";
+import TradeMachineConfirmSheetNative from "./TradeMachineConfirmSheetNative";
 import TradeMachineFrontOfficeNative from "./TradeMachineFrontOfficeNative";
 import TradeMachinePlayerPickerNative from "./TradeMachinePlayerPickerNative";
 import TradeMachineTeamPickerNative from "./TradeMachineTeamPickerNative";
-import TradeMachineVerdictBarNative from "./TradeMachineVerdictBarNative";
+import TradeMachineVerdictBarNative, {
+  TRADE_MACHINE_VERDICT_DOCK_H,
+} from "./TradeMachineVerdictBarNative";
 import { fetchTradeMachineBuzzListNative } from "./fetchTradeMachineLiveKitNative";
+import {
+  EMPTY_TRADE_MACHINE_LEDGER_MAPS,
+  fetchTradeMachineLedgerNative,
+  type TradeMachineLedgerMaps,
+} from "./fetchTradeMachineLedgerNative";
 
 type Props = {
   onClose: () => void;
+  /** Buzz の「マシン」タブ。見出しは親が持つ */
+  embedded?: boolean;
+  /**
+   * チーム選択・選手・FRONT OFFICE を開いているとき true を返す。
+   * 親画面の戻るが先に呼ぶ。
+   */
+  onRegisterBack?: (handler: (() => boolean) | null) => void;
+  /**
+   * 選手選択など一段深い画面にいるとき。
+   * 親は Buzz タブなどを隠す。
+   */
+  onDepthChange?: (depth: null | { title: string }) => void;
 };
 
 type PickerState =
@@ -86,14 +111,40 @@ function pruneOutgoingPlayers(
   const next: Record<string, NbaTradeMachineOutgoingPlayer[]> = {};
   for (const [fromId, rows] of Object.entries(prev)) {
     if (!aliveSet.has(fromId)) continue;
-    const kept = rows.filter((r) => {
-      // 台に乗ったまま送り先未定は残す
-      if (!r.toTeamId) return true;
-      return aliveSet.has(r.toTeamId) && r.toTeamId !== fromId;
+    // 送り先が台から外れたら選手は残し、未定に戻す（相手差し替えで消えない）
+    next[fromId] = rows.map((r) => {
+      if (!r.toTeamId) return r;
+      if (aliveSet.has(r.toTeamId) && r.toTeamId !== fromId) return r;
+      return { ...r, toTeamId: "" };
     });
-    next[fromId] = kept;
   }
   return next;
+}
+
+/**
+ * マーケットで選んだ基準選手が outgoing から欠けていたら戻す。
+ * 相手チーム操作・prune のあとに基準選手が消えるのを防ぐ。
+ */
+function ensureBuzzPickedOutgoing(
+  prev: Record<string, NbaTradeMachineOutgoingPlayer[]>,
+  buzzPickedByTeam: Readonly<Record<string, string>>,
+  alive: readonly string[]
+): Record<string, NbaTradeMachineOutgoingPlayer[]> {
+  let next = prev;
+  let changed = false;
+  for (const [teamId, playerId] of Object.entries(buzzPickedByTeam)) {
+    if (!playerId || !alive.includes(teamId)) continue;
+    const rows = next[teamId] ?? [];
+    if (rows.some((r) => r.playerId === playerId)) continue;
+    if (!changed) {
+      next = { ...prev };
+      changed = true;
+    }
+    const partners = alive.filter((id) => id !== teamId);
+    const toTeamId = partners.length === 1 ? partners[0]! : "";
+    next[teamId] = [...rows, { playerId, toTeamId }];
+  }
+  return changed ? next : prev;
 }
 
 /** 送り先未定の出す行を、唯一の相手チームへ自動で付ける */
@@ -132,9 +183,13 @@ function pruneOutgoingPicks(
   return next;
 }
 
-export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
+export default function TradeMachinePreviewScreenNative({
+  onClose,
+  embedded = false,
+  onRegisterBack,
+  onDepthChange,
+}: Props) {
   const { bottomContentReserveY } = useBottomTabBarInsets();
-  const insets = useSafeAreaInsets();
   const [slots, setSlots] = useState<(string | null)[]>([null, null]);
   const [outgoingByTeam, setOutgoingByTeam] = useState<
     Record<string, NbaTradeMachineOutgoingPlayer[]>
@@ -145,6 +200,13 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
   const [cashByTeam, setCashByTeam] = useState<
     Record<string, NbaTradeMachineCashLeg>
   >({});
+  /** MORE で上書きした既存 TPE（キーがあるチームだけ台帳より優先） */
+  const [existingTpeOverrideByTeam, setExistingTpeOverrideByTeam] = useState<
+    Record<string, number>
+  >({});
+  const [ledgerMaps, setLedgerMaps] = useState<TradeMachineLedgerMaps>(
+    EMPTY_TRADE_MACHINE_LEDGER_MAPS
+  );
   const [frontOfficeByTeam, setFrontOfficeByTeam] = useState<
     Record<string, NbaTradeMachineFrontOfficeAction[]>
   >({});
@@ -152,8 +214,16 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
   const [picker, setPicker] = useState<PickerState>(null);
   /** TRADE ページで開いているチーム（null = ボード）。ページ遷移版 */
   const [tradeTeamId, setTradeTeamId] = useState<string | null>(null);
-  const [yearsOpen, setYearsOpen] = useState(false);
   const [verdictOpen, setVerdictOpen] = useState(false);
+  /** null = 閉 / pending = 確認中 / done = 確定済みの内容表示 */
+  const [confirmPhase, setConfirmPhase] = useState<null | "pending" | "done">(
+    null
+  );
+  const [confirmSummary, setConfirmSummary] =
+    useState<NbaTradeMachineSummary | null>(null);
+  const [confirmVerdictTitle, setConfirmVerdictTitle] = useState("");
+  const [confirmVerdictDetail, setConfirmVerdictDetail] = useState("");
+  const [confirmPassed, setConfirmPassed] = useState(true);
   const [cap, setCap] = useState<NbaTradeMachineCapLinesMock>(() =>
     tradeMachineCapLinesMock()
   );
@@ -213,8 +283,13 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
     (async () => {
       setBuzzLoading(true);
       setBuzzError(null);
-      const result = await fetchTradeMachineBuzzListNative();
+      const [result, ledger] = await Promise.all([
+        fetchTradeMachineBuzzListNative(),
+        fetchTradeMachineLedgerNative(),
+      ]);
       if (cancelled) return;
+      if (ledger.ok) setLedgerMaps(ledger.maps);
+      else setLedgerMaps(EMPTY_TRADE_MACHINE_LEDGER_MAPS);
       if (!result.ok) {
         setBuzzRows([]);
         setBuzzAsOf(null);
@@ -233,6 +308,17 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
       setTradeMachineLiveTeams(null);
     };
   }, [publishLiveTeams]);
+
+  /** 判定用: MORE 上書きがあれば1本、なければ台帳の複数本 */
+  const existingTpesForVerdict = useMemo(() => {
+    const out: Record<string, number[]> = {
+      ...ledgerMaps.existingTpesByTeam,
+    };
+    for (const [teamId, amount] of Object.entries(existingTpeOverrideByTeam)) {
+      out[teamId] = amount > 0 ? [amount] : [];
+    }
+    return out;
+  }, [ledgerMaps.existingTpesByTeam, existingTpeOverrideByTeam]);
 
   const teamIds = useMemo(
     () => slots.filter((id): id is string => !!id),
@@ -259,9 +345,27 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
         sides,
         cap,
         cashByTeam,
+        existingTpesByTeam: existingTpesForVerdict,
+        cashSentByTeam: ledgerMaps.cashSentByTeam,
+        cashReceivedByTeam: ledgerMaps.cashReceivedByTeam,
+        hardCapByTeam: ledgerMaps.hardCapByTeam,
+        frontOfficeByTeam,
         signAndTrade,
       }),
-    [teamIds, outgoingByTeam, pickOutByTeam, sides, cap, cashByTeam, signAndTrade]
+    [
+      teamIds,
+      outgoingByTeam,
+      pickOutByTeam,
+      sides,
+      cap,
+      cashByTeam,
+      existingTpesForVerdict,
+      ledgerMaps.cashSentByTeam,
+      ledgerMaps.cashReceivedByTeam,
+      ledgerMaps.hardCapByTeam,
+      frontOfficeByTeam,
+      signAndTrade,
+    ]
   );
 
   const takenTeamIds = teamIds;
@@ -296,6 +400,7 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
         };
       }
       next = assignPendingOutgoing(next, alive);
+      next = ensureBuzzPickedOutgoing(next, buzzPickedByTeam, alive);
       return next;
     });
     setPickOutByTeam((prev) => {
@@ -314,6 +419,24 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
       return next;
     });
     setFrontOfficeByTeam((prev) => {
+      const next = { ...prev };
+      if (previousId && previousId !== teamId) delete next[previousId];
+      const aliveSet = new Set(alive);
+      for (const id of Object.keys(next)) {
+        if (!aliveSet.has(id)) delete next[id];
+      }
+      return next;
+    });
+    setCashByTeam((prev) => {
+      const next = { ...prev };
+      if (previousId && previousId !== teamId) delete next[previousId];
+      const aliveSet = new Set(alive);
+      for (const id of Object.keys(next)) {
+        if (!aliveSet.has(id)) delete next[id];
+      }
+      return next;
+    });
+    setExistingTpeOverrideByTeam((prev) => {
       const next = { ...prev };
       if (previousId && previousId !== teamId) delete next[previousId];
       const aliveSet = new Set(alive);
@@ -347,7 +470,9 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
     setOutgoingByTeam((prev) => {
       const without = { ...prev };
       if (old) delete without[old];
-      return pruneOutgoingPlayers(without, remaining);
+      let next = pruneOutgoingPlayers(without, remaining);
+      next = ensureBuzzPickedOutgoing(next, buzzPickedByTeam, remaining);
+      return assignPendingOutgoing(next, remaining);
     });
     setPickOutByTeam((prev) => {
       const without = { ...prev };
@@ -355,6 +480,18 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
       return pruneOutgoingPicks(without, remaining);
     });
     setFrontOfficeByTeam((prev) => {
+      if (!old) return prev;
+      const without = { ...prev };
+      delete without[old];
+      return without;
+    });
+    setCashByTeam((prev) => {
+      if (!old) return prev;
+      const without = { ...prev };
+      delete without[old];
+      return without;
+    });
+    setExistingTpeOverrideByTeam((prev) => {
       if (!old) return prev;
       const without = { ...prev };
       delete without[old];
@@ -377,21 +514,26 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
   }
 
   /**
-   * 噂選手タップ: そのチームを基準で台に乗せる。
-   * 相手未定のあいだは選手を出せないので、出すリストには載せない。
-   * 二人目を押すと基準チームが入れ替わる。
+   * 噂選手タップ: その選手を基準（先頭）にして TRADE に載せる。
+   * 二人目を押したら一人目は外し、台もそのチーム基準に入れ替える。
    */
   function pickBuzzPlayer(row: NbaTradeMachineBuzzPlayerRow) {
     const teamId = row.teamId;
     void ensureLiveTeam(teamId);
+    const playerId = row.playerId?.trim() || null;
 
-    setSlots([teamId, null]);
-    setBuzzPickedByTeam(
-      row.playerId ? { [teamId]: row.playerId } : {}
+    const nextSlots: (string | null)[] = [teamId, null];
+    setSlots(nextSlots);
+    setBuzzPickedByTeam(playerId ? { [teamId]: playerId } : {});
+    setOutgoingByTeam(
+      playerId
+        ? { [teamId]: [{ playerId, toTeamId: "" }] }
+        : { [teamId]: [] }
     );
-    setOutgoingByTeam({ [teamId]: [] });
     setPickOutByTeam({ [teamId]: [] });
     setFrontOfficeByTeam({});
+    setCashByTeam({});
+    setExistingTpeOverrideByTeam({});
     setTradeTeamId(null);
   }
 
@@ -405,8 +547,20 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
   const basePlayerId = baseTeamId
     ? buzzPickedByTeam[baseTeamId] ?? null
     : null;
-  /** 台にチームが乗ったら NOW ON MARKET ごと消す（空に戻したら再表示） */
-  const showBuzzRail = teamIds.length === 0;
+  /** 選んだ選手をレール先頭へ */
+  const buzzRowsOrdered = useMemo(() => {
+    if (!baseTeamId) return buzzRows;
+    const idx = buzzRows.findIndex((r) => {
+      if (r.teamId !== baseTeamId) return false;
+      if (basePlayerId) return r.playerId === basePlayerId;
+      return !r.playerId;
+    });
+    if (idx <= 0) return buzzRows;
+    const picked = buzzRows[idx]!;
+    return [picked, ...buzzRows.slice(0, idx), ...buzzRows.slice(idx + 1)];
+  }, [buzzRows, baseTeamId, basePlayerId]);
+  /** 相手チームが入ったら NOW ON MARKET は消す（基準選手の選定用） */
+  const showBuzzRail = teamIds.length < 2;
   // 全30チーム（東→西）。タップでスロットへ入れる
   const marketTeamIds = useMemo((): string[] => {
     return [...NBA_EAST_TEAM_IDS, ...NBA_WEST_TEAM_IDS];
@@ -418,6 +572,13 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
 
   function closeTradePage() {
     setTradeTeamId(null);
+    // TRADE から戻るときにマーケット基準選手が欠けていたら戻す
+    setOutgoingByTeam((prev) =>
+      assignPendingOutgoing(
+        ensureBuzzPickedOutgoing(prev, buzzPickedByTeam, teamIds),
+        teamIds
+      )
+    );
   }
 
   /** 噂に出ているチームを空スロットへ（既に居るなら TRADE を開く） */
@@ -440,7 +601,11 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
       setSlots([...slots, teamId]);
       setOutgoingByTeam((prev) =>
         assignPendingOutgoing(
-          { ...prev, [teamId]: prev[teamId] ?? [] },
+          ensureBuzzPickedOutgoing(
+            { ...prev, [teamId]: prev[teamId] ?? [] },
+            buzzPickedByTeam,
+            alive
+          ),
           alive
         )
       );
@@ -451,39 +616,61 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
     }
   }
 
+  function clearBuzzPickIfNeeded(fromTeamId: string, playerId: string) {
+    if (buzzPickedByTeam[fromTeamId] !== playerId) return;
+    setBuzzPickedByTeam((prev) => {
+      if (prev[fromTeamId] !== playerId) return prev;
+      const next = { ...prev };
+      delete next[fromTeamId];
+      return next;
+    });
+  }
+
   function toggleOutgoing(
     fromTeamId: string,
     playerId: string,
     toTeamId: string
   ) {
+    const cur = outgoingByTeam[fromTeamId] ?? [];
+    const existing = cur.find((r) => r.playerId === playerId);
+    const removing = !!existing && existing.toTeamId === toTeamId;
+    if (removing) clearBuzzPickIfNeeded(fromTeamId, playerId);
     setOutgoingByTeam((prev) => {
-      const cur = prev[fromTeamId] ?? [];
-      const idx = cur.findIndex((r) => r.playerId === playerId);
+      const list = prev[fromTeamId] ?? [];
+      const idx = list.findIndex((r) => r.playerId === playerId);
       if (idx >= 0) {
-        const existing = cur[idx]!;
-        if (existing.toTeamId === toTeamId) {
+        const row = list[idx]!;
+        if (row.toTeamId === toTeamId) {
           return {
             ...prev,
-            [fromTeamId]: cur.filter((r) => r.playerId !== playerId),
+            [fromTeamId]: list.filter((r) => r.playerId !== playerId),
           };
         }
-        const next = [...cur];
+        const next = [...list];
         next[idx] = { playerId, toTeamId };
         return { ...prev, [fromTeamId]: next };
       }
       return {
         ...prev,
-        [fromTeamId]: [...cur, { playerId, toTeamId }],
+        [fromTeamId]: [...list, { playerId, toTeamId }],
       };
     });
   }
 
   function removeOutgoing(fromTeamId: string, playerId: string) {
+    clearBuzzPickIfNeeded(fromTeamId, playerId);
     setOutgoingByTeam((prev) => ({
       ...prev,
       [fromTeamId]: (prev[fromTeamId] ?? []).filter(
         (r) => r.playerId !== playerId
       ),
+    }));
+  }
+
+  function removePickOut(fromTeamId: string, pickId: string) {
+    setPickOutByTeam((prev) => ({
+      ...prev,
+      [fromTeamId]: (prev[fromTeamId] ?? []).filter((r) => r.pickId !== pickId),
     }));
   }
 
@@ -516,6 +703,14 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
     body: ReactNode,
     subtitle?: string
   ) {
+    if (embedded) {
+      return (
+        <View style={styles.flex}>
+          <TradeMachineBackdropNative />
+          {body}
+        </View>
+      );
+    }
     return (
       <View style={styles.flex}>
         <TradeMachineBackdropNative />
@@ -534,6 +729,51 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
     );
   }
 
+  const popInner = useCallback((): boolean => {
+    if (picker?.kind === "team") {
+      if (picker.returnToTradeTeamId) {
+        setTradeTeamId(picker.returnToTradeTeamId);
+      }
+      setPicker(null);
+      return true;
+    }
+    if (picker?.kind === "frontOffice") {
+      if (picker.returnToTrade) setTradeTeamId(picker.teamId);
+      setPicker(null);
+      return true;
+    }
+    if (tradeTeamId) {
+      setTradeTeamId(null);
+      return true;
+    }
+    return false;
+  }, [picker, tradeTeamId]);
+
+  useEffect(() => {
+    if (!embedded || !onRegisterBack) return;
+    onRegisterBack(popInner);
+    return () => onRegisterBack(null);
+  }, [embedded, onRegisterBack, popInner]);
+
+  useEffect(() => {
+    if (!embedded || !onDepthChange) return;
+    if (picker?.kind === "team") {
+      onDepthChange({ title: "チーム選択" });
+      return () => onDepthChange(null);
+    }
+    if (picker?.kind === "frontOffice") {
+      onDepthChange({ title: "FRONT OFFICE" });
+      return () => onDepthChange(null);
+    }
+    if (tradeTeamId) {
+      const abbr = getTradeMachineTeamMock(tradeTeamId)?.abbr ?? "TRADE";
+      onDepthChange({ title: `${abbr} TRADE` });
+      return () => onDepthChange(null);
+    }
+    onDepthChange(null);
+    return () => onDepthChange(null);
+  }, [embedded, onDepthChange, picker, tradeTeamId]);
+
   // early return より前にフックを置く（チーム選択画面でも同じ本数）
   const canAddDest =
     slots.length < MAX_TEAMS || slots.some((id) => id == null);
@@ -548,6 +788,9 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
         partnerTeamIds={partners}
         outgoing={outgoingByTeam[tradeTeamId] ?? []}
         pickOut={pickOutByTeam[tradeTeamId] ?? []}
+        plateBottomReserve={
+          TRADE_MACHINE_VERDICT_DOCK_H + bottomContentReserveY + 8
+        }
         seasonKey={cap.seasonKey}
         frontOfficePlayerIds={(frontOfficeByTeam[tradeTeamId] ?? []).map(
           (a) => a.playerId
@@ -591,6 +834,7 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
           });
         }}
         onSetFrontOfficeAction={(action) => {
+          clearBuzzPickIfNeeded(tradeTeamId, action.playerId);
           setFrontOfficeByTeam((prev) => {
             const rows = (prev[tradeTeamId] ?? []).filter(
               (r) => r.playerId !== action.playerId
@@ -625,10 +869,16 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
           });
         }}
         onCancel={closeTradePage}
-        cashLimit={tradeMachineCashLimit(cap.seasonKey)}
+        cashLimit={tradeMachineCashRemaining({
+          seasonKey: cap.seasonKey,
+          alreadyUsedUsd: ledgerMaps.cashSentByTeam[tradeTeamId] ?? 0,
+        })}
         cashBlocked={
-          (getTradeMachineTeamMock(tradeTeamId)?.totalSalary ?? 0) >=
-          cap.secondApron
+          tradeMachineTeamSalaryForMatch({
+            teamId: tradeTeamId,
+            cap,
+            frontOfficeByTeam,
+          }) >= cap.secondApron
         }
         cash={cashByTeam[tradeTeamId] ?? null}
         onSetCash={(leg) => {
@@ -639,11 +889,39 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
             return next;
           });
         }}
+        existingTpe={
+          existingTpeOverrideByTeam[tradeTeamId] ??
+          ledgerMaps.existingTpeSumByTeam[tradeTeamId] ??
+          0
+        }
+        existingTpeFromLedger={
+          !(tradeTeamId in existingTpeOverrideByTeam) &&
+          (ledgerMaps.existingTpeSumByTeam[tradeTeamId] ?? 0) > 0
+        }
+        existingTpeBlocked={
+          !tradeMachineCanUseExistingTpe({
+            teamSalary: tradeMachineTeamSalaryForMatch({
+              teamId: tradeTeamId,
+              cap,
+              frontOfficeByTeam,
+            }),
+            cap,
+          })
+        }
+        onSetExistingTpe={(amount) => {
+          setExistingTpeOverrideByTeam((prev) => ({
+            ...prev,
+            [tradeTeamId]: Math.max(0, Math.round(amount)),
+          }));
+        }}
         signAndTrade={signAndTrade}
         onToggleSignAndTrade={() => setSignAndTrade((v) => !v)}
         createdTpe={tradeMachineCreatedTpe({
-          teamSalary:
-            getTradeMachineTeamMock(tradeTeamId)?.totalSalary ?? 0,
+          teamSalary: tradeMachineTeamSalaryForMatch({
+            teamId: tradeTeamId,
+            cap,
+            frontOfficeByTeam,
+          }),
           outgoing:
             sides.find((s) => s.teamId === tradeTeamId)?.outgoing ?? 0,
           incoming:
@@ -662,35 +940,131 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
     canAddDest,
     slots,
     cashByTeam,
+    existingTpeOverrideByTeam,
+    ledgerMaps,
     signAndTrade,
     sides,
+    buzzPickedByTeam,
+    bottomContentReserveY,
   ]);
+  const tradeSummary = useMemo(
+    () =>
+      buildNbaTradeMachineSummary({
+        teamIds,
+        outgoingByTeam,
+        pickOutByTeam,
+        cashByTeam,
+        frontOfficeByTeam,
+        sides,
+      }),
+    [
+      teamIds,
+      outgoingByTeam,
+      pickOutByTeam,
+      cashByTeam,
+      frontOfficeByTeam,
+      sides,
+    ]
+  );
+
+  const openConfirmTrade = useCallback(() => {
+    const reviewable =
+      verdict.kind === "pass" || verdict.kind.startsWith("fail_");
+    if (!reviewable) return;
+    setVerdictOpen(false);
+    setConfirmSummary(tradeSummary);
+    setConfirmVerdictTitle(verdict.title);
+    setConfirmVerdictDetail(verdict.detail);
+    setConfirmPassed(verdict.kind === "pass");
+    setConfirmPhase("pending");
+  }, [tradeSummary, verdict.detail, verdict.kind, verdict.title]);
+
+  const lockConfirmTrade = useCallback(() => {
+    setConfirmPhase("done");
+  }, []);
+
+  const finishConfirmTrade = useCallback(() => {
+    setConfirmPhase(null);
+    setConfirmSummary(null);
+    setConfirmVerdictTitle("");
+    setConfirmVerdictDetail("");
+    setConfirmPassed(true);
+    setTradeTeamId(null);
+    setPicker(null);
+    setVerdictOpen(false);
+  }, []);
+
+  /** 出すものが出たら下端に成立／不可（empty は案内だけなので隠す） */
+  const showVerdict = verdict.kind !== "empty";
+  /**
+   * 確定はボード画面だけ。
+   * 成立でも不可でも、中身と理由をシートで見る。案内だけのときは出さない。
+   */
+  const canConfirmTrade =
+    !picker &&
+    (verdict.kind === "pass" || verdict.kind.startsWith("fail_"));
+  const verdictBar = showVerdict ? (
+    <TradeMachineVerdictBarNative
+      verdict={verdict}
+      bottomInset={bottomContentReserveY}
+      detailOpen={verdictOpen}
+      onOpenDetail={() => setVerdictOpen(true)}
+      onCloseDetail={() => setVerdictOpen(false)}
+      onConfirmTrade={canConfirmTrade ? openConfirmTrade : undefined}
+    />
+  ) : null;
+
+  const confirmSheet = (
+    <TradeMachineConfirmSheetNative
+      visible={confirmPhase != null}
+      summary={confirmSummary}
+      verdictTitle={confirmVerdictTitle || verdict.title}
+      verdictDetail={confirmVerdictDetail || verdict.detail}
+      passed={confirmPhase == null ? verdict.kind === "pass" : confirmPassed}
+      cap={cap}
+      pending={confirmPhase !== "done"}
+      onClose={() => {
+        setConfirmPhase(null);
+        setConfirmSummary(null);
+        setConfirmVerdictTitle("");
+        setConfirmVerdictDetail("");
+        setConfirmPassed(true);
+      }}
+      onConfirm={lockConfirmTrade}
+      onDone={finishConfirmTrade}
+    />
+  );
 
   if (picker?.kind === "team") {
-    return frame(
-      "チーム選択（DEV）",
-      () => {
-        if (picker.returnToTradeTeamId) {
-          openTradePage(picker.returnToTradeTeamId);
-        }
-        setPicker(null);
-      },
-      <TradeMachineTeamPickerNative
-        takenTeamIds={takenTeamIds}
-        onPick={(teamId) =>
-          setTeamAtSlot(picker.slotIndex, teamId, {
-            returnToTradeTeamId: picker.returnToTradeTeamId,
-            assignPlayerId: picker.assignPlayerId,
-            assignPickId: picker.assignPickId,
-          })
-        }
-        onCancel={() => {
-          if (picker.returnToTradeTeamId) {
-            openTradePage(picker.returnToTradeTeamId);
-          }
-          setPicker(null);
-        }}
-      />
+    return (
+      <>
+        {frame(
+          "チーム選択（DEV）",
+          () => {
+            if (picker.returnToTradeTeamId) {
+              openTradePage(picker.returnToTradeTeamId);
+            }
+            setPicker(null);
+          },
+          <TradeMachineTeamPickerNative
+            takenTeamIds={takenTeamIds}
+            onPick={(teamId) =>
+              setTeamAtSlot(picker.slotIndex, teamId, {
+                returnToTradeTeamId: picker.returnToTradeTeamId,
+                assignPlayerId: picker.assignPlayerId,
+                assignPickId: picker.assignPickId,
+              })
+            }
+            onCancel={() => {
+              if (picker.returnToTradeTeamId) {
+                openTradePage(picker.returnToTradeTeamId);
+              }
+              setPicker(null);
+            }}
+          />
+        )}
+        {confirmSheet}
+      </>
     );
   }
 
@@ -701,80 +1075,103 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
       }
       setPicker(null);
     };
-    return frame(
-      "FRONT OFFICE（DEV）",
-      closeFrontOffice,
-      <TradeMachineFrontOfficeNative
-        teamId={picker.teamId}
-        seasonKey={cap.seasonKey}
-        initialPlayerId={picker.playerId ?? null}
-        actions={frontOfficeByTeam[picker.teamId] ?? []}
-        onSetAction={(action) => {
-          setFrontOfficeByTeam((prev) => {
-            const rows = (prev[picker.teamId] ?? []).filter(
-              (r) => r.playerId !== action.playerId
-            );
-            return {
-              ...prev,
-              [picker.teamId]: [...rows, action],
-            };
-          });
-          // TRADE に出していたら外す
-          setOutgoingByTeam((prev) => {
-            const rows = prev[picker.teamId] ?? [];
-            if (!rows.some((r) => r.playerId === action.playerId)) return prev;
-            return {
-              ...prev,
-              [picker.teamId]: rows.filter(
-                (r) => r.playerId !== action.playerId
-              ),
-            };
-          });
-        }}
-        onRemoveAction={(playerId) => {
-          setFrontOfficeByTeam((prev) => {
-            const rows = (prev[picker.teamId] ?? []).filter(
-              (r) => r.playerId !== playerId
-            );
-            if (rows.length === 0) {
-              const next = { ...prev };
-              delete next[picker.teamId];
-              return next;
-            }
-            return { ...prev, [picker.teamId]: rows };
-          });
-        }}
-        onCancel={closeFrontOffice}
-      />
+    return (
+      <>
+        {frame(
+          "FRONT OFFICE（DEV）",
+          closeFrontOffice,
+          <TradeMachineFrontOfficeNative
+            teamId={picker.teamId}
+            seasonKey={cap.seasonKey}
+            initialPlayerId={picker.playerId ?? null}
+            actions={frontOfficeByTeam[picker.teamId] ?? []}
+            onSetAction={(action) => {
+              clearBuzzPickIfNeeded(picker.teamId, action.playerId);
+              setFrontOfficeByTeam((prev) => {
+                const rows = (prev[picker.teamId] ?? []).filter(
+                  (r) => r.playerId !== action.playerId
+                );
+                return {
+                  ...prev,
+                  [picker.teamId]: [...rows, action],
+                };
+              });
+              // TRADE に出していたら外す
+              setOutgoingByTeam((prev) => {
+                const rows = prev[picker.teamId] ?? [];
+                if (!rows.some((r) => r.playerId === action.playerId)) return prev;
+                return {
+                  ...prev,
+                  [picker.teamId]: rows.filter(
+                    (r) => r.playerId !== action.playerId
+                  ),
+                };
+              });
+            }}
+            onRemoveAction={(playerId) => {
+              setFrontOfficeByTeam((prev) => {
+                const rows = (prev[picker.teamId] ?? []).filter(
+                  (r) => r.playerId !== playerId
+                );
+                if (rows.length === 0) {
+                  const next = { ...prev };
+                  delete next[picker.teamId];
+                  return next;
+                }
+                return { ...prev, [picker.teamId]: rows };
+              });
+            }}
+            onCancel={closeFrontOffice}
+          />
+        )}
+        {confirmSheet}
+      </>
     );
   }
 
   if (tradeTeamId && tradePage) {
     const tradeAbbr =
       getTradeMachineTeamMock(tradeTeamId)?.abbr ?? "TRADE";
-    return frame(`${tradeAbbr} TRADE`, closeTradePage, tradePage);
+    return (
+      <>
+        {frame(
+          `${tradeAbbr} TRADE`,
+          closeTradePage,
+          <View style={styles.column}>
+            <View style={styles.main}>{tradePage}</View>
+            {verdictBar}
+          </View>
+        )}
+        {confirmSheet}
+      </>
+    );
   }
 
-  const showVerdict = verdict.kind !== "empty";
   const boardEmpty = teamIds.length === 0;
 
-  return frame(
+  return (
+    <>
+      {frame(
     "トレードマシン（DEV）",
     onClose,
-    <View style={styles.flex}>
+    <View style={styles.column}>
       <ScrollView
+        style={styles.main}
         contentContainerStyle={[
           styles.pad,
           boardEmpty ? styles.padFill : null,
           {
-            paddingBottom: bottomContentReserveY + (showVerdict ? 64 : 16),
+            paddingBottom:
+              (showVerdict ? TRADE_MACHINE_VERDICT_DOCK_H : 0) +
+              bottomContentReserveY +
+              16,
           },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         {showBuzzRail ? (
           <TradeMachineBuzzListNative
-            rows={buzzRows}
+            rows={buzzRowsOrdered}
             asOfJst={buzzAsOf}
             loading={buzzLoading}
             error={buzzError}
@@ -789,14 +1186,14 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
           pickOutByTeam={pickOutByTeam}
           sides={sides}
           cap={cap}
-          yearsOpen={yearsOpen}
-          onToggleYears={() => setYearsOpen((v) => !v)}
           onAddTeam={addTeamSlot}
           canAddTeam={teamIds.length >= 1 && teamIds.length < MAX_TEAMS}
           onOpenTeamPicker={(slotIndex) =>
             setPicker({ kind: "team", slotIndex })
           }
           onOpenTrade={openTradePage}
+          onRemovePlayer={removeOutgoing}
+          onRemovePick={removePickOut}
           onClearTeam={clearTeam}
           marketTeamIds={marketTeamIds}
           onPickMarketTeam={pickMarketTeam}
@@ -805,22 +1202,19 @@ export default function TradeMachinePreviewScreenNative({ onClose }: Props) {
           onExample={() => {}}
         />
       </ScrollView>
-      {showVerdict ? (
-        <TradeMachineVerdictBarNative
-          verdict={verdict}
-          bottomInset={Math.max(bottomContentReserveY, insets.bottom, 8)}
-          detailOpen={verdictOpen}
-          onOpenDetail={() => setVerdictOpen(true)}
-          onCloseDetail={() => setVerdictOpen(false)}
-        />
-      ) : null}
+      {verdictBar}
     </View>,
     TRADE_MACHINE_HOW_TO.body
+      )}
+      {confirmSheet}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, minHeight: 0 },
+  column: { flex: 1, minHeight: 0, position: "relative" },
+  main: { flex: 1, minHeight: 0 },
   pad: { paddingHorizontal: 12, paddingTop: 8, gap: 12 },
   padFill: { flexGrow: 1 },
 });

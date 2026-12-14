@@ -10,14 +10,25 @@ import {
   type NbaTopScorerPick,
 } from "../../../../../lib/nba/topScorer";
 import { useNbaTopScorerCandidates } from "../../../../../lib/nba/useNbaTopScorerCandidates";
+import { useNbaMatchupInjuryReport } from "../../../../../lib/nba/predict/useNbaMatchupInjuryReport";
+import {
+  injuryStatusByPlayerId,
+  injuryStatusTone,
+} from "../../../../../lib/predict/nbaInjuryReport";
 import { getTeamRosterMarkColor } from "../../../../../lib/team-colors";
 import { batchPredictWinnerFromScores } from "../../../../../lib/predict/batchPredict";
 import type { MarginPickBucket, MarginPickSide } from "../../../../../lib/predict/marginPickCounts";
 import { useNativeLanguage } from "../../i18n/NativeLanguageProvider";
+import {
+  CyberSlantedTabBarNative,
+  CyberSlantedTabNative,
+  CYBER_TAB_CYAN,
+} from "../rankings/CyberSlantedTabNative";
 import { toNativeGamesLanguage } from "./gamesI18n";
 import { MATCH_CARD_DISPLAY_FONT, MATCH_CARD_METRIC_FONT } from "./matchCardTypography";
 import NbaTopScorerPickerNative from "./predict/NbaTopScorerPickerNative";
 import PredictScoreQuickFillNative from "./PredictScoreQuickFillNative";
+import { getUniterzApiBaseUrl } from "./submitPredictionApi";
 
 const TOP_BOTH_TEAMS = 4;
 const WIN_SCORE = "#F5C518";

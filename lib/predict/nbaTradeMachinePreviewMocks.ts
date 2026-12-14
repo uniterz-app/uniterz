@@ -12,9 +12,13 @@ import type { NbaApronStatus } from "@/lib/predict/nbaTeamDetailPreviewMocks";
 import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";
 import { TEAM_SHORT } from "@/lib/team-short";
 import { formatSalaryUsd } from "@/lib/predict/nbaPlayerDetailPreviewMocks";
+import type { NbaTradeMachineHardCap } from "@/lib/predict/nbaTradeMachineLedger";
 import {
+  tradeMachineAbsorbIncoming,
   tradeMachineCashLimit,
-  tradeMachineMaxIncoming,
+  tradeMachineCashRemaining,
+  tradeMachineCanUseExistingTpe,
+  tradeMachineHardCapLine,
 } from "@/lib/predict/nbaTradeMachineRules";
 import {
   tradeMachineFrontOfficeActiveRemoved,
@@ -34,7 +38,27 @@ export type NbaTradeMachinePlayerMock = {
   yearsRemaining: number;
   /** 今季・来季・再来季の cap hit（無い年は 0） */
   yearHits: readonly [number, number, number];
+  /** 今季出場試合数（ロスター。無いときは 0） */
+  gp: number;
+  /** 今季平均得点（ロスター。無いときは 0） */
+  ppg: number;
 };
+
+/** ボード／一覧用。例: `42G · 26.1 PPG` */
+export function tradeMachinePlayerSeasonStatLabel(
+  player: Pick<NbaTradeMachinePlayerMock, "gp" | "ppg">
+): string | null {
+  const gp = Math.max(0, Math.round(player.gp));
+  const ppg = Number.isFinite(player.ppg) ? player.ppg : 0;
+  if (gp <= 0 && !(ppg > 0)) return null;
+  const parts: string[] = [];
+  if (gp > 0) parts.push(`${gp}G`);
+  if (ppg > 0) {
+    const n = Math.round(ppg * 10) / 10;
+    parts.push(`${Number.isInteger(n) ? String(n) : n.toFixed(1)} PPG`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
 
 export type NbaTradeMachineDraftPickMock = {
   pickId: string;
@@ -102,7 +126,9 @@ function p(
   capHit: number,
   yearsRemaining: number,
   y1 = 0,
-  y2 = 0
+  y2 = 0,
+  gp = 0,
+  ppg = 0
 ): NbaTradeMachinePlayerMock {
   return {
     playerId,
@@ -113,6 +139,8 @@ function p(
     capHit,
     yearsRemaining,
     yearHits: [capHit, y1, y2],
+    gp,
+    ppg,
   };
 }
 
@@ -526,10 +554,14 @@ function teamHasOutgoingAssets(params: {
   >;
 }): boolean {
   const { teamId, outgoingByTeam, pickOutByTeam } = params;
-  return (
-    (outgoingByTeam[teamId] ?? []).length > 0 ||
-    (pickOutByTeam[teamId] ?? []).length > 0
+  // 送り先が決まっていない行はトレード資産に数えない
+  const players = (outgoingByTeam[teamId] ?? []).some(
+    (r) => !!r.toTeamId && r.toTeamId !== teamId
   );
+  const picks = (pickOutByTeam[teamId] ?? []).some(
+    (r) => !!r.toTeamId && r.toTeamId !== teamId
+  );
+  return players || picks;
 }
 
 /**
@@ -627,7 +659,30 @@ export type NbaTradeMachineCashLeg = {
   amount: number;
 };
 
-/** 下端バー用の判定（年俸マッチ・Stepien・現金・サイン＆トレード） */
+/** FRONT OFFICE 反映後の取引前年俸（マッチ判定用） */
+export function tradeMachineTeamSalaryForMatch(params: {
+  teamId: string;
+  cap: NbaTradeMachineCapLinesMock;
+  frontOfficeByTeam?: Readonly<
+    Record<string, readonly NbaTradeMachineFrontOfficeAction[]>
+  >;
+}): number {
+  const team = getTradeMachineTeamMock(params.teamId);
+  if (!team) return 0;
+  const fo = params.frontOfficeByTeam?.[params.teamId] ?? [];
+  const removed = tradeMachineFrontOfficeActiveRemoved({
+    actions: fo,
+    players: team.players,
+  });
+  const dead = tradeMachineFrontOfficeDeadThisSeason({
+    actions: fo,
+    players: team.players,
+    seasonKey: params.cap.seasonKey,
+  });
+  return team.totalSalary - removed + dead;
+}
+
+/** 下端バー用の判定（年俸マッチ・既存 TPE・Stepien・現金・サイン＆トレード） */
 export function tradeMachineVerdictMock(params: {
   teamIds: readonly string[];
   outgoingByTeam: Readonly<
@@ -640,6 +695,19 @@ export function tradeMachineVerdictMock(params: {
   cap: NbaTradeMachineCapLinesMock;
   /** チームが出す現金。キャップには入らない */
   cashByTeam?: Readonly<Record<string, NbaTradeMachineCashLeg>>;
+  /** チームごとの既存トレード例外残高（USD）。1 本だけの手入力 */
+  existingTpeByTeam?: Readonly<Record<string, number>>;
+  /** チームごとの既存 TPE 額一覧（台帳）。あれば手入力より優先して複数本扱う */
+  existingTpesByTeam?: Readonly<Record<string, readonly number[]>>;
+  /** 今季すでに送った現金 */
+  cashSentByTeam?: Readonly<Record<string, number>>;
+  /** 今季すでに受け取った現金 */
+  cashReceivedByTeam?: Readonly<Record<string, number>>;
+  /** ハードキャップ */
+  hardCapByTeam?: Readonly<Record<string, NbaTradeMachineHardCap>>;
+  frontOfficeByTeam?: Readonly<
+    Record<string, readonly NbaTradeMachineFrontOfficeAction[]>
+  >;
   /** 受ける側を第2エプロンで止める */
   signAndTrade?: boolean;
 }): NbaTradeMachineVerdictMock {
@@ -650,6 +718,12 @@ export function tradeMachineVerdictMock(params: {
     cap,
     pickOutByTeam = {},
     cashByTeam = {},
+    existingTpeByTeam = {},
+    existingTpesByTeam = {},
+    cashSentByTeam = {},
+    cashReceivedByTeam = {},
+    hardCapByTeam = {},
+    frontOfficeByTeam = {},
     signAndTrade = false,
   } = params;
   const filled = teamIds.filter(Boolean);
@@ -712,7 +786,7 @@ export function tradeMachineVerdictMock(params: {
     }
   }
 
-  const cashLimit = tradeMachineCashLimit(cap.seasonKey);
+  const seasonCashLimit = tradeMachineCashLimit(cap.seasonKey);
   for (const id of filled) {
     const leg = cashByTeam[id];
     if (!leg || leg.amount <= 0) continue;
@@ -725,14 +799,35 @@ export function tradeMachineVerdictMock(params: {
         detail: `${abbr}の現金は、このトレードに入っている相手へ出してください。`,
       };
     }
-    if (leg.amount > cashLimit) {
+    const sendRemain = tradeMachineCashRemaining({
+      seasonKey: cap.seasonKey,
+      alreadyUsedUsd: cashSentByTeam[id] ?? 0,
+    });
+    if (leg.amount > sendRemain + 1) {
       return {
         kind: "fail_cash",
         title: "現金が上限を超えている",
-        detail: `${abbr}の現金は今季 ${formatSalaryUsd(cashLimit)} までです。送った分と受け取った分は別枠で、今季すでに使った額は見ていません。`,
+        detail: `${abbr}の送れる現金は残り ${formatSalaryUsd(sendRemain)}（今季上限 ${formatSalaryUsd(seasonCashLimit)}）です。`,
       };
     }
-    if ((team?.totalSalary ?? 0) >= cap.secondApron) {
+    const recvRemain = tradeMachineCashRemaining({
+      seasonKey: cap.seasonKey,
+      alreadyUsedUsd: cashReceivedByTeam[leg.toTeamId] ?? 0,
+    });
+    if (leg.amount > recvRemain + 1) {
+      const toAbbr = getTradeMachineTeamMock(leg.toTeamId)?.abbr ?? "相手";
+      return {
+        kind: "fail_cash",
+        title: "受け取り現金が上限を超えている",
+        detail: `${toAbbr}の受け取れる現金は残り ${formatSalaryUsd(recvRemain)} です。`,
+      };
+    }
+    const salaryForCash = tradeMachineTeamSalaryForMatch({
+      teamId: id,
+      cap,
+      frontOfficeByTeam,
+    });
+    if (salaryForCash >= cap.secondApron) {
       return {
         kind: "fail_cash",
         title: "第2エプロンは現金を出せない",
@@ -753,31 +848,71 @@ export function tradeMachineVerdictMock(params: {
     if (side.incoming <= 0) continue;
     const team = getTradeMachineTeamMock(side.teamId);
     if (!team) continue;
+    const foIds = new Set(
+      (frontOfficeByTeam[side.teamId] ?? []).map((a) => a.playerId)
+    );
     const salaries = (outgoingByTeam[side.teamId] ?? [])
-      .map((row) => team.players.find((pl) => pl.playerId === row.playerId)?.capHit ?? 0)
+      .filter((row) => !!row.toTeamId && row.toTeamId !== side.teamId)
+      .filter((row) => !foIds.has(row.playerId))
+      .map(
+        (row) =>
+          team.players.find((pl) => pl.playerId === row.playerId)?.capHit ?? 0
+      )
       .filter((n) => n > 0);
-    const match = tradeMachineMaxIncoming({
-      teamSalary: team.totalSalary,
+    const incomingHits = tradeMachineIncomingAssets({
+      teamId: side.teamId,
+      teamIds: filled,
+      outgoingByTeam,
+      pickOutByTeam,
+    }).players.map((row) => row.player.capHit);
+    const teamSalary = tradeMachineTeamSalaryForMatch({
+      teamId: side.teamId,
+      cap,
+      frontOfficeByTeam,
+    });
+    const ledgerTpes = existingTpesByTeam[side.teamId];
+    const manualTpe = Math.max(
+      0,
+      Math.round(existingTpeByTeam[side.teamId] ?? 0)
+    );
+    const absorb = tradeMachineAbsorbIncoming({
+      teamSalary,
       outgoingSalaries: salaries,
+      incomingSalaries: incomingHits,
+      existingTpes:
+        ledgerTpes && ledgerTpes.length > 0
+          ? ledgerTpes
+          : manualTpe > 0
+            ? [manualTpe]
+            : [],
       cap,
     });
-    if (side.incoming > match.limit + 1) {
+    if (!absorb.ok) {
       return {
         kind: "fail_match",
         title: "受け取れる年俸を超えている",
-        detail: `${team.abbr}は${match.rule}。受け取れるのは ${formatSalaryUsd(match.limit)} までで、いま ${formatSalaryUsd(side.incoming)} 入っています。`,
+        detail: `${team.abbr}：${absorb.detail}`,
       };
     }
     const largest = salaries.length > 0 ? Math.max(...salaries) : 0;
     if (
       salaries.length >= 2 &&
       side.incoming > largest &&
-      (team.totalSalary >= cap.secondApron || side.postTotal > cap.secondApron)
+      (teamSalary >= cap.secondApron || side.postTotal > cap.secondApron)
     ) {
       return {
         kind: "fail_apron",
         title: "年俸をまとめられない",
         detail: `${team.abbr}は第2エプロンに関わるので、複数の年俸を足して1本の大きな年俸は受け取れません。`,
+      };
+    }
+    const hardCap = hardCapByTeam[side.teamId] ?? "none";
+    const hardLine = tradeMachineHardCapLine({ hardCap, cap });
+    if (hardLine != null && side.postTotal > hardLine + 1) {
+      return {
+        kind: "fail_apron",
+        title: "ハードキャップを超える",
+        detail: `${team.abbr}は${hardCap === "first_apron" ? "第1" : "第2"}エプロンのハードキャップなので、取引後は ${formatSalaryUsd(hardLine)} 以下にする必要があります。`,
       };
     }
     if (
@@ -794,12 +929,32 @@ export function tradeMachineVerdictMock(params: {
   }
 
   const anySalary = sides.some((s) => s.outgoing > 0 || s.incoming > 0);
+  const anyPick = filled.some((id) =>
+    (pickOutByTeam[id] ?? []).some(
+      (r) => !!r.toTeamId && r.toTeamId !== id && filled.includes(r.toTeamId)
+    )
+  );
+  const anyCash = filled.some((id) => {
+    const leg = cashByTeam[id];
+    return !!leg && leg.amount > 0 && filled.includes(leg.toTeamId);
+  });
+
+  // 送り先付きの選手・指名権・現金が無いのに通さない
+  if (!anySalary && !anyPick && !anyCash) {
+    return {
+      kind: "empty",
+      title: "SELECT PLAYER で出すものを選ぶ",
+      detail:
+        "各チームの SELECT PLAYER から選手・指名権を選び、送り先を決めてから判定します。",
+    };
+  }
+
   if (!anySalary) {
     return {
       kind: "pass",
       title: "指名権の交換は通る",
       detail:
-        "選手の年俸移動はありません。連続する2年で1巡が残るかだけ見ています。",
+        "選手の年俸のやり取りはなく、指名権の交換は通ります。確定で中身を確認できます。",
     };
   }
 
@@ -807,7 +962,7 @@ export function tradeMachineVerdictMock(params: {
     kind: "pass",
     title: "年俸は収まる",
     detail:
-      "キャップ下は空き、第1エプロン未満は拡大トレード例外、第1エプロン以上は出す額の100%、第2エプロンは1人分の100%で見ています。既存のトレード例外残高は入っていません。",
+      "各チームが受け取れる年俸の範囲に収まっています。確定で中身を確認できます。",
   };
 }
 
@@ -821,8 +976,8 @@ export const TRADE_MACHINE_CAP_HELP = {
 export const TRADE_MACHINE_HOW_TO = {
   title: "使い方",
   body: [
-    "① NOW ON MARKET の選手を押すと、そのチームが基準で台に乗ります。別の選手を押すと基準が入れ替わります。",
-    "② 下のチーム箱を押しても台に追加できます。1チーム入ると一覧は畳まれ、点線枠の＋で相手を足します。",
+    "① NOW ON MARKET の選手を押すと、その選手が TRADE に載り基準になります。別の選手を押すと一人目は外れて、押した選手が上（基準）になります。",
+    "② 下のチーム箱を押しても台に追加できます。点線枠の＋で相手を足します。",
     "③ SELECT PLAYER で選手を押すとメニューが重なって出ます。相手がいれば送り先、いなくても Waive / Stretch / Buyout が使えます。",
     "④ 下の判定バーで成立・不可の理由を確認。キャップ／エプロンの？は各チーム枠内にあります。",
   ].join("\n\n"),

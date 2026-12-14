@@ -1,8 +1,8 @@
 /**
  * トレードマシン縦ボード — 年俸・受け取る一覧・TRADE 導線。
- * 出す側の選手は TRADE ページで選ぶ（ボードには載せない）。
+ * 出す選手は左スワイプで「外す」を出してから外す。
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Platform,
   Pressable,
@@ -10,6 +10,13 @@ import {
   Text,
   View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { nativeBlurViewExtraProps } from "../../../../ui/nativeBlurProps";
 import {
@@ -20,6 +27,7 @@ import {
   tradeMachinePlayerBoardName,
   sumYearHitsForOutgoing,
   tradeMachineIncomingAssets,
+  tradeMachinePlayerSeasonStatLabel,
   yearsRemainingLabel,
   type NbaTradeMachineCapLinesMock,
   type NbaTradeMachineOutgoingPick,
@@ -44,6 +52,80 @@ import {
   tradeTeamNameFont,
 } from "./tradeMachineFonts";
 import { TradeMachineExplainSheetNative } from "./TradeMachineVerdictBarNative";
+
+/** 左スワイプで「外す」が見える位置（ここで一旦止まる） */
+const SWIPE_OPEN_X = -88;
+/** ここまで引けばオープンにスナップ */
+const SWIPE_OPEN_THRESHOLD = -40;
+
+function OutgoingSwipeRow({
+  label,
+  onPress,
+  onRemove,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  const tx = useSharedValue(0);
+  const opened = useSharedValue(false);
+
+  const pan = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-16, 16])
+    .onUpdate((e) => {
+      const base = opened.value ? SWIPE_OPEN_X : 0;
+      const next = base + e.translationX;
+      tx.value = Math.min(0, Math.max(next, SWIPE_OPEN_X - 20));
+    })
+    .onEnd(() => {
+      if (tx.value <= SWIPE_OPEN_THRESHOLD) {
+        opened.value = true;
+        tx.value = withTiming(SWIPE_OPEN_X, { duration: 160 });
+      } else {
+        opened.value = false;
+        tx.value = withTiming(0, { duration: 160 });
+      }
+    });
+
+  const tap = Gesture.Tap().onEnd(() => {
+    if (opened.value) {
+      opened.value = false;
+      tx.value = withTiming(0, { duration: 160 });
+      return;
+    }
+    runOnJS(onPress)();
+  });
+
+  const composed = Gesture.Exclusive(pan, tap);
+  const frontStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tx.value }],
+  }));
+
+  return (
+    <View
+      style={styles.outSwipeWrap}
+      accessibilityLabel={`${label}。左にスライドして外す`}
+      accessibilityHint="左にスライドすると外すが出ます。外すをタップでリストから外します"
+    >
+      <Pressable
+        onPress={onRemove}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} を外す`}
+        style={styles.outSwipeBehind}
+      >
+        <Text style={styles.outSwipeBehindText}>外す</Text>
+      </Pressable>
+      <GestureDetector gesture={composed}>
+        <Animated.View style={[styles.outSwipeFront, frontStyle]}>
+          {children}
+        </Animated.View>
+      </GestureDetector>
+    </View>
+  );
+}
 
 /** マーケットはディビジョン5チームで列を揃える */
 const MARKET_EAST_ACCENT = "#00F5FF";
@@ -83,13 +165,13 @@ type Props = {
   >;
   sides: readonly NbaTradeMachineSideTotals[];
   cap: NbaTradeMachineCapLinesMock;
-  yearsOpen: boolean;
-  onToggleYears: () => void;
   onAddTeam: () => void;
   canAddTeam: boolean;
   onOpenTeamPicker: (slotIndex: number) => void;
   /** TRADE ページを開く */
   onOpenTrade: (teamId: string) => void;
+  onRemovePlayer: (teamId: string, playerId: string) => void;
+  onRemovePick: (teamId: string, pickId: string) => void;
   onClearTeam: (slotIndex: number) => void;
   /** 噂に出てくるチーム（空いている領域にグリッド配置） */
   marketTeamIds?: readonly string[];
@@ -325,12 +407,12 @@ export default function TradeMachineBoardNative({
   pickOutByTeam,
   sides,
   cap,
-  yearsOpen,
-  onToggleYears,
   onAddTeam,
   canAddTeam,
   onOpenTeamPicker,
   onOpenTrade,
+  onRemovePlayer,
+  onRemovePick,
   onClearTeam,
   marketTeamIds = [],
   onPickMarketTeam,
@@ -422,32 +504,35 @@ export default function TradeMachineBoardNative({
         if (!team || !side) return null;
         const outRows = outgoingByTeam[teamId] ?? [];
         const pickRows = pickOutByTeam[teamId] ?? [];
-        const outAssets = [
-          ...outRows
-            .map((row) => {
-              const pl = team.players.find((x) => x.playerId === row.playerId);
-              if (!pl) return null;
-              return {
-                key: `p-${row.playerId}`,
-                label: tradeMachinePlayerBoardName(pl),
-                salary: pl.capHit,
-              };
-            })
-            .filter((x): x is NonNullable<typeof x> => !!x),
-          ...pickRows
-            .map((row) => {
-              const pk = team.draftPicks.find((x) => x.pickId === row.pickId);
-              if (!pk) return null;
-              return {
-                key: `k-${row.pickId}`,
-                label: pk.label,
-                salary: 0,
-              };
-            })
-            .filter((x): x is NonNullable<typeof x> => !!x),
-        ].sort((a, b) => b.salary - a.salary);
-        const outShown = outAssets.slice(0, 2);
-        const outMore = outAssets.length - outShown.length;
+        const outPlayers = outRows
+          .map((row) => {
+            const pl = team.players.find((x) => x.playerId === row.playerId);
+            if (pl) return { key: `p-${row.playerId}`, player: pl };
+            // ロスター解決に失敗しても出す枠は残す（live↔mock ずれで消えない）
+            return {
+              key: `p-${row.playerId}`,
+              player: {
+                playerId: row.playerId,
+                firstName: "",
+                lastName: `#${row.playerId}`,
+                position: "—",
+                jerseyNumber: "",
+                capHit: 0,
+                yearsRemaining: 1,
+                yearHits: [0, 0, 0] as const,
+                gp: 0,
+                ppg: 0,
+              },
+            };
+          })
+          .sort((a, b) => b.player.capHit - a.player.capHit);
+        const outPicks = pickRows
+          .map((row) => {
+            const pk = team.draftPicks.find((x) => x.pickId === row.pickId);
+            if (!pk) return null;
+            return { key: `k-${row.pickId}`, pick: pk };
+          })
+          .filter((x): x is NonNullable<typeof x> => !!x);
 
         return (
           <View
@@ -532,54 +617,77 @@ export default function TradeMachineBoardNative({
               <CapBar postTotal={side.postTotal} cap={cap} accent={accent} />
             </View>
 
-            {/* 出すは軽量サマリー（詳細は TRADE）。受け取るは名前リスト */}
-            {outAssets.length > 0 ||
+            {/* 出す／受け取るは同じ行リスト。年俸合計は上のフロー行だけ */}
+            {outPlayers.length > 0 ||
+            outPicks.length > 0 ||
             incoming.players.length > 0 ||
             incoming.picks.length > 0 ? (
               <View style={styles.outList}>
-                {outAssets.length > 0 ? (
-                  <Pressable
-                    onPress={() => onOpenTrade(teamId)}
-                    accessibilityRole="button"
-                    accessibilityLabel="出す資産。TRADE を開く"
-                    style={({ pressed }) => [
-                      styles.outSummary,
-                      { borderColor: teamColorRgba(accent, 0.4) },
-                      pressed ? { opacity: 0.8 } : null,
-                    ]}
-                  >
+                {outPlayers.length > 0 || outPicks.length > 0 ? (
+                  <>
                     <Text style={styles.sectionLabel}>出す</Text>
-                    {outShown.map((a) => (
-                      <View key={a.key} style={styles.outSummaryRow}>
-                        <Text
-                          style={[styles.outSummaryName, { color: accent }]}
-                          numberOfLines={1}
+                    {outPlayers.map(({ key, player }) => (
+                      <OutgoingSwipeRow
+                        key={key}
+                        label={tradeMachinePlayerBoardName(player)}
+                        onPress={() => onOpenTrade(teamId)}
+                        onRemove={() =>
+                          onRemovePlayer(teamId, player.playerId)
+                        }
+                      >
+                        <View
+                          style={[
+                            styles.inRow,
+                            { borderColor: teamColorRgba(accent, 0.35) },
+                          ]}
                         >
-                          {a.label}
-                        </Text>
-                        {a.salary > 0 ? (
-                          <Text style={[styles.outSummarySal, { color: accent }]}>
-                            {formatSalaryUsd(a.salary)}
+                          <View style={styles.outMain}>
+                            <Text style={styles.outName} numberOfLines={1}>
+                              {tradeMachinePlayerBoardName(player)}
+                            </Text>
+                            <Text style={styles.outPos}>
+                              {[
+                                player.position,
+                                yearsRemainingLabel(player.yearsRemaining),
+                                tradeMachinePlayerSeasonStatLabel(player),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </Text>
+                          </View>
+                          <Text style={[styles.outSal, { color: accent }]}>
+                            {formatSalaryUsd(player.capHit)}
                           </Text>
-                        ) : (
-                          <Text style={styles.outSummarySalMuted}>PICK</Text>
-                        )}
-                      </View>
+                        </View>
+                      </OutgoingSwipeRow>
                     ))}
-                    {outMore > 0 ? (
-                      <Text style={styles.outSummaryMore}>他 {outMore}</Text>
-                    ) : null}
-                    <Text style={styles.outSummaryMeta}>
-                      {outAssets.length}件 · {formatSalaryUsd(side.outgoing)}
-                    </Text>
-                  </Pressable>
+                    {outPicks.map(({ key, pick }) => (
+                      <OutgoingSwipeRow
+                        key={key}
+                        label={pick.label}
+                        onPress={() => onOpenTrade(teamId)}
+                        onRemove={() => onRemovePick(teamId, pick.pickId)}
+                      >
+                        <View
+                          style={[
+                            styles.inPickRow,
+                            { borderColor: teamColorRgba(accent, 0.35) },
+                          ]}
+                        >
+                          <Text style={[styles.pickLabel, { color: accent }]}>
+                            {pick.label}
+                          </Text>
+                        </View>
+                      </OutgoingSwipeRow>
+                    ))}
+                  </>
                 ) : null}
                 {incoming.players.length > 0 || incoming.picks.length > 0 ? (
                   <>
                     <Text
                       style={[
                         styles.sectionLabel,
-                        outAssets.length > 0
+                        outPlayers.length > 0 || outPicks.length > 0
                           ? styles.sectionIn
                           : null,
                       ]}
@@ -599,8 +707,14 @@ export default function TradeMachineBoardNative({
                             {tradeMachinePlayerBoardName(row.player)}
                           </Text>
                           <Text style={styles.outPos}>
-                            {row.fromAbbr} · {row.player.position} ·{" "}
-                            {yearsRemainingLabel(row.player.yearsRemaining)}
+                            {[
+                              row.fromAbbr,
+                              row.player.position,
+                              yearsRemainingLabel(row.player.yearsRemaining),
+                              tradeMachinePlayerSeasonStatLabel(row.player),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </Text>
                         </View>
                         <Text style={[styles.outSal, { color: accent }]}>
@@ -623,6 +737,29 @@ export default function TradeMachineBoardNative({
                     ))}
                   </>
                 ) : null}
+              </View>
+            ) : null}
+
+            {outPlayers.length > 0 ? (
+              <View style={styles.teamYears}>
+                <Text style={styles.teamYearsTitle}>この先3年</Text>
+                <View style={styles.teamYearsRow}>
+                  {TRADE_MACHINE_YEAR_LABELS.map((label, yi) => {
+                    const sum = sumYearHitsForOutgoing({
+                      teamId,
+                      playerIds: outPlayers.map((r) => r.player.playerId),
+                      yearIndex: yi as 0 | 1 | 2,
+                    });
+                    return (
+                      <View key={label} style={styles.teamYearCell}>
+                        <Text style={styles.teamYearLab}>{label}</Text>
+                        <Text style={[styles.teamYearAmt, { color: accent }]}>
+                          {formatSalaryUsd(sum)}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
 
@@ -672,66 +809,6 @@ export default function TradeMachineBoardNative({
             {filled.length === 1 ? "＋ 相手チームを選ぶ" : "＋ チームを追加"}
           </Text>
         </Pressable>
-      ) : null}
-
-      {filled.length >= 2 ? (
-        <View style={styles.yearsCard}>
-          <View pointerEvents="none" style={styles.yearsLip} />
-          <Pressable
-            onPress={onToggleYears}
-            style={styles.yearsHead}
-            accessibilityRole="button"
-          >
-            <Text style={styles.yearsTitle}>この先3年</Text>
-            <Text style={styles.yearsToggle}>
-              {yearsOpen ? "閉じる" : "開く"}
-            </Text>
-          </Pressable>
-          {yearsOpen ? <View style={styles.yearsRule} /> : null}
-          {yearsOpen
-            ? TRADE_MACHINE_YEAR_LABELS.map((label, yi) => {
-                const idx = yi as 0 | 1 | 2;
-                return (
-                  <View key={label} style={styles.yearRow}>
-                    <Text style={styles.yearLabel}>{label}</Text>
-                    <View style={styles.yearChips}>
-                      {filled.map((tid) => {
-                        const t = getTradeMachineTeamMock(tid);
-                        const jersey = tradeMachineJersey(tid);
-                        const accent = tradeMachineReadOnDark(jersey);
-                        const sum = sumYearHitsForOutgoing({
-                          teamId: tid,
-                          playerIds: (outgoingByTeam[tid] ?? []).map(
-                            (r) => r.playerId
-                          ),
-                          yearIndex: idx,
-                        });
-                        return (
-                          <View
-                            key={tid}
-                            style={[
-                              styles.yearChip,
-                              { backgroundColor: teamColorRgba(jersey, 0.22) },
-                            ]}
-                          >
-                            <View style={styles.yearChipTop} />
-                            <View style={styles.yearChipBot} />
-                            <Text style={[styles.yearAbbr, { color: accent }]}>
-                              {t?.abbr ?? "—"}
-                            </Text>
-                            <Text style={styles.yearAmt}>
-                              {formatSalaryUsd(sum)}
-                            </Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  </View>
-                );
-              })
-            : null}
-          <View pointerEvents="none" style={styles.yearsFoot} />
-        </View>
       ) : null}
 
       {showMarketGrid && onPickMarketTeam ? (
@@ -1109,61 +1186,38 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.5)",
   },
   outList: { paddingHorizontal: 8, paddingBottom: 4, gap: 8 },
+  outSwipeWrap: {
+    overflow: "hidden",
+  },
+  outSwipeFront: {
+    backgroundColor: "#0c0e14",
+  },
+  outSwipeBehind: {
+    ...StyleSheet.absoluteFillObject,
+    left: undefined,
+    width: 88,
+    backgroundColor: "#FF5C7A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  outSwipeBehindText: {
+    fontFamily: TRADE_JA_FONT,
+    fontSize: 14,
+    letterSpacing: 1,
+    color: "#140308",
+  },
   sectionLabel: {
     fontFamily: TRADE_JA_FONT,
     fontSize: 12,
     color: "rgba(255,255,255,0.45)",
     letterSpacing: 0.4,
+    paddingHorizontal: 4,
     marginTop: 4,
     marginBottom: 2,
-    paddingHorizontal: 4,
   },
   sectionIn: {
     marginTop: 10,
-  },
-  outSummary: {
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingTop: 6,
-    paddingBottom: 8,
-    gap: 4,
-    backgroundColor: "rgba(0,0,0,0.28)",
-  },
-  outSummaryRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  outSummaryName: {
-    flex: 1,
-    fontFamily: TRADE_METRIC_FONT,
-    fontSize: 13,
-    letterSpacing: 0.6,
-  },
-  outSummarySal: {
-    fontFamily: TRADE_METRIC_FONT,
-    fontSize: 13,
-    flexShrink: 0,
-  },
-  outSummarySalMuted: {
-    fontFamily: TRADE_METRIC_FONT,
-    fontSize: 11,
-    letterSpacing: 0.8,
-    color: "rgba(255,255,255,0.4)",
-  },
-  outSummaryMore: {
-    fontFamily: TRADE_JA_FONT,
-    fontSize: 12,
-    color: "rgba(255,255,255,0.45)",
-    paddingHorizontal: 2,
-  },
-  outSummaryMeta: {
-    fontFamily: TRADE_METRIC_FONT,
-    fontSize: 11,
-    letterSpacing: 0.4,
-    color: "rgba(255,255,255,0.4)",
-    marginTop: 2,
+    marginBottom: 2,
   },
   inRow: {
     flexDirection: "row",
@@ -1321,130 +1375,39 @@ const styles = StyleSheet.create({
     fontSize: 16,
     letterSpacing: 0,
   },
-  yearsCard: {
-    backgroundColor: "#0E0D10",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.2)",
-    borderLeftWidth: 1,
-    borderLeftColor: "rgba(255,255,255,0.08)",
-    borderRightWidth: 1,
-    borderRightColor: "rgba(0,0,0,0.65)",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.85)",
-    shadowColor: "#000000",
-    shadowOffset: { width: 2, height: 3 },
-    shadowOpacity: 0.45,
-    shadowRadius: 3,
-    elevation: 3,
-  },
-  yearsLip: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.42)",
-  },
-  yearsFoot: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
-  yearsHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  yearsTitle: {
-    fontFamily: TRADE_JA_FONT,
-    fontSize: 15,
-    color: "#F4F6F8",
-    letterSpacing: 0.6,
-  },
-  yearsToggle: {
-    fontFamily: TRADE_JA_FONT,
-    fontSize: 12,
-    color: "#00F5FF",
-    letterSpacing: 0.8,
-  },
-  yearsRule: {
-    height: 1,
-    marginHorizontal: 10,
-    backgroundColor: "rgba(255,255,255,0.1)",
-  },
-  yearRow: {
-    paddingHorizontal: 10,
+  teamYears: {
+    marginHorizontal: 8,
+    marginTop: 4,
+    marginBottom: 2,
+    paddingHorizontal: 8,
     paddingVertical: 8,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(0,0,0,0.22)",
+  },
+  teamYearsTitle: {
+    fontFamily: TRADE_JA_FONT,
+    fontSize: 11,
+    color: "rgba(255,255,255,0.45)",
+    letterSpacing: 0.4,
+  },
+  teamYearsRow: {
     flexDirection: "row",
-    alignItems: "center",
     gap: 8,
   },
-  yearLabel: {
-    fontFamily: TRADE_JA_FONT,
-    fontSize: 12,
-    color: "rgba(244,246,248,0.46)",
-    letterSpacing: 0.4,
-    width: 52,
-  },
-  yearChips: {
+  teamYearCell: {
     flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: 6,
+    gap: 2,
   },
-  yearChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    overflow: "hidden",
-    paddingLeft: 8,
-    paddingRight: 8,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.28)",
-    borderLeftWidth: 1,
-    borderLeftColor: "rgba(255,255,255,0.1)",
-    borderRightWidth: 1,
-    borderRightColor: "rgba(0,0,0,0.45)",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.7)",
-    shadowColor: "#000000",
-    shadowOffset: { width: 1, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 1.5,
-    elevation: 2,
+  teamYearLab: {
+    fontFamily: TRADE_JA_FONT,
+    fontSize: 10,
+    color: "rgba(255,255,255,0.4)",
   },
-  yearChipTop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.5)",
-  },
-  yearChipBot: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
-  yearAbbr: {
-    fontFamily: TRADE_METRIC_FONT,
-    fontSize: 12,
-    letterSpacing: 0.6,
-  },
-  yearAmt: {
+  teamYearAmt: {
     fontFamily: TRADE_METRIC_FONT,
     fontSize: 13,
-    color: "#F4F6F8",
     letterSpacing: 0.2,
   },
 });

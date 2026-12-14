@@ -4,7 +4,6 @@ import type { RouteProp } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import GamesHomeScreen from "../features/games/GamesHomeScreen";
 import ResultHomeScreen from "../features/results/ResultHomeScreen";
-import RankingsHomeScreen from "../features/rankings/RankingsHomeScreen";
 import RankingsScreenBoundaryNative from "../features/rankings/RankingsScreenBoundaryNative";
 import LeaderboardsHomeScreen from "../features/leaderboards/LeaderboardsHomeScreen";
 import ProfileHomeScreen from "../features/profile/ProfileHomeScreen";
@@ -266,28 +265,14 @@ function RankingsHomeRoute() {
 }
 
 function RankingsStackScreen() {
-  const { bottomContentReserveY } = useBottomTabBarInsets();
-  const RankingsHomeScreen =
-    require("../features/rankings/RankingsHomeScreen").default;
-  return (
-    <RankingsScreenBoundaryNative>
-      <RankingsHomeScreen bottomReserveY={bottomContentReserveY} />
-    </RankingsScreenBoundaryNative>
-  );
-}
-
-function RankingsStackScreen() {
   const stackOptions = useStackScreenOptions();
   return (
     <NativeStackBackdrop>
       <RankingsStack.Navigator screenOptions={stackOptions}>
-        <RankingsStack.Screen name="RankingsHome">
-          {() => (
-            <RankingsScreenBoundaryNative>
-              <RankingsHomeScreen bottomReserveY={bottomContentReserveY} />
-            </RankingsScreenBoundaryNative>
-          )}
-        </RankingsStack.Screen>
+        <RankingsStack.Screen
+          name="RankingsHome"
+          component={RankingsHomeRoute}
+        />
         <RankingsStack.Screen
           name="CommunityDetail"
           options={{

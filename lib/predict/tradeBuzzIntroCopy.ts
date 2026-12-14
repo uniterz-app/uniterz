@@ -8,6 +8,8 @@ export function tradeBuzzIntroCopy(language: string | null | undefined): {
   buzzBody: string;
   confirmedLabel: string;
   confirmedBody: string;
+  machineLabel: string;
+  machineBody: string;
   filterBody: string;
   adNote: string;
   cta: string;
@@ -60,6 +62,28 @@ export function tradeBuzzIntroCopy(language: string | null | undefined): {
       ar: "صفقات تمت بالفعل.",
       pt: "Trades já fechados.",
     }),
+    machineLabel: L(lang, {
+      ja: "マシン",
+      en: "Machine",
+      zh: "模拟",
+      ko: "머신",
+      es: "Máquina",
+      de: "Rechner",
+      fr: "Machine",
+      ar: "آلة",
+      pt: "Máquina",
+    }),
+    machineBody: L(lang, {
+      ja: "選手を台に載せて、そのトレードが成立するか見る。",
+      en: "Put players on the board and see if the trade works.",
+      zh: "把球员放上台，看这笔交易能否成立。",
+      ko: "선수를 올려 그 트레이드가 성사되는지 본다.",
+      es: "Pon jugadores y mira si el traspaso cuadra.",
+      de: "Spieler aufs Board und prüfen, ob der Trade passt.",
+      fr: "Place des joueurs et vois si le transfert passe.",
+      ar: "ضع اللاعبين وانظر إن كانت الصفقة تنجح.",
+      pt: "Coloque jogadores e veja se o trade fecha.",
+    }),
     filterBody: L(lang, {
       ja: "チームで絞れる。右端の黄色い点は、Buzz に更新がある印。",
       en: "Filter by team. The yellow dot on BUZZ means something new.",
@@ -72,15 +96,15 @@ export function tradeBuzzIntroCopy(language: string | null | undefined): {
       pt: "Filtre por time. O ponto amarelo no BUZZ é novidade.",
     }),
     adNote: L(lang, {
-      ja: "Free は Buzz を見るときだけ短い広告。確定は広告なし。Pro はいつも広告なし。",
-      en: "Free: a short ad to open Buzz. Confirmed is always free. Pro skips ads.",
-      zh: "免费用户看 Buzz 需看短广告。已敲定无需广告。Pro 全程无广告。",
-      ko: "Free는 Buzz를 볼 때만 짧은 광고. 확정은 광고 없음. Pro는 항상 광고 없음.",
-      es: "Gratis: un anuncio corto para Buzz. Confirmados, sin anuncio. Pro, sin anuncios.",
-      de: "Free: kurze Werbung nur für Buzz. Fix ist werbefrei. Pro immer ohne Werbung.",
-      fr: "Gratuit : une pub courte pour Buzz. Confirmé sans pub. Pro sans pub.",
-      ar: "المجاني: إعلان قصير لفتح Buzz. المؤكد بلا إعلان. Pro بلا إعلانات.",
-      pt: "Free: um anúncio curto para o Buzz. Confirmados sem anúncio. Pro sem anúncios.",
+      ja: "Free は Buzz とマシンを見るとき短い広告。確定は広告なし。Pro はいつも広告なし。",
+      en: "Free: a short ad to open Buzz and the machine. Confirmed is always free. Pro skips ads.",
+      zh: "免费用户看 Buzz 和模拟需看短广告。已敲定无需广告。Pro 全程无广告。",
+      ko: "Free는 Buzz와 머신을 볼 때 짧은 광고. 확정은 광고 없음. Pro는 항상 광고 없음.",
+      es: "Gratis: un anuncio corto para Buzz y la máquina. Confirmados, sin anuncio. Pro, sin anuncios.",
+      de: "Free: kurze Werbung für Buzz und den Rechner. Fix ist werbefrei. Pro immer ohne Werbung.",
+      fr: "Gratuit : une pub courte pour Buzz et la machine. Confirmé sans pub. Pro sans pub.",
+      ar: "المجاني: إعلان قصير لفتح Buzz والآلة. المؤكد بلا إعلان. Pro بلا إعلانات.",
+      pt: "Free: um anúncio curto para o Buzz e a máquina. Confirmados sem anúncio. Pro sem anúncios.",
     }),
     cta: L(lang, {
       ja: "見る",

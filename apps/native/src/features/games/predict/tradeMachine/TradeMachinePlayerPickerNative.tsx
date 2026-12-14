@@ -23,6 +23,7 @@ import {
   getTradeMachineTeamMock,
   playerDisplayName,
   tradeMachinePlayerBoardName,
+  tradeMachinePlayerSeasonStatLabel,
   yearsRemainingLabel,
   type NbaTradeMachineCashLeg,
   type NbaTradeMachineOutgoingPick,
@@ -83,6 +84,13 @@ type Props = {
   /** 第2エプロン以上は現金を出せない */
   cashBlocked?: boolean;
   onSetCash?: (leg: NbaTradeMachineCashLeg | null) => void;
+  /** 既存トレード例外残高（USD） */
+  existingTpe?: number;
+  /** 台帳の値を表示中（まだ MORE で上書きしていない） */
+  existingTpeFromLedger?: boolean;
+  /** 第1エプロン以上は前年 TPE を使えない */
+  existingTpeBlocked?: boolean;
+  onSetExistingTpe?: (amount: number) => void;
   signAndTrade?: boolean;
   onToggleSignAndTrade?: () => void;
   /** この取引で余った年俸 */
@@ -92,6 +100,8 @@ type Props = {
    * チーム切替タブは出さない。
    */
   embedded?: boolean;
+  /** チームプレート下端の余白。親が判定バーを置くときは 0 */
+  plateBottomReserve?: number;
 };
 
 /** 下のチーム色が透けるガラス。上辺だけ反射 */
@@ -214,10 +224,15 @@ export default function TradeMachinePlayerPickerNative({
   cashLimit = 0,
   cashBlocked = false,
   onSetCash,
+  existingTpe = 0,
+  existingTpeFromLedger = false,
+  existingTpeBlocked = false,
+  onSetExistingTpe,
   signAndTrade = false,
   onToggleSignAndTrade,
   createdTpe = 0,
   embedded = false,
+  plateBottomReserve,
 }: Props) {
   const [tab, setTab] = useState<TabId>("players");
   const [query, setQuery] = useState("");
@@ -316,7 +331,6 @@ export default function TradeMachinePlayerPickerNative({
     );
   }
 
-  const selectedTotal = outgoing.length + pickOut.length;
   /** 選択枠は常にこのチーム色 */
   const selectBorder = accent;
   const canPickAssets = partnerTeamIds.length > 0;
@@ -324,14 +338,7 @@ export default function TradeMachinePlayerPickerNative({
     !embedded && tradeTeamIds.length > 0 ? tradeTeamIds : [teamId];
 
   const body = (
-    <>
-      {!embedded ? (
-        <Text style={styles.lockHint}>
-          {canPickAssets
-            ? "選手を押すとメニューが重なって出ます"
-            : "選手を押すとメニューが出ます。トレードは相手追加後。いまは Waive などだけ"}
-        </Text>
-      ) : null}
+    <View style={styles.bodyCol}>
       <View style={styles.tabs}>
         {TABS.map((t) => {
           const on = tab === t.id;
@@ -476,6 +483,7 @@ export default function TradeMachinePlayerPickerNative({
                             jersey,
                             pl.position,
                             yearsRemainingLabel(pl.yearsRemaining),
+                            tradeMachinePlayerSeasonStatLabel(pl),
                             foDone
                               ? "Dead money"
                               : toId
@@ -666,7 +674,7 @@ export default function TradeMachinePlayerPickerNative({
           ) : (
             <>
               <Text style={styles.moreBody}>
-                今季 {formatSalaryUsd(cashLimit)} まで。キャップには入りません。今季すでに送った額は見ていません。
+                送れる残り {formatSalaryUsd(cashLimit)}。キャップには入りません。台帳の既送分を引いています。
               </Text>
               <DestChips
                 partnerTeamIds={partnerTeamIds}
@@ -713,10 +721,48 @@ export default function TradeMachinePlayerPickerNative({
             </>
           )}
 
+          <Text style={styles.moreTitle}>既存のトレード例外</Text>
+          {existingTpeBlocked ? (
+            <Text style={styles.moreBody}>
+              第1エプロン以上のチームは、前年にできたトレード例外を使えません。残高を入れても判定には入りません。
+            </Text>
+          ) : (
+            <>
+              <Text style={styles.moreBody}>
+                {existingTpeFromLedger
+                  ? "管理台帳の合計です。±でこの画面だけ上書きできます。各例外は1人分（残高 + $25万）。"
+                  : "この画面の上書き、または台帳の残高。各例外は1人分（残高 + $25万）。"}
+              </Text>
+              <View style={styles.cashRow}>
+                <Pressable
+                  onPress={() =>
+                    onSetExistingTpe?.(Math.max(0, existingTpe - 1_000_000))
+                  }
+                  style={styles.cashStep}
+                >
+                  <Text style={styles.cashStepText}>-1M</Text>
+                </Pressable>
+                <Text style={[styles.cashAmt, { color: accent }]}>
+                  {formatSalaryUsd(existingTpe)}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    onSetExistingTpe?.(
+                      Math.min(50_000_000, existingTpe + 1_000_000)
+                    )
+                  }
+                  style={styles.cashStep}
+                >
+                  <Text style={styles.cashStepText}>+1M</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+
           <Text style={styles.moreTitle}>余り</Text>
           <Text style={styles.moreBody}>
             {createdTpe > 0
-              ? `出す額の方が ${formatSalaryUsd(createdTpe)} 多いです。キャップ上のチームでは、この余りを1年使えます。既存のトレード例外残高は入っていません。`
+              ? `出す額の方が ${formatSalaryUsd(createdTpe)} 多いです。キャップ上のチームでは、この余りを1年使えます。`
               : "出す額より受け取る額が多い、またはキャップ下なので、この取引では余りは出ません。"}
           </Text>
 
@@ -740,7 +786,7 @@ export default function TradeMachinePlayerPickerNative({
           </Pressable>
         </ScrollView>
       ) : null}
-    </>
+    </View>
   );
 
   return (
@@ -750,7 +796,7 @@ export default function TradeMachinePlayerPickerNative({
           teamIds={switchIds}
           selectedTeamId={teamId}
           onSelectTeam={onSwitchTeam}
-          selectedCount={selectedTotal}
+          bottomReserve={plateBottomReserve}
         >
           {body}
         </TradeMachineTeamPlateNative>
@@ -803,7 +849,8 @@ export default function TradeMachinePlayerPickerNative({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, minHeight: 0 },
+  bodyCol: { flex: 1, minHeight: 0 },
   rootEmbed: {
     flex: 0,
     maxHeight: 420,
@@ -814,15 +861,6 @@ const styles = StyleSheet.create({
     fontFamily: TRADE_JA_FONT,
     fontSize: 14,
     color: "rgba(255,255,255,0.55)",
-  },
-  lockHint: {
-    fontFamily: TRADE_JA_FONT,
-    fontSize: 11,
-    lineHeight: 16,
-    color: "rgba(244,246,248,0.4)",
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 0,
   },
   embedHint: {
     fontFamily: TRADE_JA_FONT,

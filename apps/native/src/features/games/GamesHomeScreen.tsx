@@ -14,6 +14,7 @@ import {
 import { markPushPermissionPrimerDismissedNative } from "../../notifications/pushPermissionPrimerNative";
 import { registerNativePushTokenFlow } from "../../notifications/registerPushTokenNative";
 import {
+  AppState,
   InteractionManager,
   Platform, Pressable, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View,
   type NativeScrollEvent,

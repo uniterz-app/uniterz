@@ -238,6 +238,9 @@ export default function ResultHomeScreen({
   const { language } = useNativeUserLanguageFromAuth();
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const uid = fUser?.uid ?? null;
+  const { isPro: isProUser, loading: planLoading } = useNativeUserPlan(uid);
+  const showResultFeedAds =
+    RESULT_FEED_ADS_ENABLED && !planLoading && !isProUser;
 
   const t = useMemo(() => {
     const lang = resolveLocalizedLang(language);

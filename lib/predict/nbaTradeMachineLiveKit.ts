@@ -156,6 +156,8 @@ export function mapTeamDetailToTradeMachineTeam(
       capHit,
       yearsRemaining: years,
       yearHits: yearHitsFromPayroll(playerId, payroll, capHit),
+      gp: Number.isFinite(pl.gp) ? Math.max(0, Math.round(pl.gp)) : 0,
+      ppg: Number.isFinite(pl.ppg) ? Math.max(0, pl.ppg) : 0,
     };
   });
   players.sort((a, b) => b.capHit - a.capHit);
@@ -217,6 +219,8 @@ export type NbaTradeMachineBuzzPlayerRow = {
   displayName: string;
   position: string | null;
   capHit: number | null;
+  gp: number | null;
+  ppg: number | null;
   headlineJa: string;
 };
 
@@ -274,6 +278,8 @@ export function buildTradeMachineBuzzPlayerRows(params: {
           : name,
         position: hit?.position ?? null,
         capHit: line?.capHit ?? line?.salary ?? null,
+        gp: hit && Number.isFinite(hit.gp) ? Math.max(0, Math.round(hit.gp)) : null,
+        ppg: hit && Number.isFinite(hit.ppg) ? Math.max(0, hit.ppg) : null,
         headlineJa: item.headlineJa,
       });
       if (rows.length >= limit) return rows;

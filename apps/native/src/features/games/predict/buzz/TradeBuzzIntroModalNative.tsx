@@ -1,6 +1,6 @@
 /**
  * トレード Buzz を初めて開いたときの説明。
- * Buzz = 噂、確定 = 成立。金枠は未読点と同じ色。
+ * Buzz = 噂、確定 = 成立、マシン = トレードマシン。金枠は未読点と同じ色。
  */
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -32,6 +32,7 @@ export default function TradeBuzzIntroModalNative({ open, language, onClose }: P
           <View style={styles.rows}>
             <Row label={c.buzzLabel} body={c.buzzBody} />
             <Row label={c.confirmedLabel} body={c.confirmedBody} />
+            <Row label={c.machineLabel} body={c.machineBody} />
             <Text style={styles.filter}>{c.filterBody}</Text>
           </View>
 

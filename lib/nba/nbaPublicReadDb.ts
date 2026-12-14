@@ -59,6 +59,8 @@ const NBA_PUBLIC_DOC_CACHE_TTL: Readonly<Record<string, number>> = {
   nbaPlayerKanaNames: DEFAULT_TTL_SEC,
   /** トレード Buzz / 確定。書き込み後は tag 破棄。期限は保険だけ */
   nbaTradeBuzz: DEFAULT_TTL_SEC,
+  /** トレードマシン台帳（TPE / 現金残 / ハードキャップ）。手入力後 tag 破棄 */
+  nbaTradeMachineLedger: DEFAULT_TTL_SEC,
   /** チームの指名権。ingest 後は tag 破棄 */
   nbaDraftCapital: DEFAULT_TTL_SEC,
 };

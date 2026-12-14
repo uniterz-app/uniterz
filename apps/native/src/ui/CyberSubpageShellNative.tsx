@@ -611,9 +611,11 @@ const styles = StyleSheet.create({
   },
   bodyMotion: {
     flex: 1,
+    minHeight: 0,
   },
   body: {
     flex: 1,
+    minHeight: 0,
   },
   content: {
     paddingHorizontal: 12,

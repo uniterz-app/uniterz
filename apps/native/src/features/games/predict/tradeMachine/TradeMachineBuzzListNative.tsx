@@ -4,7 +4,10 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { formatSalaryUsd } from "../../../../../../../lib/predict/nbaPlayerDetailPreviewMocks";
 import type { NbaTradeMachineBuzzPlayerRow } from "../../../../../../../lib/predict/nbaTradeMachineLiveKit";
-import { tradeMachinePlayerBoardName } from "../../../../../../../lib/predict/nbaTradeMachinePreviewMocks";
+import {
+  tradeMachinePlayerBoardName,
+  tradeMachinePlayerSeasonStatLabel,
+} from "../../../../../../../lib/predict/nbaTradeMachinePreviewMocks";
 import { teamColorRgba } from "../../../../../../../lib/team-colors";
 import { playerNameStyle } from "../../leagueHub/leagueHubUiNative";
 import {
@@ -99,10 +102,14 @@ export default function TradeMachineBuzzListNative({
                   <Text style={styles.meta} numberOfLines={1}>
                     {[
                       row.position || null,
+                      tradeMachinePlayerSeasonStatLabel({
+                        gp: row.gp ?? 0,
+                        ppg: row.ppg ?? 0,
+                      }),
                       row.capHit != null ? formatSalaryUsd(row.capHit) : "—",
                     ]
                       .filter(Boolean)
-                      .join(" ")}
+                      .join(" · ")}
                   </Text>
                 </View>
               </View>

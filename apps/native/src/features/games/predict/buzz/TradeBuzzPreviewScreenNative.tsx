@@ -1,8 +1,8 @@
 /**
- * トレード Buzz / 確定トレード。
- * Buzz を見るとき Free はリワード広告（サーバーで解除を確認・日本時間 0 時まで有効）、Pro はスキップ。確定タブは広告なし。
+ * トレード Buzz / 確定トレード / トレードマシン。
+ * Buzz とマシンを見るとき Free はリワード広告（サーバーで解除を確認・日本時間 0 時まで有効）、Pro はスキップ。確定タブは広告なし。
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MobilePageShell from "../../../profile/mobileScreens/MobilePageShell";
 import { useFirebaseUser } from "../../../../auth/FirebaseUserProvider";
@@ -44,8 +44,10 @@ import {
   sortNbaTeamFilterAbbrs,
   uniqueNbaTeamAbbrs,
 } from "../../../../../../../lib/predict/nbaTradeBuzzTeamFilter";
+import { TRADE_MACHINE_HOW_TO } from "../../../../../../../lib/predict/nbaTradeMachinePreviewMocks";
+import TradeMachinePreviewScreenNative from "../tradeMachine/TradeMachinePreviewScreenNative";
 
-type Mode = "buzz" | "confirmed";
+type Mode = "buzz" | "confirmed" | "machine";
 
 type Props = {
   onClose: () => void;
@@ -66,6 +68,22 @@ export default function TradeBuzzPreviewScreenNative({
   const { isPro: planPro } = useNativeUserPlan(fUser?.uid);
   const [introOpen, setIntroOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("buzz");
+  /** 一度開いたマシンはタブを切り替えても組んだ内容を残す */
+  const [machineAlive, setMachineAlive] = useState(false);
+  /** 選手選択など一段深い画面の見出し */
+  const [machineDepth, setMachineDepth] = useState<null | { title: string }>(
+    null
+  );
+  const machineBackRef = useRef<(() => boolean) | null>(null);
+  const registerMachineBack = useCallback((handler: (() => boolean) | null) => {
+    machineBackRef.current = handler;
+  }, []);
+  const onMachineDepthChange = useCallback(
+    (depth: null | { title: string }) => {
+      setMachineDepth(depth);
+    },
+    []
+  );
   const [teamAbbr, setTeamAbbr] = useState<string | null>(null);
   /** DEV だけ Free / Pro を切り替えてゲートを確認する（実プランが Pro でも Free に落とせる） */
   const [devPlan, setDevPlan] = useState<boolean | null>(null);
@@ -148,6 +166,11 @@ export default function TradeBuzzPreviewScreenNative({
     setMode("buzz");
   };
 
+  const openMachineTab = () => {
+    setMachineAlive(true);
+    setMode("machine");
+  };
+
   const markBuzzAdSession = () => {
     setTradeBuzzAdEarned(true);
     setBuzzUnlocked(true);
@@ -178,120 +201,186 @@ export default function TradeBuzzPreviewScreenNative({
     }
   };
 
-  return (
-    <MobilePageShell title="トレード Buzz" appBackground onClose={onClose}>
-      <TradeBuzzIntroModalNative open={introOpen} language={language} onClose={dismissIntro} />
-      <ScrollView
-        contentContainerStyle={[
-          styles.pad,
-          { paddingBottom: bottomContentReserveY + 24 },
+  const showMachine = mode === "machine" && canSeeBuzz;
+  /** マシンに入ったら Buzz タブ・DEV 行を隠す（ボードも選手選択も同じ） */
+  const machineChromeHidden = showMachine;
+  const gateTitle = mode === "machine" ? "マシンを使う" : "Buzz を見る";
+
+  const leaveMachine = () => {
+    setMode("buzz");
+  };
+
+  const gate = (
+    <View style={styles.gate}>
+      <Text style={styles.gateEyebrow}>AD · FREE</Text>
+      <Text style={styles.gateTitle}>{gateTitle}</Text>
+      <Text style={styles.gateBody}>
+        短い動画広告のあと、トレード噂とトレードマシンを開けます。今日（日本時間）はもう広告なしで見られます。Pro は常に広告なし。
+      </Text>
+      <Pressable
+        onPress={() => void watchAd()}
+        disabled={adPlaying || !unlockReady}
+        style={[
+          styles.gateBtn,
+          adPlaying || !unlockReady ? styles.gateBtnBusy : null,
         ]}
+        accessibilityRole="button"
       >
-        {__DEV__ ? (
-          <View style={styles.devRow}>
-            <Pressable
-              onPress={() => {
-                const next = !(devPlan ?? planPro);
-                setDevPlan(next);
-                if (!next) setBuzzUnlocked(false);
-              }}
-              style={styles.banner}
-              accessibilityRole="button"
-            >
-              <Text style={styles.toggle}>
-                {isPro ? "DEV · Pro" : "DEV · Free"}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setIntroOpen(true)}
-              style={styles.banner}
-              accessibilityRole="button"
-            >
-              <Text style={styles.toggle}>DEV · 説明</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        <Text style={styles.gateBtnText}>
+          {adPlaying || !unlockReady ? "読み込んでいます…" : "広告を見て開く"}
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={() => {
+          if (__DEV__) setDevPlan(true);
+          else openProSubscribeNative("trade_buzz");
+        }}
+        style={styles.gateProLink}
+      >
+        <Text style={styles.gateProText}>
+          {__DEV__ ? "Pro にする（広告スキップ）" : "Pro で広告なし"}
+        </Text>
+      </Pressable>
+    </View>
+  );
 
-        <View style={{ marginBottom: 14 }}>
-          <CyberSlantedTabBarNative fill>
-            <CyberSlantedTabNative
-              label="Buzz"
-              active={mode === "buzz"}
-              onPress={openBuzzTab}
-              compact
-              fontWeight="700"
-            />
-            <CyberSlantedTabNative
-              label="確定"
-              active={mode === "confirmed"}
-              onPress={() => setMode("confirmed")}
-              compact
-              fontWeight="700"
-            />
-          </CyberSlantedTabBarNative>
-        </View>
+  return (
+    <MobilePageShell
+      title={
+        machineChromeHidden
+          ? machineDepth?.title ?? "トレードマシン"
+          : "トレード Buzz"
+      }
+      eyebrow={machineChromeHidden ? "TRADE MACHINE" : "PROFILE"}
+      subtitle={
+        machineChromeHidden && !machineDepth
+          ? TRADE_MACHINE_HOW_TO.body
+          : undefined
+      }
+      appBackground
+      onClose={onClose}
+      onBack={() => {
+        // 選手選択など → ボード → Buzz タブ、の順で戻る
+        if (showMachine && machineBackRef.current?.()) return;
+        if (showMachine) {
+          leaveMachine();
+          return;
+        }
+        onClose();
+      }}
+    >
+      <TradeBuzzIntroModalNative open={introOpen} language={language} onClose={dismissIntro} />
+      <View style={styles.column}>
+        {machineChromeHidden ? null : (
+          <View style={styles.pad}>
+            {__DEV__ ? (
+              <View style={styles.devRow}>
+                <Pressable
+                  onPress={() => {
+                    const next = !(devPlan ?? planPro);
+                    setDevPlan(next);
+                    if (!next) setBuzzUnlocked(false);
+                  }}
+                  style={styles.banner}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.toggle}>
+                    {isPro ? "DEV · Pro" : "DEV · Free"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setIntroOpen(true)}
+                  style={styles.banner}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.toggle}>DEV · 説明</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
-        {canSeeBuzz || mode === "confirmed" ? (
-          <View style={{ marginBottom: 14 }}>
-            <BuzzTeamFilterRowNative
-              abbrs={teamAbbrs}
-              selected={teamAbbr}
-              favoriteAbbr={favoriteAbbr}
-              onSelect={setTeamAbbr}
-            />
-          </View>
-        ) : null}
-
-        {mode === "buzz" ? (
-          canSeeBuzz ? (
-            <NbaTradeBuzzFeedNative
-              items={items}
-              teamAbbr={teamAbbr}
-              nowMs={nowMs}
-              asOfLabel={asOfJst}
-              showAdSlot={false}
-            />
-          ) : (
-            <View style={styles.gate}>
-              <Text style={styles.gateEyebrow}>AD · FREE</Text>
-              <Text style={styles.gateTitle}>Buzz を見る</Text>
-              <Text style={styles.gateBody}>
-                短い動画広告のあと、トレード噂のまとめを開けます。今日（日本時間）はもう広告なしで見られます。Pro は常に広告なし。
-              </Text>
-              <Pressable
-                onPress={() => void watchAd()}
-                disabled={adPlaying || !unlockReady}
-                style={[
-                  styles.gateBtn,
-                  adPlaying || !unlockReady ? styles.gateBtnBusy : null,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={styles.gateBtnText}>
-                  {adPlaying || !unlockReady
-                    ? "読み込んでいます…"
-                    : "広告を見て開く"}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  if (__DEV__) setDevPlan(true);
-                  else openProSubscribeNative("trade_buzz");
-                }}
-                style={styles.gateProLink}
-              >
-                <Text style={styles.gateProText}>
-                  {__DEV__ ? "Pro にする（広告スキップ）" : "Pro で広告なし"}
-                </Text>
-              </Pressable>
+            <View style={styles.tabs}>
+              <CyberSlantedTabBarNative fill>
+                <CyberSlantedTabNative
+                  label="Buzz"
+                  active={mode === "buzz"}
+                  onPress={openBuzzTab}
+                  compact
+                  fontWeight="700"
+                />
+                <CyberSlantedTabNative
+                  label="確定"
+                  active={mode === "confirmed"}
+                  onPress={() => setMode("confirmed")}
+                  compact
+                  fontWeight="700"
+                />
+                <CyberSlantedTabNative
+                  label="マシン"
+                  active={mode === "machine"}
+                  onPress={openMachineTab}
+                  compact
+                  fontWeight="700"
+                />
+              </CyberSlantedTabBarNative>
             </View>
-          )
+          </View>
+        )}
+
+        {machineAlive && canSeeBuzz ? (
+          <View
+            style={[styles.machine, showMachine ? null : styles.hidden]}
+            pointerEvents={showMachine ? "auto" : "none"}
+          >
+            <TradeMachinePreviewScreenNative
+              embedded
+              onClose={onClose}
+              onRegisterBack={registerMachineBack}
+              onDepthChange={onMachineDepthChange}
+            />
+          </View>
         ) : null}
 
-        {mode === "confirmed" ? (
-          <NbaTradeConfirmedFeedNative trades={confirmed} teamAbbr={teamAbbr} />
-        ) : null}
-      </ScrollView>
+        {showMachine ? null : (
+          <ScrollView
+            style={styles.feed}
+            contentContainerStyle={[
+              styles.feedPad,
+              { paddingBottom: bottomContentReserveY + 24 },
+            ]}
+          >
+            {canSeeBuzz || mode === "confirmed" ? (
+              <View style={styles.filter}>
+                <BuzzTeamFilterRowNative
+                  abbrs={teamAbbrs}
+                  selected={teamAbbr}
+                  favoriteAbbr={favoriteAbbr}
+                  onSelect={setTeamAbbr}
+                />
+              </View>
+            ) : null}
+
+            {mode === "buzz" ? (
+              canSeeBuzz ? (
+                <NbaTradeBuzzFeedNative
+                  items={items}
+                  teamAbbr={teamAbbr}
+                  nowMs={nowMs}
+                  asOfLabel={asOfJst}
+                  showAdSlot={false}
+                />
+              ) : (
+                gate
+              )
+            ) : null}
+
+            {mode === "confirmed" ? (
+              <NbaTradeConfirmedFeedNative trades={confirmed} teamAbbr={teamAbbr} />
+            ) : null}
+
+            {mode === "machine" ? gate : null}
+          </ScrollView>
+        )}
+      </View>
     </MobilePageShell>
   );
 }
@@ -299,9 +388,33 @@ export default function TradeBuzzPreviewScreenNative({
 const OX = "Oxanium_700Bold";
 
 const styles = StyleSheet.create({
+  column: {
+    flex: 1,
+    minHeight: 0,
+  },
   pad: {
     paddingHorizontal: 14,
     paddingTop: 8,
+  },
+  tabs: {
+    marginBottom: 14,
+  },
+  filter: {
+    marginBottom: 14,
+  },
+  feed: {
+    flex: 1,
+    minHeight: 0,
+  },
+  feedPad: {
+    paddingHorizontal: 14,
+  },
+  machine: {
+    flex: 1,
+    minHeight: 0,
+  },
+  hidden: {
+    display: "none",
   },
   devRow: {
     flexDirection: "row",
