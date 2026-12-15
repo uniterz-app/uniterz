@@ -114,6 +114,7 @@ type Props = {
     | "proLeagueTeaserPreview"
     | "streakFramePreview"
     | "streakTriviaPreview"
+    | "nbaQuizPreview"
     | "navBarPreview"
     | "formFacePreview"
     | "dustProSkinPreview"
@@ -325,6 +326,7 @@ export default function ProfileSideMenuModal({
       | "proLeagueTeaserPreview"
       | "streakFramePreview"
       | "streakTriviaPreview"
+    | "nbaQuizPreview"
     | "navBarPreview"
     | "formFacePreview"
       | "dustProSkinPreview"
@@ -747,6 +749,14 @@ export default function ProfileSideMenuModal({
                           onPress={() => openUserPage("streakTriviaPreview")}
                         >
                           連続ログイン カード
+                        </SideMenuItemButtonNative>
+                        <SideMenuItemButtonNative
+                          icon="head-question-outline"
+                          dense
+                          labelStyle={labelStyle}
+                          onPress={() => openUserPage("nbaQuizPreview")}
+                        >
+                          NBA 連勝クイズ
                         </SideMenuItemButtonNative>
                         <SideMenuItemButtonNative
                           icon="emoticon-outline"
