@@ -31,6 +31,8 @@ import NbaQuizPlayerAutocompleteNative from "./NbaQuizPlayerAutocompleteNative";
 import NbaQuizRankListNative from "./NbaQuizRankListNative";
 import TeamAbbrBadgeNative from "../games/TeamAbbrBadgeNative";
 import { auth } from "../../lib/firebase";
+import { useNativeUserPlan } from "../../hooks/useNativeUserPlan";
+import { showQuizRunRewardedAdNative } from "../ads/proPickRewardedAdNative";
 import { submitNbaQuizStreak } from "../../../../../lib/nba/quiz/fetchNbaQuizStreakBoard";
 import {
   MATCH_CARD_DISPLAY_FONT,
@@ -337,10 +339,14 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
   const [rankOpen, setRankOpen] = useState(false);
   const [myRank, setMyRank] = useState<number | null>(null);
   const [rankSubmitNote, setRankSubmitNote] = useState<string | null>(null);
+  const [adBusy, setAdBusy] = useState(false);
   const myUid = auth.currentUser?.uid ?? null;
+  const { isPro } = useNativeUserPlan(myUid);
 
   const genRef = useRef<NbaQuizGenerateState | null>(null);
   const streakRef = useRef(0);
+  /** この画面を開いてからの挑戦開始回数（3 の倍数で広告） */
+  const runCountRef = useRef(0);
   const deadlineRef = useRef<number | null>(null);
   /** 正解演出中など、タイマー進行を止める */
   const timerPausedRef = useRef(false);
@@ -813,6 +819,34 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
     [armQuestionTimer, division, endRun, pool, scopeTeamId]
   );
 
+  /** 3・6・9…回目の開始前だけリワード。Pro／広告失敗は止めない。途中閉じは開始しない。 */
+  const requestStartRun = useCallback(
+    async (teamIdOverride?: string | null) => {
+      if (adBusy) return;
+      if (division === "team") {
+        const tid = (teamIdOverride ?? scopeTeamId)?.trim() || null;
+        if (!tid) return;
+      }
+      const next = runCountRef.current + 1;
+      const needsAd = next % 3 === 0;
+      if (needsAd && !isPro) {
+        const uid = auth.currentUser?.uid;
+        if (uid) {
+          setAdBusy(true);
+          try {
+            const result = await showQuizRunRewardedAdNative({ userId: uid });
+            if (result === "closed") return;
+          } finally {
+            setAdBusy(false);
+          }
+        }
+      }
+      runCountRef.current = next;
+      startRun(teamIdOverride);
+    },
+    [adBusy, division, isPro, scopeTeamId, startRun]
+  );
+
   const openTeamChallenge = useCallback((teamId: string) => {
     setScopeTeamId(teamId);
     setTeamModalOpen(true);
@@ -1076,14 +1110,18 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
                     {"  が混在"}
                   </Text>
                   <Pressable
-                    onPress={() => startRun()}
+                    onPress={() => void requestStartRun()}
+                    disabled={adBusy}
                     style={({ pressed }) => [
                       styles.cta,
                       styles.ctaStretch,
+                      adBusy && styles.ctaDisabled,
                       pressed && styles.ctaPressed,
                     ]}
                   >
-                    <Text style={styles.ctaText}>START</Text>
+                    <Text style={styles.ctaText}>
+                      {adBusy ? "広告…" : "START"}
+                    </Text>
                   </Pressable>
                 </>
               )}
@@ -1405,14 +1443,18 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
                 </View>
               </Pressable>
               <Pressable
-                onPress={() => startRun()}
+                onPress={() => void requestStartRun()}
+                disabled={adBusy}
                 style={({ pressed }) => [
                   styles.cta,
                   styles.ctaStretch,
+                  adBusy && styles.ctaDisabled,
                   pressed && styles.ctaPressed,
                 ]}
               >
-                <Text style={styles.ctaText}>もう一度</Text>
+                <Text style={styles.ctaText}>
+                  {adBusy ? "広告…" : "もう一度"}
+                </Text>
               </Pressable>
               <Pressable
                 onPress={onClose}
@@ -1467,14 +1509,18 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
                     正解で次へ · ミスかタイムアップで終了。
                   </Text>
                   <Pressable
-                    onPress={() => startRun(scopeTeamId)}
+                    onPress={() => void requestStartRun(scopeTeamId)}
+                    disabled={adBusy}
                     style={({ pressed }) => [
                       styles.cta,
                       styles.ctaStretch,
+                      adBusy && styles.ctaDisabled,
                       pressed && styles.ctaPressed,
                     ]}
                   >
-                    <Text style={styles.ctaText}>挑戦する</Text>
+                    <Text style={styles.ctaText}>
+                      {adBusy ? "広告…" : "挑戦する"}
+                    </Text>
                   </Pressable>
                   <Pressable
                     onPress={() => setTeamModalOpen(false)}
