@@ -201,6 +201,8 @@ export type ProfileStackParamList = {
   StreakFramePreview: undefined;
   /** __DEV__ 連続ログインの区切り日カード */
   StreakTriviaPreview: undefined;
+  /** __DEV__ NBA 連勝クイズ */
+  NbaQuizPreview: undefined;
   /** __DEV__ ロスター名横の調子の顔 */
   FormFacePreview: undefined;
   /** __DEV__ Dust Pro Skin（Powder / Film） */

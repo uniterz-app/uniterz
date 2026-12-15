@@ -676,6 +676,15 @@ function ProfileStackScreen() {
         ) : null}
         {__DEV__ ? (
           <ProfileStack.Screen
+            name="NbaQuizPreview"
+            getComponent={() =>
+              require("../features/profile/screens/ProfileStackWrappers")
+                .NbaQuizPreviewScreenWrapper
+            }
+          />
+        ) : null}
+        {__DEV__ ? (
+          <ProfileStack.Screen
             name="FormFacePreview"
             getComponent={() =>
               require("../features/profile/screens/ProfileStackWrappers")
