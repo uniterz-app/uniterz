@@ -5,8 +5,8 @@
 import type { Firestore } from "firebase-admin/firestore";
 import {
   NBA_QUIZ_STREAK_BOARD_COLLECTION,
-  NBA_QUIZ_STREAK_BOARD_TOP_N,
   nbaQuizStreakBoardDocId,
+  nbaQuizStreakBoardTopN,
   type NbaQuizStreakBoard,
   type NbaQuizStreakRow,
   type NbaQuizStreakScope,
@@ -140,7 +140,7 @@ export async function upsertNbaQuizStreak(
     const others = prev.rows.filter((r) => r.uid !== input.uid);
     const rows = sortRows([nextRow, ...others]).slice(
       0,
-      NBA_QUIZ_STREAK_BOARD_TOP_N
+      nbaQuizStreakBoardTopN(scope)
     );
     const board: NbaQuizStreakBoard = {
       scope,

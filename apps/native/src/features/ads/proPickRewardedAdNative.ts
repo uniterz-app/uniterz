@@ -18,7 +18,7 @@ import { ensureAdsReadyNative, loadAdsModuleNative } from "./adsConsentNative";
 export type ProPickRewardedResult = "earned" | "closed" | "error";
 
 /** 広告の用途（広告ユニットを分ける単位） */
-export type RewardedAdPlacement = "pro_pick" | "trade_buzz";
+export type RewardedAdPlacement = "pro_pick" | "trade_buzz" | "quiz_run";
 
 type RewardedShowOpts = {
   userId: string;
@@ -35,9 +35,15 @@ function rewardedUnitId(testId: string, placement: RewardedAdPlacement): string 
       ? ios
         ? process.env.EXPO_PUBLIC_ADMOB_TRADE_BUZZ_REWARDED_IOS
         : process.env.EXPO_PUBLIC_ADMOB_TRADE_BUZZ_REWARDED_ANDROID
-      : ios
-        ? process.env.EXPO_PUBLIC_ADMOB_REWARDED_IOS
-        : process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID;
+      : placement === "quiz_run"
+        ? ios
+          ? process.env.EXPO_PUBLIC_ADMOB_QUIZ_REWARDED_IOS ||
+            process.env.EXPO_PUBLIC_ADMOB_REWARDED_IOS
+          : process.env.EXPO_PUBLIC_ADMOB_QUIZ_REWARDED_ANDROID ||
+            process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID
+        : ios
+          ? process.env.EXPO_PUBLIC_ADMOB_REWARDED_IOS
+          : process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID;
   return envId?.trim() || testId;
 }
 
@@ -207,6 +213,19 @@ export function showProPickRewardedAdNative(opts: {
   return showRewardedAdNative({
     userId: opts.userId,
     customData: { gameId: opts.gameId },
+    onPresented: opts.onPresented,
+  });
+}
+
+/** NBA 連勝クイズの挑戦開始（3 回ごと）。専用ユニット未設定時は PRO PICK にフォールバック */
+export function showQuizRunRewardedAdNative(opts: {
+  userId: string;
+  onPresented?: () => void;
+}): Promise<ProPickRewardedResult> {
+  return showRewardedAdNative({
+    userId: opts.userId,
+    customData: { feature: "quiz_run" },
+    placement: "quiz_run",
     onPresented: opts.onPresented,
   });
 }
