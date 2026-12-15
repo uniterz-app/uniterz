@@ -1,4 +1,4 @@
-import { officialSite } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpStoreLinks from "./OfficialLpStoreLinks";
 
 export default function OfficialLpFooter() {
@@ -6,7 +6,6 @@ export default function OfficialLpFooter() {
   const officialSite = copy.site;
   const year = new Date().getFullYear();
   const sns = [officialSite.sns.x, officialSite.sns.instagram];
-  const legal = copy.legal;
 
   return (
     <footer className="olp-footer">
@@ -24,12 +23,16 @@ export default function OfficialLpFooter() {
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[#8b97ad]">
           {sns.map((item) =>
             item.href ? (
-              <a key={item.label} href={item.href} className="text-inherit no-underline">
+              <a
+                key={item.label}
+                href={item.href}
+                className="text-inherit no-underline"
+              >
                 {item.label}
               </a>
             ) : (
               <span key={item.label}>
-                {item.label}: {copy.snsSoon}
+                {item.label}: {copy.snsSoon ?? "準備中"}
               </span>
             )
           )}

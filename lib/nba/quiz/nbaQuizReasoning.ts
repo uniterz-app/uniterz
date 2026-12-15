@@ -951,7 +951,7 @@ export function tryCareerTrailQuiz(
   const max = Math.max(...correct.pts.map((p) => p.value), 1);
   return {
     id: key,
-    difficulty: ctx.difficulty === "easy" ? "normal" : ctx.difficulty,
+    difficulty: ctx.difficulty,
     kind: "choice",
     prompt: "このレギュラー PPG の推移は誰？",
     visual: {
@@ -1020,7 +1020,7 @@ export function tryTeammateQuiz(
   const distractors = shuffle(never, ctx.rng).slice(0, 3);
   return {
     id: key,
-    difficulty: ctx.difficulty === "easy" ? "normal" : ctx.difficulty,
+    difficulty: ctx.difficulty,
     kind: "choice",
     prompt: `${focal.name} と、同じチーム・同じシーズンでプレーしたことがあるのは？`,
     choices: shuffle(

@@ -109,7 +109,7 @@ export async function fetchNbaQuizCareerKit(options: {
     });
     const playerName = resolvePlayerName(
       playerId,
-      data.playerName,
+      undefined,
       options.nameByPlayerId
     );
     // 名前が無い選手はパス／推移／チームメイトに使わない（Player 9 表示を避ける）
