@@ -215,14 +215,14 @@ export default function NbaQuizRankListNative({
         </View>
       ) : (
         <View style={styles.subRow}>
-          <Text style={styles.sub}>リーグ部門 · ベスト連勝</Text>
+          <Text style={styles.sub}>リーグ部門 · ベスト連勝 · TOP 50</Text>
           <Text style={styles.subHint}>STREAK</Text>
         </View>
       )}
 
       {scope === "team" && !teamPickerOpen ? (
         <View style={styles.subRow}>
-          <Text style={styles.sub}>{teamNick} 部門</Text>
+          <Text style={styles.sub}>{teamNick} 部門 · TOP 30</Text>
           <Text style={styles.subHint}>STREAK</Text>
         </View>
       ) : null}
