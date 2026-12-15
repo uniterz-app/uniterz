@@ -2032,6 +2032,8 @@ export default function ProfileHomeScreen({
           navigation.navigate("StreakFramePreview");
         else if (page === "streakTriviaPreview" && __DEV__)
           navigation.navigate("StreakTriviaPreview");
+        else if (page === "nbaQuizPreview" && __DEV__)
+          navigation.navigate("NbaQuizPreview");
         else if (page === "formFacePreview" && __DEV__)
           navigation.navigate("FormFacePreview");
         else if (page === "dustProSkinPreview" && __DEV__)

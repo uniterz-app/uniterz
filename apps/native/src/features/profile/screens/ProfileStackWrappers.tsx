@@ -25,6 +25,7 @@ import LiveGameStatsPreviewScreenNative from "../../games/live/LiveGameStatsPrev
 import ProLeagueTeaserPreviewScreenNative from "../../rankings/ProLeagueTeaserPreviewScreenNative";
 import StreakFramePreviewScreenNative from "../../rankings/StreakFramePreviewScreenNative";
 import StreakTriviaPreviewScreenNative from "../StreakTriviaPreviewScreenNative";
+import NbaQuizScreenNative from "../../quiz/NbaQuizScreenNative";
 import FormFacePreviewScreenNative from "../FormFacePreviewScreenNative";
 import DustProSkinPreviewScreenNative from "../kinetik/DustProSkinPreviewScreenNative";
 import MilestoneProSkinPreviewScreenNative from "../kinetik/MilestoneProSkinPreviewScreenNative";
@@ -344,6 +345,12 @@ export function StreakTriviaPreviewScreenWrapper() {
   const navigation =
     useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
   return <StreakTriviaPreviewScreenNative onClose={() => navigation.goBack()} />;
+}
+
+export function NbaQuizPreviewScreenWrapper() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  return <NbaQuizScreenNative onClose={() => navigation.goBack()} />;
 }
 
 export function StreakFramePreviewScreenWrapper() {
