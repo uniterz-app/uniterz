@@ -19,10 +19,6 @@ import {
   resolveRankingPeriodRangeForLabel,
   type RankingPeriod,
 } from "@/lib/rankings/rankingPeriod";
-import {
-  christmasRangeForNow,
-  cupRangeForNow,
-} from "@/lib/rankings/nbaCupRankingPeriod";
 import type {
   PeriodBulkMetricPayload,
   PeriodMetricKey,

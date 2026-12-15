@@ -1,11 +1,11 @@
-import { officialHero, officialHeroScreens } from "@/lib/lp/officialSiteContent";
+import { useOfficialLp } from "@/lib/lp/OfficialLpLangContext";
 import OfficialLpLoginCta from "./OfficialLpLoginCta";
 import OfficialLpShot from "./OfficialLpShot";
 import OfficialLpStoreLinks from "./OfficialLpStoreLinks";
 
 export default function OfficialLpHero() {
   const { copy } = useOfficialLp();
-  const { hero: officialHero, heroScreens: officialHeroScreens, site: officialSite } = copy;
+  const { hero: officialHero, heroScreens: officialHeroScreens } = copy;
   const { left, leftBack, right } = officialHeroScreens;
 
   return (
