@@ -1,8 +1,9 @@
 /**
  * クイズ用選手名の予測変換。
  * 入力すると先頭一致の候補が出る（検索バー UX ではない）。
+ * 英字・カタカナ／ひらがな対応。
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Keyboard,
   Pressable,
@@ -14,6 +15,10 @@ import {
 } from "react-native";
 import { useNbaStatsSearchBundles } from "../../../../../lib/nba/useNbaStatsSearchBundles";
 import { suggestNbaQuizPlayers } from "../../../../../lib/nba/quiz/nbaQuizPlayerSuggest";
+import {
+  fetchNbaPlayerKanaNamesMap,
+  type NbaQuizPlayerKanaMap,
+} from "../../../../../lib/nba/quiz/fetchNbaPlayerKanaNamesClient";
 import type { NbaStatsSearchHit } from "../../../../../lib/nba/nbaStatsSearch";
 import { getUniterzApiBaseUrl } from "../games/submitPredictionApi";
 import TeamAbbrBadgeNative from "../games/TeamAbbrBadgeNative";
@@ -30,11 +35,33 @@ export default function NbaQuizPlayerAutocompleteNative({
   disabled = false,
 }: Props) {
   const [query, setQuery] = useState("");
+  const [kanaByPlayerId, setKanaByPlayerId] =
+    useState<NbaQuizPlayerKanaMap | null>(null);
   const apiBaseUrl = getUniterzApiBaseUrl();
   const bundles = useNbaStatsSearchBundles({ kind: "player", apiBaseUrl });
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void fetchNbaPlayerKanaNamesMap({
+      apiBaseUrl,
+      signal: ac.signal,
+    })
+      .then((map) => {
+        if (ac.signal.aborted) return;
+        setKanaByPlayerId(map);
+      })
+      .catch(() => {
+        if (ac.signal.aborted) return;
+        setKanaByPlayerId(new Map());
+      });
+    return () => {
+      ac.abort();
+    };
+  }, [apiBaseUrl]);
+
   const suggestions = useMemo(
-    () => suggestNbaQuizPlayers(query, bundles, 8),
-    [query, bundles]
+    () => suggestNbaQuizPlayers(query, bundles, 8, kanaByPlayerId),
+    [query, bundles, kanaByPlayerId]
   );
 
   return (
@@ -44,10 +71,10 @@ export default function NbaQuizPlayerAutocompleteNative({
         value={query}
         onChangeText={setQuery}
         editable={!disabled}
-        placeholder="名前を入力（例: L → Luka…）"
+        placeholder="名前を入力（例: L / ルカ）"
         placeholderTextColor="rgba(255,255,255,0.35)"
         autoCorrect={false}
-        autoCapitalize="words"
+        autoCapitalize="none"
         autoComplete="off"
         returnKeyType="done"
         style={styles.input}
@@ -94,7 +121,7 @@ export default function NbaQuizPlayerAutocompleteNative({
           )}
         </View>
       ) : (
-        <Text style={styles.hint}>1文字入れると候補が出ます</Text>
+        <Text style={styles.hint}>1文字入れると候補が出ます（英字・カナ可）</Text>
       )}
     </View>
   );

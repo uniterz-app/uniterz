@@ -40,6 +40,13 @@ export function hiraganaToKatakana(text: string): string {
   return text.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
 }
 
+/** かな照合用（中点・空白除去・ひらがな→カタカナ） */
+export function normalizeKanaName(raw: string): string {
+  return hiraganaToKatakana(raw.normalize("NFKC"))
+    .replace(/[・･\s=＝.]/g, "")
+    .replace(/ヴ/g, "ブ");
+}
+
 /** 長音・促音は落とす（子音の並びで比べるので要らない） */
 export function kanaToRomaji(text: string): string {
   const s = hiraganaToKatakana(text);

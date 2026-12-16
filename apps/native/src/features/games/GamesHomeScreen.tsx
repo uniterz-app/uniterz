@@ -3342,19 +3342,16 @@ export default function GamesHomeScreen({
                 accessibilityLabel="calendar"
               />
             </Animated.View>
-            {/* ASK はベータ。ストアビルドには入口を出さない */}
-            {__DEV__ ? (
-              <Animated.View
-                key={`ask-${headerMotionKey}`}
-                entering={webGamesMotion ? gamesTopBarFilterEntering : undefined}
-              >
-                <GamesHeaderFilterButtonNative
-                  icon="chat-processing-outline"
-                  onPress={() => navigation.navigate("NbaAsk")}
-                  accessibilityLabel={nbaAskCopy(gamesLanguage).open}
-                />
-              </Animated.View>
-            ) : null}
+            <Animated.View
+              key={`ask-${headerMotionKey}`}
+              entering={webGamesMotion ? gamesTopBarFilterEntering : undefined}
+            >
+              <GamesHeaderFilterButtonNative
+                icon="chat-processing-outline"
+                onPress={() => navigation.navigate("NbaAsk")}
+                accessibilityLabel={nbaAskCopy(gamesLanguage).open}
+              />
+            </Animated.View>
           </View>
         </View>
       {showInitialSkeleton ? (

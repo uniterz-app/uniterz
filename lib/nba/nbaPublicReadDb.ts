@@ -54,6 +54,8 @@ const NBA_PUBLIC_DOC_CACHE_TTL: Readonly<Record<string, number>> = {
   nbaPlayerSeasonMetrics: DEFAULT_TTL_SEC,
   nbaPlayerOutImpact: DEFAULT_TTL_SEC,
   nbaPlayerKanaNames: DEFAULT_TTL_SEC,
+  /** クイズ用キャリアキット（パス／推移／同チーム）。日次 ingest 後に tag 破棄 */
+  nbaQuizCareerKit: DEFAULT_TTL_SEC,
   /** トレード Buzz / 確定。書き込み後は tag 破棄。期限は保険だけ */
   nbaTradeBuzz: DEFAULT_TTL_SEC,
   /** チームの指名権。ingest 後は tag 破棄 */

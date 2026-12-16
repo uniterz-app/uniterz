@@ -72,10 +72,7 @@ import type {
   NbaQuizCareerMembership,
   NbaQuizCareerTrail,
 } from "../../../../../lib/nba/quiz/nbaQuizCareerKit";
-import {
-  fetchNbaQuizCareerKit,
-  nbaQuizCareerCandidateIds,
-} from "../../../../../lib/nba/quiz/fetchNbaQuizCareerPaths";
+import { fetchNbaQuizCareerKitSnapshot } from "../../../../../lib/nba/quiz/fetchNbaQuizCareerKitClient";
 import { fetchNbaQuizGameKit } from "../../../../../lib/nba/quiz/fetchNbaQuizGameKit";
 import type { NbaQuizGameKit } from "../../../../../lib/nba/quiz/fetchNbaQuizGameKit";
 import {
@@ -475,32 +472,12 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
     };
   }, [division, scopeTeamId]);
 
-  /** リーダー表が揃ったらキャリア doc からパス／推移／チームメイトを生成 */
+  /** キャリアキット 1 GET（ingest 済みスナップショット） */
   useEffect(() => {
-    if (players.loading || rosterLoading) return;
-    const nameByPlayerId = nbaQuizNameMapFromLeaders(players.bundle.season);
-    const extraIds: string[] = [];
-    for (const r of rosterPlayers) {
-      const id = String(r.playerId ?? "").trim();
-      const name = String(r.name ?? "").trim();
-      if (id && name && !nameByPlayerId.has(id)) nameByPlayerId.set(id, name);
-      // 出場多めの選手もキャリア候補に（移籍組を厚くする）
-      if (id && r.gp >= 35 && r.ppg >= 8) extraIds.push(id);
-    }
-    const ids = nbaQuizCareerCandidateIds(players.bundle.season, extraIds);
-    if (ids.length === 0) {
-      setCareerPaths([]);
-      setCareerTrails([]);
-      setCareerMemberships([]);
-      setCareerPathsLoading(false);
-      return;
-    }
     const ac = new AbortController();
     setCareerPathsLoading(true);
-    void fetchNbaQuizCareerKit({
+    void fetchNbaQuizCareerKitSnapshot({
       apiBaseUrl,
-      playerIds: ids,
-      nameByPlayerId,
       signal: ac.signal,
     })
       .then((kit) => {
@@ -522,13 +499,7 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
     return () => {
       ac.abort();
     };
-  }, [
-    apiBaseUrl,
-    players.loading,
-    players.bundle.season,
-    rosterLoading,
-    rosterPlayers,
-  ]);
+  }, [apiBaseUrl]);
 
   /** 直近試合日の得点王・点差・連勝 */
   useEffect(() => {
