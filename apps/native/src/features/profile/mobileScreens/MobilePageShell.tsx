@@ -4,7 +4,7 @@
  * 戻るは右端 BACK タブ（`CyberSubpageShellNative` 既定）。
  */
 import { ReactNode } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View } from "react-native";
 import CyberSubpageShellNative from "../../../ui/CyberSubpageShellNative";
 
 type Props = {
@@ -19,6 +19,8 @@ type Props = {
   appBackground?: boolean;
   /** ページ面の塗り（既定はメッシュと同系の近黒） */
   backgroundColor?: string;
+  /** 見出し帯を透過して背面画像を見せる */
+  headerTransparent?: boolean;
   /**
    * MainTab の UNITERZ ブランド棚の下で使うとき true（既定）。
    * 互換のため残す（余白はブランド棚側で確保済み）。
@@ -39,19 +41,19 @@ export default function MobilePageShell({
   eyebrow = "PROFILE",
   appBackground = false,
   backgroundColor,
+  headerTransparent = false,
   edgeBack = true,
   children,
 }: Props) {
-  const { width } = useWindowDimensions();
   const backHandler = onBack ?? onClose;
 
+  // 幅は親に stretch（Fold のヒンジ／セーフエリアで固定 width が右端クリップするのを避ける）
   return (
     <View
       style={[
         styles.root,
         appBackground && styles.rootAppBackground,
         backgroundColor ? { backgroundColor } : null,
-        { width },
       ]}
     >
       <CyberSubpageShellNative
@@ -62,6 +64,7 @@ export default function MobilePageShell({
         edgeBack={edgeBack}
         scroll={false}
         contentStyle={styles.body}
+        headerTransparent={headerTransparent}
       >
         {children}
       </CyberSubpageShellNative>
@@ -72,6 +75,7 @@ export default function MobilePageShell({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    alignSelf: "stretch",
     backgroundColor: "#070708",
   },
   rootAppBackground: {

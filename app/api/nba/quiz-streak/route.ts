@@ -95,6 +95,8 @@ export async function POST(req: Request) {
       displayName: chrome.displayName,
       handle: chrome.handle,
       photoURL: chrome.photoURL,
+      plan: chrome.plan,
+      planProBgVariant: chrome.planProBgVariant,
       bestStreak: streak,
       scope,
       teamId: scope === "team" ? teamId : null,

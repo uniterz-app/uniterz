@@ -29,6 +29,7 @@ import MobilePageShell from "../profile/mobileScreens/MobilePageShell";
 import { getUniterzApiBaseUrl } from "../games/submitPredictionApi";
 import NbaQuizPlayerAutocompleteNative from "./NbaQuizPlayerAutocompleteNative";
 import NbaQuizRankListNative from "./NbaQuizRankListNative";
+import NbaQuizCourtBgNative from "./NbaQuizCourtBgNative";
 import TeamAbbrBadgeNative from "../games/TeamAbbrBadgeNative";
 import { auth } from "../../lib/firebase";
 import { useNativeUserPlan } from "../../hooks/useNativeUserPlan";
@@ -94,7 +95,10 @@ import { fetchTeamPayrollsSnapshot } from "../../../../../lib/nba/teamPayroll/fe
 import type { NbaTeamPayrollsBundle } from "../../../../../lib/nba/teamPayroll/teamPayrollTypes";
 import { useNbaLeagueHubNative } from "../games/leagueHub/useNbaLeagueHubNative";
 import { useMyNbaFavoritesNative } from "../profile/useMyNbaFavoritesNative";
-import { nbaQuizTeamAbbr } from "../../../../../lib/nba/quiz/nbaQuizTeamScope";
+import {
+  NBA_QUIZ_TEAM_DIVISION_ENABLED,
+  nbaQuizTeamAbbr,
+} from "../../../../../lib/nba/quiz/nbaQuizTeamScope";
 import {
   NBA_EAST_TEAM_IDS,
   NBA_WEST_TEAM_IDS,
@@ -132,7 +136,7 @@ function difficultyColor(d: NbaQuizDifficulty): string {
   return PINK;
 }
 
-/** 終了レビュー用: 正解＋他候補のスタッツ行 */
+/** 終了レビュー用: 正解＋他候補のスタッツ行（年俸・PPG 等は choice.detail） */
 function buildQuizReviewRows(q: NbaQuizQuestion): {
   label: string;
   detail?: string;
@@ -166,6 +170,9 @@ function buildQuizReviewRows(q: NbaQuizQuestion): {
         correct: true,
       };
     });
+  }
+  if (q.kind === "playerSearch" && q.answerLabel) {
+    return [{ label: q.answerLabel, correct: true }];
   }
   return [];
 }
@@ -471,19 +478,22 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
   /** リーダー表が揃ったらキャリア doc からパス／推移／チームメイトを生成 */
   useEffect(() => {
     if (players.loading || rosterLoading) return;
-    const ids = nbaQuizCareerCandidateIds(players.bundle.season);
+    const nameByPlayerId = nbaQuizNameMapFromLeaders(players.bundle.season);
+    const extraIds: string[] = [];
+    for (const r of rosterPlayers) {
+      const id = String(r.playerId ?? "").trim();
+      const name = String(r.name ?? "").trim();
+      if (id && name && !nameByPlayerId.has(id)) nameByPlayerId.set(id, name);
+      // 出場多めの選手もキャリア候補に（移籍組を厚くする）
+      if (id && r.gp >= 35 && r.ppg >= 8) extraIds.push(id);
+    }
+    const ids = nbaQuizCareerCandidateIds(players.bundle.season, extraIds);
     if (ids.length === 0) {
       setCareerPaths([]);
       setCareerTrails([]);
       setCareerMemberships([]);
       setCareerPathsLoading(false);
       return;
-    }
-    const nameByPlayerId = nbaQuizNameMapFromLeaders(players.bundle.season);
-    for (const r of rosterPlayers) {
-      const id = String(r.playerId ?? "").trim();
-      const name = String(r.name ?? "").trim();
-      if (id && name && !nameByPlayerId.has(id)) nameByPlayerId.set(id, name);
     }
     const ac = new AbortController();
     setCareerPathsLoading(true);
@@ -895,7 +905,11 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
     (choiceId: string) => {
       if (!question || phase !== "playing" || question.kind !== "order") return;
       if (locked) return;
-      if (orderPicks.includes(choiceId)) return;
+      // 同じ枠をもう一度タップ → その選択だけ外す
+      if (orderPicks.includes(choiceId)) {
+        setOrderPicks(orderPicks.filter((id) => id !== choiceId));
+        return;
+      }
       const next = [...orderPicks, choiceId];
       setOrderPicks(next);
       const need = question.correctOrderIds?.length ?? 0;
@@ -953,12 +967,20 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
   }));
 
   return (
-    <MobilePageShell title="NBA QUIZ" onClose={onClose} eyebrow="DEV">
-      <View style={styles.root}>
-        <View style={styles.topMeta}>
-          <Text style={styles.metaKicker}>SEASON {seasonLabel}</Text>
-          <Text style={styles.metaKicker}>BEST {best}</Text>
-        </View>
+    <View style={styles.page}>
+      <NbaQuizCourtBgNative />
+      <MobilePageShell
+        title="NBA QUIZ"
+        onClose={onClose}
+        eyebrow="DEV"
+        backgroundColor="transparent"
+        headerTransparent
+      >
+        <View style={styles.root}>
+          <View style={styles.topMeta}>
+            <Text style={styles.metaKicker}>SEASON {seasonLabel}</Text>
+            <Text style={styles.metaKicker}>BEST {best}</Text>
+          </View>
 
         <ScrollView
           style={styles.scroll}
@@ -990,7 +1012,7 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
               <Text style={[styles.body, styles.centerText]}>
                 正解で次へ。ミスかタイムアップで終了。{"\n"}
                 1問あたり 60 秒 · ヒント 3 回まで。{"\n"}
-                TEAM 部門はそのチームの知識を問う。
+                リーグ全体のスタッツ・移籍・ドラフトから出題。
               </Text>
 
               <Pressable
@@ -1010,22 +1032,24 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
                 </View>
               </Pressable>
 
-              <View style={styles.divTabs}>
-                <CyberSlantedTabBarNative fill>
-                  <CyberSlantedTabNative
-                    label="LEAGUE"
-                    active={division === "league"}
-                    onPress={() => setDivision("league")}
-                  />
-                  <CyberSlantedTabNative
-                    label="TEAM"
-                    active={division === "team"}
-                    onPress={() => setDivision("team")}
-                  />
-                </CyberSlantedTabBarNative>
-              </View>
+              {NBA_QUIZ_TEAM_DIVISION_ENABLED ? (
+                <View style={styles.divTabs}>
+                  <CyberSlantedTabBarNative fill>
+                    <CyberSlantedTabNative
+                      label="LEAGUE"
+                      active={division === "league"}
+                      onPress={() => setDivision("league")}
+                    />
+                    <CyberSlantedTabNative
+                      label="TEAM"
+                      active={division === "team"}
+                      onPress={() => setDivision("team")}
+                    />
+                  </CyberSlantedTabBarNative>
+                </View>
+              ) : null}
 
-              {division === "team" ? (
+              {NBA_QUIZ_TEAM_DIVISION_ENABLED && division === "team" ? (
                 <View style={styles.teamPickWrap}>
                   <Text style={[styles.teamPickLabel, styles.centerText]}>
                     チームを選ぶ
@@ -1357,7 +1381,6 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
                     ? "MISS"
                     : "CLEAR"}
               </Text>
-              <Text style={[styles.heroTitle, styles.centerText]}>終了</Text>
               <Text style={styles.streakNumHuge}>{streak}</Text>
               <Text style={styles.dim}>連続正解</Text>
               <Text style={[styles.streakNote, styles.centerText]}>
@@ -1538,12 +1561,18 @@ export default function NbaQuizScreenNative({ onClose }: Props) {
         </Modal>
       </View>
     </MobilePageShell>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  scroll: { flex: 1 },
+  page: {
+    flex: 1,
+    backgroundColor: "#080c10",
+    overflow: "hidden",
+  },
+  root: { flex: 1, backgroundColor: "transparent" },
+  scroll: { flex: 1, backgroundColor: "transparent" },
   content: {
     paddingHorizontal: 14,
     paddingBottom: 48,
@@ -1652,8 +1681,8 @@ const styles = StyleSheet.create({
   panel: {
     position: "relative",
     borderWidth: 1,
-    borderColor: "rgba(0,245,255,0.28)",
-    backgroundColor: "rgba(5,8,8,0.88)",
+    borderColor: "rgba(0,245,255,0.45)",
+    backgroundColor: "rgba(5,8,8,0.78)",
     padding: 16,
     gap: 14,
     overflow: "visible",
@@ -1661,6 +1690,7 @@ const styles = StyleSheet.create({
   },
   readyPanel: {
     alignItems: "stretch",
+    backgroundColor: "rgba(5, 8, 12, 0.72)",
   },
   endedPanel: {
     alignItems: "center",
@@ -1770,10 +1800,13 @@ const styles = StyleSheet.create({
     color: "#fff",
   },
   reviewRowDetail: {
+    flexShrink: 0,
+    maxWidth: "42%",
     fontFamily: METRIC_FONT,
     color: "rgba(255,255,255,0.55)",
     fontSize: 12,
     fontWeight: "700",
+    textAlign: "right",
   },
   reviewRowDetailCorrect: {
     color: LIME,

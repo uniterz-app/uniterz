@@ -5,6 +5,7 @@ export type PlayerCareerSeasonsApiPayload = {
   ok: true;
   season: string;
   playerId: string;
+  playerName?: string | null;
   careerSeasons: {
     regular: NbaPlayerCareerSeasonRow[];
     playoffs: NbaPlayerCareerSeasonRow[];

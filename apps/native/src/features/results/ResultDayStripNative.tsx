@@ -12,6 +12,8 @@ export default function ResultDayStripNative({
   dayPoints,
   pickupPoints = null,
   splitByPickup = false,
+  /** 1行表示のとき左に付ける種別（PICK UP 絞り込み用） */
+  soloKind = null,
   entranceActive = false,
   sectionStaggerIndex = 0,
   linesToScreenEdge = false,
@@ -23,6 +25,7 @@ export default function ResultDayStripNative({
   pickupPoints?: NativeDayPointsHeader;
   /** 日付帯の ALL と PICK UP を上下2段にする */
   splitByPickup?: boolean;
+  soloKind?: "ALL" | "PICK UP" | null;
   entranceActive?: boolean;
   sectionStaggerIndex?: number;
   /** 日付を画面中央に置き、両側の線を画面端まで伸ばす */
@@ -41,6 +44,10 @@ export default function ResultDayStripNative({
             <DaySplitCell label="ALL" points={dayPoints} />
             <View style={styles.splitRule} />
             <DaySplitCell label="PICK UP" points={pickupPoints} />
+          </Animated.View>
+        ) : soloKind ? (
+          <Animated.View style={[styles.splitTrack, rightClusterStyle]}>
+            <DaySplitCell label={soloKind} points={dayPoints} />
           </Animated.View>
         ) : dayPoints?.variant === "total" ? (
           <Animated.View style={[styles.statsRow, rightClusterStyle]}>

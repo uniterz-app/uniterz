@@ -16,6 +16,7 @@ import {
   useLeagueStatsCollapse,
   useLeagueStatsRailMotion,
 } from "./LeagueStatsCollapseNative";
+import { leagueStatsRailWidth } from "./leagueStatsRailWidth";
 
 type TrendId =
   | "l10"
@@ -151,7 +152,7 @@ export default function NbaTeamTrendListNative({
   onSelectTeam: (teamId: string) => void;
 }) {
   const [id, setId] = useState<TrendId>("l10");
-  const railW = Math.round(useWindowDimensions().width * 0.22);
+  const railW = leagueStatsRailWidth(useWindowDimensions().width);
   const { pinned, wide, railWidth, onRailDragStart, onRailScroll } = useLeagueStatsRailMotion(railW);
   const { onTableScroll } = useLeagueStatsCollapse();
   const { bottomContentReserveY } = useBottomTabBarInsets();

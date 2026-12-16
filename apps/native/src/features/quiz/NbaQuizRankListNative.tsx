@@ -13,26 +13,22 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useReducedMotion } from "react-native-reanimated";
 import TeamAbbrBadgeNative from "../games/TeamAbbrBadgeNative";
 import {
   MATCH_CARD_DISPLAY_FONT,
-  MATCH_CARD_METRIC_FONT,
   MATCH_CARD_TEAM_NAME_FONT,
 } from "../games/matchCardTypography";
 import {
   CyberSlantedTabBarNative,
   CyberSlantedTabNative,
 } from "../rankings/CyberSlantedTabNative";
-import {
-  METRIC_FONT,
-  rankingNameFont,
-  RANK_DISPLAY_FONT,
-} from "../rankings/rankingsUiTheme";
+import { CyberRankingListRowNative } from "../rankings/CyberRankingListRowNative";
+import { METRIC_FONT } from "../rankings/rankingsUiTheme";
 import { getUniterzApiBaseUrl } from "../games/submitPredictionApi";
 import { fetchNbaQuizStreakBoard } from "../../../../../lib/nba/quiz/fetchNbaQuizStreakBoard";
 import type {
   NbaQuizStreakBoard,
-  NbaQuizStreakRow,
   NbaQuizStreakScope,
 } from "../../../../../lib/nba/quiz/nbaQuizStreakTypes";
 import {
@@ -40,10 +36,14 @@ import {
   NBA_WEST_TEAM_IDS,
 } from "../../../../../lib/nba/nbaConferenceTeams";
 import { getNbaTeamNicknameById } from "../../../../../lib/nba-team-names";
-import { nbaQuizTeamAbbr } from "../../../../../lib/nba/quiz/nbaQuizTeamScope";
+import {
+  NBA_QUIZ_TEAM_DIVISION_ENABLED,
+  nbaQuizTeamAbbr,
+} from "../../../../../lib/nba/quiz/nbaQuizTeamScope";
+import { rankingRowProSkinVariant } from "../../../../../lib/rankings/rankingRowProSkinVariant";
+import { formatSquadRequestRelativeTime } from "../../../../../lib/squads/squadBattleUiCopy";
 
 const ACCENT = "#00F5FF";
-const GOLD = "#F5C542";
 const LIME = "#C8FF3D";
 
 type Props = {
@@ -60,11 +60,18 @@ export default function NbaQuizRankListNative({
   onClose,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion() ?? false;
   const apiBaseUrl = getUniterzApiBaseUrl();
-  const [scope, setScope] = useState<NbaQuizStreakScope>(initialScope);
-  const [teamId, setTeamId] = useState<string | null>(initialTeamId);
+  const [scope, setScope] = useState<NbaQuizStreakScope>(() =>
+    NBA_QUIZ_TEAM_DIVISION_ENABLED ? initialScope : "league"
+  );
+  const [teamId, setTeamId] = useState<string | null>(
+    NBA_QUIZ_TEAM_DIVISION_ENABLED ? initialTeamId : null
+  );
   const [teamPickerOpen, setTeamPickerOpen] = useState(
-    initialScope === "team" && !initialTeamId
+    NBA_QUIZ_TEAM_DIVISION_ENABLED &&
+      initialScope === "team" &&
+      !initialTeamId
   );
   const [board, setBoard] = useState<NbaQuizStreakBoard | null>(null);
   const [available, setAvailable] = useState(true);
@@ -118,31 +125,33 @@ export default function NbaQuizRankListNative({
         <View style={styles.closeBtn} />
       </View>
 
-      <View style={styles.tabs}>
-        <CyberSlantedTabBarNative fill>
-          <CyberSlantedTabNative
-            label="LEAGUE"
-            active={scope === "league"}
-            onPress={() => {
-              setScope("league");
-              setTeamPickerOpen(false);
-            }}
-          />
-          <CyberSlantedTabNative
-            label="TEAM"
-            active={scope === "team"}
-            onPress={() => {
-              setScope("team");
-              if (!teamId) {
-                setTeamId(NBA_EAST_TEAM_IDS[0] ?? null);
-                setTeamPickerOpen(true);
-              }
-            }}
-          />
-        </CyberSlantedTabBarNative>
-      </View>
+      {NBA_QUIZ_TEAM_DIVISION_ENABLED ? (
+        <View style={styles.tabs}>
+          <CyberSlantedTabBarNative fill>
+            <CyberSlantedTabNative
+              label="LEAGUE"
+              active={scope === "league"}
+              onPress={() => {
+                setScope("league");
+                setTeamPickerOpen(false);
+              }}
+            />
+            <CyberSlantedTabNative
+              label="TEAM"
+              active={scope === "team"}
+              onPress={() => {
+                setScope("team");
+                if (!teamId) {
+                  setTeamId(NBA_EAST_TEAM_IDS[0] ?? null);
+                  setTeamPickerOpen(true);
+                }
+              }}
+            />
+          </CyberSlantedTabBarNative>
+        </View>
+      ) : null}
 
-      {scope === "team" ? (
+      {NBA_QUIZ_TEAM_DIVISION_ENABLED && scope === "team" ? (
         <View style={styles.teamBlock}>
           <Pressable
             onPress={() => setTeamPickerOpen((v) => !v)}
@@ -259,51 +268,50 @@ export default function NbaQuizRankListNative({
             style={styles.list}
             contentContainerStyle={styles.listContent}
           >
-            {rows.map((row, i) => (
-              <RankRow
-                key={row.uid}
-                rank={i + 1}
-                row={row}
-                mine={Boolean(myUid && row.uid === myUid)}
-              />
-            ))}
+            {rows.map((row, i) => {
+              const rank = i + 1;
+              const mine = Boolean(myUid && row.uid === myUid);
+              const plan = row.plan === "pro" ? "pro" : "free";
+              const proSkinVariant = rankingRowProSkinVariant(
+                plan,
+                row.planProBgVariant
+              );
+              const timeLabel =
+                row.updatedAtMs > 0
+                  ? formatSquadRequestRelativeTime(row.updatedAtMs, "ja")
+                  : null;
+              return (
+                <View key={row.uid} style={mine ? styles.meRow : null}>
+                  <CyberRankingListRowNative
+                    rank={rank}
+                    displayName={
+                      mine
+                        ? `${row.displayName || row.handle || "Unknown"} · YOU`
+                        : row.displayName || row.handle || "Unknown"
+                    }
+                    photoURL={row.photoURL}
+                    countryCode={row.countryCode}
+                    metric="streak"
+                    counted={row.bestStreak}
+                    language="ja"
+                    isPro={plan === "pro"}
+                    proSkinVariant={proSkinVariant}
+                    proSkinIntensity="subtle"
+                    hideListMeta
+                    listMetaAboveName
+                    metaLine={timeLabel}
+                    frameFallback
+                    animateCrown={rank === 1}
+                    pageKey={`quiz-streak:${scope}:${teamId ?? "league"}`}
+                    reduceMotion={reduceMotion}
+                    metricTagOverride="STREAK"
+                  />
+                </View>
+              );
+            })}
           </ScrollView>
         )}
       </View>
-    </View>
-  );
-}
-
-function RankRow({
-  rank,
-  row,
-  mine,
-}: {
-  rank: number;
-  row: NbaQuizStreakRow;
-  mine: boolean;
-}) {
-  const nameFont = rankingNameFont(row.displayName) ?? MATCH_CARD_TEAM_NAME_FONT;
-  return (
-    <View style={[styles.row, mine ? styles.rowMine : null]}>
-      <Text style={[styles.rankNum, rank <= 3 ? styles.rankNumTop : null]}>
-        {rank}
-      </Text>
-      <View style={styles.rowBody}>
-        <Text
-          style={[styles.rowName, { fontFamily: nameFont }]}
-          numberOfLines={1}
-        >
-          {row.displayName}
-          {mine ? " · YOU" : ""}
-        </Text>
-        {row.handle ? (
-          <Text style={styles.rowHandle} numberOfLines={1}>
-            @{row.handle}
-          </Text>
-        ) : null}
-      </View>
-      <Text style={styles.streakNum}>{row.bestStreak}</Text>
     </View>
   );
 }
@@ -478,45 +486,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   list: { flex: 1 },
-  listContent: { paddingHorizontal: 12, paddingBottom: 40, gap: 6 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+  listContent: { paddingHorizontal: 8, paddingBottom: 40, gap: 0 },
+  meRow: {
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    backgroundColor: "rgba(255,255,255,0.03)",
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-  },
-  rowMine: {
-    borderColor: "rgba(0,245,255,0.55)",
-    backgroundColor: "rgba(0,245,255,0.08)",
-  },
-  rankNum: {
-    width: 28,
-    fontFamily: RANK_DISPLAY_FONT,
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 18,
-    textAlign: "center",
-  },
-  rankNumTop: { color: GOLD },
-  rowBody: { flex: 1, gap: 2 },
-  rowName: {
-    color: "#fff",
-    fontSize: 15,
-  },
-  rowHandle: {
-    fontFamily: METRIC_FONT,
-    color: "rgba(255,255,255,0.4)",
-    fontSize: 10,
-  },
-  streakNum: {
-    fontFamily: MATCH_CARD_METRIC_FONT,
-    color: LIME,
-    fontSize: 20,
-    fontWeight: "700",
-    minWidth: 36,
-    textAlign: "right",
+    borderColor: "rgba(0,245,255,0.75)",
+    backgroundColor: "rgba(0,245,255,0.07)",
   },
 });

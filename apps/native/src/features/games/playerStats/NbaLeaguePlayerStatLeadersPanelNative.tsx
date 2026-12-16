@@ -53,6 +53,7 @@ import {
   useLeagueStatsCollapse,
   useLeagueStatsRailMotion,
 } from "../stats/LeagueStatsCollapseNative";
+import { leagueStatsRailWidth } from "../stats/leagueStatsRailWidth";
 import {
   coercePlayerModeForPhase,
   modeTabLabel,
@@ -165,7 +166,7 @@ export default function NbaLeaguePlayerStatLeadersPanelNative({
   );
   const { lang } = chrome;
   const { width: screenW } = useWindowDimensions();
-  const railW = Math.round(screenW * 0.22);
+  const railW = leagueStatsRailWidth(screenW);
   const { bottomContentReserveY } = useBottomTabBarInsets();
   const { onTableScroll } = useLeagueStatsCollapse();
   const { pinned, wide, railWidth, onRailDragStart, onRailScroll } =

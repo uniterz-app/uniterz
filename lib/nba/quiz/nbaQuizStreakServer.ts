@@ -3,6 +3,8 @@
  * 板は 1 doc（league / team_*）。複合 index 不要。
  */
 import type { Firestore } from "firebase-admin/firestore";
+import { parseEquippedProSkinFromUserDoc } from "@/lib/profile/profilePlanProBgVariantField";
+import { userDataPlan } from "@/lib/pro/userPlanActive";
 import {
   NBA_QUIZ_STREAK_BOARD_COLLECTION,
   nbaQuizStreakBoardDocId,
@@ -17,12 +19,21 @@ function asRecord(v: unknown): Record<string, unknown> | null {
   return v as Record<string, unknown>;
 }
 
+function parsePlan(raw: unknown): "free" | "pro" | undefined {
+  return raw === "pro" || raw === "free" ? raw : undefined;
+}
+
 function parseRow(raw: unknown): NbaQuizStreakRow | null {
   const o = asRecord(raw);
   if (!o) return null;
   const uid = String(o.uid ?? "").trim();
   const bestStreak = Number(o.bestStreak);
   if (!uid || !Number.isFinite(bestStreak) || bestStreak < 1) return null;
+  const plan = parsePlan(o.plan);
+  const planProBgVariant =
+    typeof o.planProBgVariant === "string" && o.planProBgVariant.trim()
+      ? o.planProBgVariant.trim()
+      : undefined;
   return {
     uid,
     displayName: String(o.displayName ?? "").trim() || "Player",
@@ -33,6 +44,8 @@ function parseRow(raw: unknown): NbaQuizStreakRow | null {
         : null,
     bestStreak: Math.floor(bestStreak),
     updatedAtMs: Number(o.updatedAtMs) || 0,
+    ...(plan ? { plan } : {}),
+    ...(plan === "pro" && planProBgVariant ? { planProBgVariant } : {}),
   };
 }
 
@@ -53,6 +66,46 @@ function parseBoard(
   };
 }
 
+/** 板の行に users の plan / Pro Skin / 名前を載せる（既存行の Pro 表示用） */
+async function enrichRowsFromUsers(
+  db: Firestore,
+  rows: NbaQuizStreakRow[]
+): Promise<NbaQuizStreakRow[]> {
+  if (rows.length === 0) return rows;
+  const refs = rows.map((r) => db.collection("users").doc(r.uid));
+  const snaps = await db.getAll(...refs);
+  return rows.map((row, i) => {
+    const snap = snaps[i];
+    if (!snap?.exists) return row;
+    const data = (snap.data() ?? {}) as Record<string, unknown>;
+    const plan = userDataPlan(data);
+    const skin = parseEquippedProSkinFromUserDoc(data);
+    const displayName =
+      String(data.displayName ?? "").trim() ||
+      String(data.handle ?? "").trim() ||
+      row.displayName;
+    const handle = String(data.handle ?? "").trim() || row.handle;
+    const photoURL =
+      typeof data.photoURL === "string" && data.photoURL.trim()
+        ? data.photoURL.trim()
+        : row.photoURL ?? null;
+    const countryRaw = data.countryCode;
+    const countryCode =
+      typeof countryRaw === "string" && countryRaw.trim()
+        ? countryRaw.trim().slice(0, 8)
+        : row.countryCode ?? null;
+    return {
+      ...row,
+      displayName,
+      handle,
+      photoURL,
+      countryCode,
+      plan,
+      ...(plan === "pro" && skin ? { planProBgVariant: skin } : { planProBgVariant: undefined }),
+    };
+  });
+}
+
 export async function loadNbaQuizStreakBoard(
   db: Firestore,
   scope: NbaQuizStreakScope,
@@ -67,7 +120,9 @@ export async function loadNbaQuizStreakBoard(
   if (!snap.exists) {
     return { scope, teamId: tid, rows: [], updatedAtMs: 0 };
   }
-  return parseBoard(snap.data(), scope, tid);
+  const board = parseBoard(snap.data(), scope, tid);
+  const rows = await enrichRowsFromUsers(db, board.rows);
+  return { ...board, rows };
 }
 
 function sortRows(rows: NbaQuizStreakRow[]): NbaQuizStreakRow[] {
@@ -82,6 +137,8 @@ export type UpsertNbaQuizStreakInput = {
   displayName: string;
   handle?: string;
   photoURL?: string | null;
+  plan?: "free" | "pro";
+  planProBgVariant?: string;
   bestStreak: number;
   scope: NbaQuizStreakScope;
   teamId?: string | null;
@@ -94,7 +151,22 @@ export type UpsertNbaQuizStreakResult = {
   myBest: number;
 };
 
-/** 自分のベストが板より高ければ更新。同じなら名前だけ更新可 */
+function chromeFields(input: UpsertNbaQuizStreakInput, existing?: NbaQuizStreakRow) {
+  const plan = input.plan === "pro" || input.plan === "free" ? input.plan : existing?.plan;
+  const planProBgVariant =
+    plan === "pro"
+      ? input.planProBgVariant?.trim() || existing?.planProBgVariant
+      : undefined;
+  return {
+    displayName: input.displayName.trim() || existing?.displayName || "Player",
+    handle: input.handle?.trim() || existing?.handle,
+    photoURL: input.photoURL ?? existing?.photoURL ?? null,
+    ...(plan ? { plan } : {}),
+    ...(plan === "pro" && planProBgVariant ? { planProBgVariant } : {}),
+  };
+}
+
+/** 自分のベストが板より高ければ更新。同じならプロフィールだけ更新可 */
 export async function upsertNbaQuizStreak(
   db: Firestore,
   input: UpsertNbaQuizStreakInput
@@ -117,13 +189,29 @@ export async function upsertNbaQuizStreak(
     const existing = prev.rows.find((r) => r.uid === input.uid);
     const prevBest = existing?.bestStreak ?? 0;
     const improved = streak > prevBest;
+    const chrome = chromeFields(input, existing);
 
     if (!improved && existing) {
-      const rows = sortRows(prev.rows);
+      const nextRow: NbaQuizStreakRow = {
+        ...existing,
+        ...chrome,
+        bestStreak: prevBest,
+      };
+      const others = prev.rows.filter((r) => r.uid !== input.uid);
+      const rows = sortRows([nextRow, ...others]).slice(
+        0,
+        nbaQuizStreakBoardTopN(scope)
+      );
+      const board: NbaQuizStreakBoard = {
+        ...prev,
+        rows,
+        updatedAtMs: prev.updatedAtMs || now,
+      };
+      tx.set(ref, board, { merge: false });
       const myRankIdx = rows.findIndex((r) => r.uid === input.uid);
       return {
         updated: false,
-        board: { ...prev, rows },
+        board,
         myRank: myRankIdx >= 0 ? myRankIdx + 1 : null,
         myBest: prevBest,
       };
@@ -131,9 +219,7 @@ export async function upsertNbaQuizStreak(
 
     const nextRow: NbaQuizStreakRow = {
       uid: input.uid,
-      displayName: input.displayName.trim() || existing?.displayName || "Player",
-      handle: input.handle?.trim() || existing?.handle,
-      photoURL: input.photoURL ?? existing?.photoURL ?? null,
+      ...chrome,
       bestStreak: streak,
       updatedAtMs: now,
     };
@@ -168,9 +254,11 @@ export async function readUserPublicChrome(
   displayName: string;
   handle?: string;
   photoURL?: string | null;
+  plan: "free" | "pro";
+  planProBgVariant?: string;
 }> {
   const snap = await db.collection("users").doc(uid).get();
-  const d = snap.data() ?? {};
+  const d = (snap.data() ?? {}) as Record<string, unknown>;
   const displayName =
     String(d.displayName ?? "").trim() ||
     String(d.handle ?? "").trim() ||
@@ -180,5 +268,13 @@ export async function readUserPublicChrome(
     typeof d.photoURL === "string" && d.photoURL.trim()
       ? d.photoURL.trim()
       : null;
-  return { displayName, handle, photoURL };
+  const plan = userDataPlan(d);
+  const skin = parseEquippedProSkinFromUserDoc(d);
+  return {
+    displayName,
+    handle,
+    photoURL,
+    plan,
+    ...(plan === "pro" && skin ? { planProBgVariant: skin } : {}),
+  };
 }

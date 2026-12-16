@@ -18,6 +18,7 @@ import {
   useLeagueStatsCollapse,
   useLeagueStatsRailMotion,
 } from "./LeagueStatsCollapseNative";
+import { leagueStatsRailWidth } from "./leagueStatsRailWidth";
 
 type TrendId =
   | "hot"
@@ -260,7 +261,7 @@ export default function NbaPlayerTrendListNative({
   onSelectPlayer?: (playerId: string) => void;
 }) {
   const [id, setId] = useState<TrendId>("hot");
-  const railW = Math.round(useWindowDimensions().width * 0.22);
+  const railW = leagueStatsRailWidth(useWindowDimensions().width);
   const { pinned, wide, railWidth, onRailDragStart, onRailScroll } =
     useLeagueStatsRailMotion(railW);
   const { onTableScroll } = useLeagueStatsCollapse();

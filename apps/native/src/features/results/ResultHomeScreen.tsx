@@ -158,6 +158,7 @@ function ResultDayHeader({
   dayPoints,
   pickupPoints,
   splitByPickup,
+  soloKind = null,
   entranceActive,
   sectionStaggerIndex,
   leadGap = false,
@@ -168,6 +169,8 @@ function ResultDayHeader({
   pickupPoints: NativeDayPointsHeader;
   /** ALL と PICK UP の2行 */
   splitByPickup: boolean;
+  /** PICK UP 絞り込み時など、1行で種別を出す */
+  soloKind?: "ALL" | "PICK UP" | null;
   entranceActive: boolean;
   sectionStaggerIndex: number;
   /** 前セクションの最終カードとの間（SectionSeparator の代わり） */
@@ -188,6 +191,7 @@ function ResultDayHeader({
         dayPoints={dayPoints}
         pickupPoints={pickupPoints}
         splitByPickup={splitByPickup}
+        soloKind={soloKind}
         entranceActive={entranceActive}
         sectionStaggerIndex={sectionStaggerIndex}
         linesToScreenEdge
@@ -819,20 +823,24 @@ export default function ResultHomeScreen({
             const sectionIndex = sections.findIndex(
               (s) => s.dateLabel === section.dateLabel && s.baseFlatIndex === section.baseFlatIndex
             );
+            const allPoints = dayPointsHeaderForNative(
+              section.summaryFinal,
+              section.summaryPending,
+              language
+            );
+            const pickupPoints = dayPointsHeaderForNative(
+              section.summaryFinal.filter(resultListPostIsPickup),
+              section.summaryPending.filter(resultListPostIsPickup),
+              language
+            );
+            // PICK UP 絞り込み中は表示カードと同じ合計だけ（ALL 行を出さない）
             return (
               <ResultDayHeader
                 dateLabel={section.dateLabel}
-                dayPoints={dayPointsHeaderForNative(
-                  section.summaryFinal,
-                  section.summaryPending,
-                  language
-                )}
-                pickupPoints={dayPointsHeaderForNative(
-                  section.summaryFinal.filter(resultListPostIsPickup),
-                  section.summaryPending.filter(resultListPostIsPickup),
-                  language
-                )}
-                splitByPickup
+                dayPoints={pickupOnly ? pickupPoints : allPoints}
+                pickupPoints={pickupPoints}
+                splitByPickup={!pickupOnly}
+                soloKind={pickupOnly ? "PICK UP" : null}
                 entranceActive={
                   entranceArmed && isInitialHeader
                 }

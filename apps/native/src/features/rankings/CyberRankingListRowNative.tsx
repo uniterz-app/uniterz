@@ -128,6 +128,7 @@ function ListRowMeta({
   metric,
   avgRow,
   flagOnly = false,
+  lineText = null,
 }: {
   countryCode?: string | null;
   posts: number;
@@ -138,16 +139,25 @@ function ListRowMeta({
     avgUpsetScore?: number;
   };
   flagOnly?: boolean;
+  /** VOL / 平均の代わり（相対時刻など） */
+  lineText?: string | null;
 }) {
   const flagUri = countryCode ? rankingFlagImageUri(countryCode) : null;
   const avgText = listRowAvgText(metric, avgRow);
+  const custom = lineText?.trim() || "";
+
+  if (!flagUri && flagOnly && !custom) return null;
 
   return (
     <View style={styles.metaRow}>
       {flagUri ? (
         <Image source={{ uri: flagUri }} style={styles.flag} resizeMode="cover" />
       ) : null}
-      {flagOnly ? null : (
+      {custom ? (
+        <Text style={styles.volText} numberOfLines={1}>
+          {custom}
+        </Text>
+      ) : flagOnly ? null : (
         <>
           <Text style={styles.volText}>VOL:{posts}</Text>
           {avgText ? <Text style={styles.avgText} numberOfLines={1}>{avgText}</Text> : null}
@@ -194,6 +204,10 @@ export function CyberRankingListRowNative({
   /** 指標タグ上書き（グループの最高連勝など） */
   metricTagOverride = null,
   prizeKind = null,
+  /** 国旗＋文言を名前の上に出す（クイズ連勝の相対時刻など） */
+  listMetaAboveName = false,
+  /** VOL の代わりに出す一行（例: 38分前） */
+  metaLine = null,
 }: {
   rank: number;
   displayName: string;
@@ -245,6 +259,8 @@ export function CyberRankingListRowNative({
   metricTagOverride?: string | null;
   /** 12月月間など — 名前とスコアのあいだに現物のサムネ */
   prizeKind?: EventModalPrizeKind | null;
+  listMetaAboveName?: boolean;
+  metaLine?: string | null;
 }) {
   const palette = cyberRankPalette(rank);
   const firstFrame = !bare && palette.firstPlaceFrame;
@@ -303,6 +319,28 @@ export function CyberRankingListRowNative({
   const rankColWidthWithTotal = rankTotalLabel
     ? Math.max(rankColWidth, rankTotalLabel.length * 6 + 4)
     : rankColWidth;
+
+  const listMetaNode =
+    hideListMeta && !metaLine ? (
+      countryCode ? (
+        <ListRowMeta
+          countryCode={countryCode}
+          posts={0}
+          metric={metric}
+          avgRow={{}}
+          flagOnly
+        />
+      ) : null
+    ) : (
+      <ListRowMeta
+        countryCode={countryCode}
+        posts={posts}
+        metric={metric}
+        avgRow={avgRow ?? {}}
+        flagOnly={hideListMeta && !metaLine}
+        lineText={metaLine}
+      />
+    );
 
   const body = (
     <View
@@ -417,6 +455,7 @@ export function CyberRankingListRowNative({
         </View>
 
         <View style={styles.mainCol}>
+          {listMetaAboveName ? listMetaNode : null}
           <View style={styles.nameRow}>
             <Text
               style={[
@@ -440,23 +479,15 @@ export function CyberRankingListRowNative({
               : (
                   <>
                     {isPro ? (
-                      <ProCyberBadgeNative compact emphasized={bare || compact} />
+                      <ProCyberBadgeNative
+                        compact
+                        emphasized={bare || compact}
+                      />
                     ) : null}
                   </>
                 )}
           </View>
-          {hideListMeta ? (
-            countryCode ? (
-              <ListRowMeta countryCode={countryCode} posts={0} metric={metric} avgRow={{}} flagOnly />
-            ) : null
-          ) : (
-            <ListRowMeta
-              countryCode={countryCode}
-              posts={posts}
-              metric={metric}
-              avgRow={avgRow ?? {}}
-            />
-          )}
+          {listMetaAboveName ? null : listMetaNode}
         </View>
 
         {prizeKind && !bare ? (

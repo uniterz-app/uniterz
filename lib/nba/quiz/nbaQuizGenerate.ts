@@ -29,18 +29,21 @@ import {
   tryGameBoardQuiz,
   tryGuessDraft,
   tryGuessFromStats,
+  tryGuessFromStatsChoice,
   tryGuessJersey,
   tryGuessProfile,
+  tryOddCountry,
   tryOddDraftClass,
   tryOddNeverOnTeam,
+  tryOddNotTopPick,
   tryOrderQuiz,
   tryTeammateQuiz,
   type NbaQuizReasoningCtx,
 } from "./nbaQuizReasoning";
 import { getNbaTeamNicknameById } from "@/lib/nba-team-names";
 import {
-  NBA_QUIZ_CAREER_PATHS,
   nbaQuizCareerPathMatchesHit,
+  nbaQuizEnrichCareerPathAliases,
   type NbaQuizCareerPathItem,
 } from "./nbaQuizCareerPaths";
 import type {
@@ -76,8 +79,8 @@ export type NbaQuizGeneratePool = {
   playerLeaders: Partial<Record<string, readonly NbaPlayerStatLeaderRow[]>>;
   teams: readonly NbaLeagueTeamStatRow[];
   /**
-   * キャリア doc から自動生成した移籍パス。
-   * 空のときだけ手書きシード `NBA_QUIZ_CAREER_PATHS` にフォールバック。
+   * キャリア doc + ロスターから自動生成した移籍パス。
+   * 手書きパスは使わない。
    */
   careerPaths?: readonly NbaQuizCareerPathItem[];
   /** 今季年俸（ペイロール 1 本から）。降順 */
@@ -134,12 +137,23 @@ export type NbaQuizGenerateState = {
   usedAwardIds: Set<string>;
   /** 直近に出したカテゴリ（連発を避ける） */
   recentFamilies: NbaQuizFamily[];
+  /**
+   * 直近の問題テンプレ（id の先頭2セグメント）。
+   * 例: `fr:hc` / `ps:hi` — 同じ型の連発を抑える。
+   */
+  recentPromptTags: string[];
   /** 直近のアワード theme（通算1位の連発防止） */
   recentAwardThemes: NbaQuizAwardTheme[];
   /** ブロックごとの難易度列キャッシュ */
   blockDiffs: Map<number, NbaQuizDifficulty[]>;
   rng: () => number;
 };
+
+function promptTagOf(questionId: string): string {
+  const parts = questionId.split(":");
+  if (parts.length >= 2) return `${parts[0]}:${parts[1]}`;
+  return parts[0] ?? questionId;
+}
 
 type NbaQuizFamily =
   | "playerStat"
@@ -201,49 +215,49 @@ const FAMILY_WEIGHTS: Record<
   Record<NbaQuizFamily, number>
 > = {
   easy: {
-    playerStat: 4,
-    teamStat: 3,
-    career: 0,
-    award: 0,
-    salary: 0,
-    shotZone: 0,
-    seasonBoard: 2,
-    priorSeason: 2,
-    guessWho: 3,
-    order: 0,
-    oddOne: 0,
-    franchise: 1,
-    gameBoard: 4,
-    visual: 0,
-  },
-  normal: {
-    playerStat: 2,
+    playerStat: 3,
     teamStat: 2,
     career: 2,
     award: 0,
-    salary: 2,
-    shotZone: 2,
-    seasonBoard: 2,
-    priorSeason: 2,
-    guessWho: 2,
+    salary: 0,
+    shotZone: 0,
+    seasonBoard: 1,
+    priorSeason: 1,
+    guessWho: 4,
     order: 3,
     oddOne: 2,
-    franchise: 1,
-    gameBoard: 2,
+    franchise: 3,
+    gameBoard: 3,
+    visual: 0,
+  },
+  normal: {
+    playerStat: 1,
+    teamStat: 1,
+    career: 4,
+    award: 0,
+    salary: 2,
+    shotZone: 1,
+    seasonBoard: 1,
+    priorSeason: 1,
+    guessWho: 4,
+    order: 4,
+    oddOne: 4,
+    franchise: 2,
+    gameBoard: 1,
     visual: 0,
   },
   hard: {
-    playerStat: 2,
+    playerStat: 1,
     teamStat: 1,
-    career: 3,
+    career: 4,
     award: 0,
-    salary: 2,
+    salary: 1,
     shotZone: 2,
-    seasonBoard: 2,
+    seasonBoard: 1,
     priorSeason: 1,
-    guessWho: 3,
-    order: 2,
-    oddOne: 3,
+    guessWho: 4,
+    order: 3,
+    oddOne: 4,
     franchise: 0,
     gameBoard: 1,
     visual: 0,
@@ -256,49 +270,49 @@ const TEAM_FAMILY_WEIGHTS: Record<
   Record<NbaQuizFamily, number>
 > = {
   easy: {
-    playerStat: 4,
-    teamStat: 3,
-    career: 0,
-    award: 0,
-    salary: 0,
-    shotZone: 0,
-    seasonBoard: 2,
-    priorSeason: 0,
-    guessWho: 4,
-    order: 0,
-    oddOne: 0,
-    franchise: 1,
-    gameBoard: 3,
-    visual: 0,
-  },
-  normal: {
     playerStat: 3,
     teamStat: 2,
     career: 2,
     award: 0,
-    salary: 2,
-    shotZone: 2,
-    seasonBoard: 2,
+    salary: 0,
+    shotZone: 0,
+    seasonBoard: 1,
     priorSeason: 0,
-    guessWho: 3,
+    guessWho: 4,
     order: 3,
     oddOne: 2,
+    franchise: 3,
+    gameBoard: 3,
+    visual: 0,
+  },
+  normal: {
+    playerStat: 2,
+    teamStat: 1,
+    career: 4,
+    award: 0,
+    salary: 2,
+    shotZone: 1,
+    seasonBoard: 1,
+    priorSeason: 0,
+    guessWho: 4,
+    order: 4,
+    oddOne: 4,
     franchise: 2,
     gameBoard: 1,
     visual: 0,
   },
   hard: {
-    playerStat: 2,
+    playerStat: 1,
     teamStat: 1,
-    career: 3,
+    career: 4,
     award: 0,
-    salary: 2,
+    salary: 1,
     shotZone: 2,
-    seasonBoard: 2,
+    seasonBoard: 1,
     priorSeason: 0,
-    guessWho: 3,
-    order: 2,
-    oddOne: 3,
+    guessWho: 4,
+    order: 3,
+    oddOne: 4,
     franchise: 0,
     gameBoard: 1,
     visual: 0,
@@ -455,6 +469,32 @@ function playerLabel(row: NbaPlayerStatLeaderRow): string {
   return row.playerName?.trim() || `Player ${row.playerId}`;
 }
 
+/** 選択肢の playerId / 表示名の重複を避ける */
+function pickUniquePlayerRows<
+  T extends { playerId: string; name: string },
+>(
+  rows: readonly T[],
+  n: number,
+  rng: () => number,
+  excludePlayerId?: string
+): T[] {
+  const seenId = new Set<string>();
+  const seenName = new Set<string>();
+  if (excludePlayerId) seenId.add(String(excludePlayerId));
+  const out: T[] = [];
+  for (const r of shuffle(rows, rng)) {
+    const id = String(r.playerId ?? "").trim();
+    const name = r.name.trim().toLowerCase();
+    if (!id || seenId.has(id)) continue;
+    if (name && seenName.has(name)) continue;
+    seenId.add(id);
+    if (name) seenName.add(name);
+    out.push(r);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
 function teamLabel(row: NbaLeagueTeamStatRow): string {
   const nick = getNbaTeamNicknameById(row.teamId);
   if (nick) return nick;
@@ -504,16 +544,20 @@ function tryPlayerHighest(
   const displayKey = (r: NbaPlayerStatLeaderRow) => metric.fmt(r.value);
   if (!hasSoleDisplayRank(poolRows, displayKey, correctIndex)) return null;
   const correct = poolRows[correctIndex]!;
+  if (difficulty === "easy" && !isEasyStatFace(pool, correct.playerId)) {
+    return null;
+  }
   const key = `ph:${metric.id}:r${rankTarget}:${correct.playerId}`;
   if (state.usedKeys.has(key)) return null;
 
   const correctKey = displayKey(correct);
-  const distractors = shuffle(
-    poolRows.filter(
-      (r) => r.playerId !== correct.playerId && displayKey(r) !== correctKey
-    ),
-    state.rng
-  ).slice(0, 3);
+  const distractorPool = poolRows.filter((r) => {
+    if (r.playerId === correct.playerId) return false;
+    if (displayKey(r) === correctKey) return false;
+    if (difficulty === "easy" && !isEasyStatFace(pool, r.playerId)) return false;
+    return true;
+  });
+  const distractors = shuffle(distractorPool, state.rng).slice(0, 3);
   if (distractors.length < 3) return null;
 
   const choices: NbaQuizChoice[] = shuffle(
@@ -550,9 +594,28 @@ function tryPlayerHighest(
     hints: [
       `カンファレンス: ${correct.conference === "east" ? "東" : "西"}`,
       `だいたい ${metric.fmt(correct.value)} 前後`,
-      `チーム ID: ${correct.teamId}`,
+      `所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
     ],
   };
+}
+
+function rosterPpgGp(
+  pool: NbaQuizGeneratePool,
+  playerId: string
+): { ppg: number; gp: number } | null {
+  const r = (pool.rosterPlayers ?? []).find((p) => p.playerId === playerId);
+  if (!r) return null;
+  return { ppg: r.ppg, gp: r.gp };
+}
+
+/** easy 帯: ロール選手同士の二択を避ける（RPG/APG リーダーでも得点で足切り） */
+function isEasyStatFace(
+  pool: NbaQuizGeneratePool,
+  playerId: string
+): boolean {
+  const s = rosterPpgGp(pool, playerId);
+  if (!s) return true;
+  return s.ppg >= 12 && s.gp >= 15;
 }
 
 function tryPlayerBinary(
@@ -569,13 +632,20 @@ function tryPlayerBinary(
   const askHigher = state.rng() > 0.35;
   let a: NbaPlayerStatLeaderRow | null = null;
   let b: NbaPlayerStatLeaderRow | null = null;
+  const pickCap = difficulty === "easy" ? 16 : 30;
 
   for (let attempt = 0; attempt < 24; attempt += 1) {
-    const i = Math.floor(state.rng() * Math.min(rows.length, 30));
-    const j = Math.floor(state.rng() * Math.min(rows.length, 30));
+    const i = Math.floor(state.rng() * Math.min(rows.length, pickCap));
+    const j = Math.floor(state.rng() * Math.min(rows.length, pickCap));
     if (i === j) continue;
     const x = rows[i]!;
     const y = rows[j]!;
+    if (
+      difficulty === "easy" &&
+      (!isEasyStatFace(pool, x.playerId) || !isEasyStatFace(pool, y.playerId))
+    ) {
+      continue;
+    }
     const gap = Math.abs(x.value - y.value);
     if (gap < 1e-6) continue;
     if (difficulty === "easy" && gap < 1.2) continue;
@@ -623,8 +693,8 @@ function tryPlayerBinary(
     answerLabel: `${playerLabel(correct)}（${metric.fmt(correct.value)}）`,
     hints: [
       `${playerLabel(a)} は ${a.conference === "east" ? "東" : "西"}`,
+      `${playerLabel(b)} は ${b.conference === "east" ? "東" : "西"}`,
       `差はだいたい ${metric.fmt(Math.abs(a.value - b.value))}`,
-      askHigher ? "より高い方を選ぶ" : "より低い方を選ぶ",
     ],
   };
 }
@@ -858,36 +928,149 @@ function careerPathHints(
   return out.slice(0, 3);
 }
 
+/**
+ * キャリア doc のパス末尾が今のロスターとズレることがある（今季途中移籍で gp がまだ無い等）。
+ * ロスターにあれば末尾に今の所属を足す。
+ */
+function withRosterTeamTail(
+  item: NbaQuizCareerPathItem,
+  roster: readonly NbaQuizRosterPlayer[] | undefined
+): NbaQuizCareerPathItem {
+  const pid = String(item.playerIds?.[0] ?? "").trim();
+  if (!pid || !roster?.length) return item;
+  const row = roster.find((r) => r.playerId === pid);
+  if (!row) return item;
+  const abbr = nbaQuizTeamAbbr(row.teamId);
+  if (!abbr) return item;
+  const hops = item.path
+    .split("→")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const lastRaw = hops[hops.length - 1] ?? "";
+  // SEA/OKC のような複合略号は末尾側で比較
+  const last = lastRaw.includes("/")
+    ? lastRaw.split("/").pop()!.trim()
+    : lastRaw;
+  if (last.toUpperCase() === abbr.toUpperCase()) return item;
+  const nick = getNbaTeamNicknameById(row.teamId) ?? abbr;
+  const hints = [
+    ...item.hints.filter(
+      (h) =>
+        h.trim() &&
+        !/いま|ヒート|レイカーズ|サンズ|ネッツ|クリッパーズ|バックス|ブレイザーズ/.test(
+          h
+        )
+    ),
+    `いま ${nick}`,
+  ].slice(0, 3);
+  return {
+    ...item,
+    path: `${item.path} → ${abbr}`,
+    hints: hints.length > 0 ? hints : item.hints,
+  };
+}
+
+/**
+ * アプリ既存データだけ: キャリア doc のライブ path + 今のロスター末尾 + 日本語 aliases。
+ */
+function mergedCareerPaths(
+  pool: NbaQuizGeneratePool
+): readonly NbaQuizCareerPathItem[] {
+  const roster = pool.rosterPlayers ?? [];
+  const seen = new Set<string>();
+  const out: NbaQuizCareerPathItem[] = [];
+  for (const raw of pool.careerPaths ?? []) {
+    const p = nbaQuizEnrichCareerPathAliases(
+      withRosterTeamTail(raw, roster)
+    );
+    if (!p.path.trim() || p.path.split("→").length < 2) continue;
+    const pid = String(p.playerIds?.[0] ?? p.id).trim();
+    const key = `${p.path}::${pid}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(p);
+  }
+  return out;
+}
+
+function careerPathKey(path: string): string {
+  return path
+    .split("→")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean)
+    .join("→");
+}
+
 function tryCareerPath(
   pool: NbaQuizGeneratePool,
   state: NbaQuizGenerateState,
   difficulty: NbaQuizDifficulty
 ): NbaQuizQuestion | null {
-  const source =
-    pool.careerPaths && pool.careerPaths.length > 0
-      ? pool.careerPaths
-      : NBA_QUIZ_CAREER_PATHS;
-  // easy=短いパス / normal=中くらい / hard=長いパス
+  // TEAM 部門は tryScopedCareer が絞った path だけ使う
+  const source = scopeTeamIdOf(pool)
+    ? (pool.careerPaths ?? []).map((p) =>
+        nbaQuizEnrichCareerPathAliases(
+          withRosterTeamTail(p, pool.rosterPlayers)
+        )
+      )
+    : mergedCareerPaths(pool);
+  // easy=有名な移籍パス / normal=中〜長め / hard=長いパス寄り
   const avail = source.filter((p) => {
     if (state.usedCareerIds.has(p.id)) return false;
     const hops = p.path.split("→").length;
     if (hops < 2) return false;
-    if (difficulty === "easy") return hops <= 2;
-    if (difficulty === "normal") return hops >= 2 && hops <= 4;
+    if (difficulty === "easy") return hops >= 2 && hops <= 4;
+    if (difficulty === "normal") return hops >= 2 && hops <= 5;
     return hops >= 3;
   });
-  const item = pickOne(avail, state.rng);
+  // 同じパス文字列の選手をまとめる（NYK→TOR = Quickley と Barrett など）
+  const peersByPath = new Map<string, NbaQuizCareerPathItem[]>();
+  for (const p of source) {
+    if (!p.path.trim()) continue;
+    const k = careerPathKey(p.path);
+    const list = peersByPath.get(k) ?? [];
+    list.push(p);
+    peersByPath.set(k, list);
+  }
+  const prefer =
+    difficulty === "easy"
+      ? avail.filter((p) => {
+          const hops = p.path.split("→").length;
+          return hops >= 3 && hops <= 4;
+        })
+      : avail;
+  // 一意なパスを優先（曖昧な2チーム移籍を減らす）
+  const uniqueOf = (list: readonly NbaQuizCareerPathItem[]) =>
+    list.filter(
+      (p) => (peersByPath.get(careerPathKey(p.path))?.length ?? 0) === 1
+    );
+  const pickPool =
+    uniqueOf(prefer).length > 0
+      ? uniqueOf(prefer)
+      : prefer.length > 0
+        ? prefer
+        : uniqueOf(avail).length > 0
+          ? uniqueOf(avail)
+          : avail;
+  const item = pickOne(pickPool, state.rng);
   if (!item) return null;
-  state.usedCareerIds.add(item.id);
+  const peers = peersByPath.get(careerPathKey(item.path)) ?? [item];
+  for (const p of peers) state.usedCareerIds.add(p.id);
   const key = `cp:${item.id}`;
   state.usedKeys.add(key);
+  const labels = [
+    ...new Set(
+      peers.map((p) => p.aliases[0]?.trim()).filter((s): s is string => Boolean(s))
+    ),
+  ];
   return {
     id: key,
     difficulty,
     kind: "playerSearch",
     prompt: `${item.path}\nこの選手は誰？（名前を入力）`,
-    checkPlayerHit: (hit) => nbaQuizCareerPathMatchesHit(item, hit),
-    answerLabel: item.aliases[0] ?? item.id,
+    checkPlayerHit: (hit) =>
+      peers.some((p) => nbaQuizCareerPathMatchesHit(p, hit)),
+    answerLabel: labels.join(" / ") || item.id,
     hints: careerPathHints(item, pool.rosterPlayers ?? []),
   };
 }
@@ -1007,7 +1190,7 @@ function tryTeamWinsBinary(
     hints: [
       `${teamLabel(a)} は ${a.conference === "east" ? "東" : "西"}`,
       `${teamLabel(b)} は ${b.conference === "east" ? "東" : "西"}`,
-      askMore ? "勝ち星が多い方" : "勝ち星が少ない方",
+      `差は ${Math.abs(a.wins - b.wins)} 勝`,
     ],
   };
 }
@@ -1199,9 +1382,9 @@ function tryTeamPayrollBinary(
     correctChoiceId: correct.teamId,
     answerLabel: `${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}（${nbaQuizFmtSalaryUsd(correct.totalSalary)}）`,
     hints: [
-      "チームのキャップヒット合計",
-      askHigher ? "総額が高い方" : "総額が低い方",
-      "Two-Way は総額にほぼ乗らない",
+      `${getNbaTeamNicknameById(a.teamId) ?? a.teamId} はだいたい ${nbaQuizFmtSalaryUsd(a.totalSalary)}`,
+      `${getNbaTeamNicknameById(b.teamId) ?? b.teamId} はだいたい ${nbaQuizFmtSalaryUsd(b.totalSalary)}`,
+      `差はだいたい ${nbaQuizFmtSalaryUsd(Math.abs(a.totalSalary - b.totalSalary))}`,
     ],
   };
 }
@@ -1249,9 +1432,7 @@ function trySalaryValue(
     hints: [
       `年俸 約 $${correct.salaryM.toFixed(1)}M`,
       `Game Score 平均 ${correct.gameScore.toFixed(1)}`,
-      side === "best"
-        ? "年俸順位より働きの順位が上"
-        : "年俸順位より働きの順位が下",
+      `所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
     ],
   };
 }
@@ -1330,7 +1511,7 @@ function tryZoneHighest(
         ? `${correct.name}（${nbaQuizZoneFmtPct(correct.fgPct)}）`
         : `${correct.name}（${nbaQuizZoneFmtFga(correct.fga)} FGA）`,
     hints: [
-      `エリア: ${zoneName}`,
+      `所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
       mode === "pct"
         ? `だいたい ${nbaQuizZoneFmtPct(correct.fgPct)}`
         : `だいたい ${nbaQuizZoneFmtFga(correct.fga)} 本/試合`,
@@ -1406,9 +1587,9 @@ function tryZoneBinary(
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（${nbaQuizZoneFmtPct(correct.fgPct)}）`,
     hints: [
-      `エリア: ${zoneName}`,
       `${a.name} は ${nbaQuizZoneFmtFga(a.fga)} FGA/試合`,
       `${b.name} は ${nbaQuizZoneFmtFga(b.fga)} FGA/試合`,
+      `差はだいたい ${nbaQuizZoneFmtPct(Math.abs(a.fgPct - b.fgPct))}`,
     ],
   };
 }
@@ -1436,12 +1617,15 @@ function trySeasonHigh(
   const correct = slice[0]!;
   const key = `hi:${stat}:${correct.playerId}:${correct.gameId}`;
   if (state.usedKeys.has(key)) return null;
-  const distractors = shuffle(
+  const distractors = pickUniquePlayerRows(
     slice.filter(
-      (r) => r.playerId !== correct.playerId && displayKey(r) !== displayKey(correct)
+      (r) =>
+        r.playerId !== correct.playerId && displayKey(r) !== displayKey(correct)
     ),
-    state.rng
-  ).slice(0, 3);
+    3,
+    state.rng,
+    correct.playerId
+  );
   if (distractors.length < 3) return null;
   const label = HIGH_STAT_LABEL[stat];
   state.usedKeys.add(key);
@@ -1577,7 +1761,7 @@ function tryFormTrend(
     hints: [
       `直近平均 だいたい ${correct.recent.toFixed(1)}`,
       `それ以前 だいたい ${correct.before.toFixed(1)}`,
-      side === "hot" ? "好調側" : "不調側",
+      `所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
     ],
   };
 }
@@ -1624,7 +1808,7 @@ function tryPtsDelta(
     hints: [
       `今季 だいたい ${correct.pts.toFixed(1)} PPG`,
       `前季 だいたい ${correct.prevPts.toFixed(1)} PPG`,
-      side === "up" ? "伸びた側" : "落ちた側",
+      `所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
     ],
   };
 }
@@ -1682,9 +1866,9 @@ function tryMilestone(
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（あと ${correct.remaining.toLocaleString()}・約 ${correct.gamesAway} 試合）`,
     hints: [
-      `${statLabel} ${correct.target.toLocaleString()}`,
+      `所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
       `残り だいたい ${correct.remaining.toLocaleString()}`,
-      correct.approx ? "一部概算あり" : "キャリア合計ベース",
+      `あと約 ${correct.gamesAway} 試合ペース`,
     ],
   };
 }
@@ -1751,9 +1935,11 @@ function tryScopedRosterHighest(
     correctChoiceId: correct.p.playerId,
     answerLabel: `${correct.p.name}（${metric.fmt(correct.value)}）`,
     hints: [
-      `${teamNick(teamId)} のロスター`,
       `だいたい ${metric.fmt(correct.value)}`,
       `出場 ${correct.p.gp} 試合`,
+      correct.p.name.split(" ")[0]
+        ? `名前の頭: ${correct.p.name.split(" ")[0]!.slice(0, 1)}.`
+        : "ロスター上位",
     ],
   };
 }
@@ -1833,9 +2019,9 @@ function tryScopedRosterBinary(
     correctChoiceId: correct.p.playerId,
     answerLabel: `${correct.p.name}（${metric.fmt(correct.value)}）`,
     hints: [
-      `${teamNick(teamId)} 同士の比較`,
-      `${a.p.name}: ${metric.fmt(a.value)}`,
-      `${b.p.name}: ${metric.fmt(b.value)}`,
+      `${a.p.name} は出場 ${a.p.gp} 試合`,
+      `${b.p.name} は出場 ${b.p.gp} 試合`,
+      `差はだいたい ${metric.fmt(Math.abs(a.value - b.value))}`,
     ],
   };
 }
@@ -1889,9 +2075,9 @@ function tryScopedTeamVs(
     correctChoiceId: correct.teamId,
     answerLabel: `${teamLabel(correct)}（${correct.wins}-${correct.losses}）`,
     hints: [
-      `${selfName} は ${self.wins}-${self.losses}`,
-      `${oppName} は ${opp.wins}-${opp.losses}`,
-      askMore ? "勝ち星が多い方" : "勝ち星が少ない方",
+      `${selfName} は ${self.conference === "east" ? "東" : "西"}`,
+      `${oppName} は ${opp.conference === "east" ? "東" : "西"}`,
+      `差は ${Math.abs(self.wins - opp.wins)} 勝`,
     ],
   };
 }
@@ -1937,8 +2123,10 @@ function tryScopedSalaryHighest(
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（${nbaQuizFmtSalaryUsd(correct.salary)}）`,
     hints: [
-      `${teamNick(teamId)} のペイロール`,
       `だいたい ${nbaQuizFmtSalaryUsd(correct.salary)}`,
+      correct.name.includes(" ")
+        ? `姓の頭: ${correct.name.split(" ").slice(-1)[0]!.slice(0, 1)}.`
+        : "ロスター上位の契約",
       "キャップヒット（Two-Way 除く）",
     ],
   };
@@ -1995,9 +2183,11 @@ function tryScopedZoneHighest(
       correctChoiceId: correct.playerId,
       answerLabel: `${correct.name}（${nbaQuizZoneFmtPct(correct.fgPct)}）`,
       hints: [
-        `${teamNick(teamId)} のシュートゾーン`,
-        `エリア: ${zoneName}`,
         `だいたい ${nbaQuizZoneFmtPct(correct.fgPct)}`,
+        `試投 ${nbaQuizZoneFmtFga(correct.fga)} FGA/試合`,
+        correct.name.includes(" ")
+          ? `姓の頭: ${correct.name.split(" ").slice(-1)[0]!.slice(0, 1)}.`
+          : "チーム内の上位",
       ],
     };
   }
@@ -2030,9 +2220,11 @@ function tryScopedZoneHighest(
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（${nbaQuizZoneFmtPct(correct.fgPct)}）`,
     hints: [
-      `${teamNick(teamId)} のシュートゾーン`,
-      `エリア: ${zoneName}`,
       `だいたい ${nbaQuizZoneFmtPct(correct.fgPct)}`,
+      `試投 ${nbaQuizZoneFmtFga(correct.fga)} FGA/試合`,
+      correct.name.includes(" ")
+        ? `姓の頭: ${correct.name.split(" ").slice(-1)[0]!.slice(0, 1)}.`
+        : "チーム内の上位",
     ],
   };
 }
@@ -2105,9 +2297,9 @@ function tryScopedSeasonHigh(
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（${correct.value}）`,
     hints: [
-      teamNick(teamId),
       `だいたい ${correct.value}`,
       correct.oppAbbr ? `vs ${correct.oppAbbr}` : "今季ハイ",
+      correct.dateLabel ? `日付: ${correct.dateLabel}` : "1試合のピーク",
     ],
   };
 }
@@ -2119,13 +2311,12 @@ function tryScopedCareer(
 ): NbaQuizQuestion | null {
   const teamId = scopeTeamIdOf(pool);
   if (!teamId) return null;
-  const scopedPaths = nbaQuizCareerPathsForTeam(pool.careerPaths, teamId);
-  const source =
-    scopedPaths.length > 0
-      ? scopedPaths
-      : nbaQuizCareerPathsForTeam(NBA_QUIZ_CAREER_PATHS, teamId);
-  if (source.length === 0) return null;
-  return tryCareerPath({ ...pool, careerPaths: source }, state, difficulty);
+  const scopedPaths = nbaQuizCareerPathsForTeam(
+    mergedCareerPaths(pool),
+    teamId
+  );
+  if (scopedPaths.length === 0) return null;
+  return tryCareerPath({ ...pool, careerPaths: scopedPaths }, state, difficulty);
 }
 
 function tryPriorSeasonTitle(
@@ -2187,9 +2378,13 @@ function tryPriorSeasonTitle(
     correctChoiceId: correct.playerId,
     answerLabel: `${playerLabel(correct)}（${meta.fmt(correct.value)}）`,
     hints: [
-      `${season} レギュラー`,
       `だいたい ${meta.fmt(correct.value)} ${meta.label}`,
       `当時の所属: ${getNbaTeamNicknameById(correct.teamId) ?? correct.teamId}`,
+      correct.conference === "east"
+        ? "当時は東"
+        : correct.conference === "west"
+          ? "当時は西"
+          : "レギュラーシーズン集計",
     ],
   };
 }
@@ -2202,21 +2397,28 @@ function pickFamily(
   const weights = {
     ...(scoped ? TEAM_FAMILY_WEIGHTS[difficulty] : FAMILY_WEIGHTS[difficulty]),
   };
-  // 直近2つと同じカテゴリは重みを下げる
-  for (const recent of state.recentFamilies.slice(-2)) {
-    if (weights[recent] <= 0) continue;
-    weights[recent] = Math.max(1, Math.floor(weights[recent] * 0.35));
+  const recent = state.recentFamilies;
+  // 直前と同じカテゴリは出さない
+  const last = recent[recent.length - 1];
+  if (last && weights[last] > 0) weights[last] = 0;
+  // 直近2〜3個前は大きく下げる
+  for (const fam of recent.slice(-3, -1)) {
+    if (weights[fam] <= 0) continue;
+    weights[fam] = Math.max(0, Math.floor(weights[fam] * 0.25));
   }
   const entries = (
     Object.entries(weights) as [NbaQuizFamily, number][]
   ).filter(([, w]) => w > 0);
+  if (entries.length === 0) {
+    return scoped ? "playerStat" : "guessWho";
+  }
   const total = entries.reduce((s, [, w]) => s + w, 0);
   let r = state.rng() * total;
   for (const [fam, w] of entries) {
     r -= w;
     if (r <= 0) return fam;
   }
-  return scoped ? "playerStat" : "award";
+  return entries[0]![0];
 }
 
 function reasoningCtx(
@@ -2230,10 +2432,7 @@ function reasoningCtx(
     usedKeys: state.usedKeys,
     roster: pool.rosterPlayers ?? [],
     salaryPlayers: pool.salaryPlayers ?? [],
-    careerPaths:
-      pool.careerPaths && pool.careerPaths.length > 0
-        ? pool.careerPaths
-        : NBA_QUIZ_CAREER_PATHS,
+    careerPaths: mergedCareerPaths(pool),
     careerTrails: pool.careerTrails ?? [],
     careerMemberships: pool.careerMemberships ?? [],
     teams: pool.teams,
@@ -2300,30 +2499,50 @@ function generatorsForFamily(
         return [];
       case "guessWho":
         if (difficulty === "easy") {
-          return [() => tryGuessJersey(rctx())];
-        }
-        if (difficulty === "normal") {
           return [
+            () => tryGuessFromStatsChoice(rctx()),
             () => tryGuessJersey(rctx()),
             () => tryGuessDraft(rctx()),
             () => tryGuessProfile(rctx()),
           ];
         }
+        if (difficulty === "normal") {
+          return [
+            () => tryGuessFromStatsChoice(rctx()),
+            () => tryGuessDraft(rctx()),
+            () => tryGuessProfile(rctx()),
+            () => tryGuessJersey(rctx()),
+          ];
+        }
         return [
           () => tryGuessFromStats(rctx()),
+          () => tryGuessFromStatsChoice(rctx()),
           () => tryGuessDraft(rctx()),
           () => tryGuessProfile(rctx()),
         ];
       case "order":
         return [() => tryOrderQuiz(rctx())];
       case "oddOne":
-        if (difficulty === "easy") return [];
+        if (difficulty === "easy") {
+          return [
+            () => tryOddDraftClass(rctx()),
+            () => tryOddCountry(rctx()),
+            () => tryOddNotTopPick(rctx()),
+          ];
+        }
         if (difficulty === "normal") {
-          return [() => tryOddDraftClass(rctx())];
+          return [
+            () => tryOddDraftClass(rctx()),
+            () => tryOddCountry(rctx()),
+            () => tryOddNotTopPick(rctx()),
+            () => tryOddNeverOnTeam(rctx()),
+          ];
         }
         return [
           () => tryOddNeverOnTeam(rctx()),
           () => tryOddDraftClass(rctx()),
+          () => tryOddNotTopPick(rctx()),
+          () => tryOddCountry(rctx()),
         ];
       case "franchise":
         if (difficulty === "hard") return [];
@@ -2431,10 +2650,16 @@ function generatorsForFamily(
       return [() => tryPriorSeasonTitle(pool, state, difficulty)];
     case "guessWho":
       if (difficulty === "easy") {
-        return [() => tryGuessJersey(rctx())];
+        return [
+          () => tryGuessFromStatsChoice(rctx()),
+          () => tryGuessJersey(rctx()),
+          () => tryGuessDraft(rctx()),
+          () => tryGuessProfile(rctx()),
+        ];
       }
       if (difficulty === "normal") {
         return [
+          () => tryGuessFromStatsChoice(rctx()),
           () => tryGuessDraft(rctx()),
           () => tryGuessProfile(rctx()),
           () => tryGuessJersey(rctx()),
@@ -2442,19 +2667,33 @@ function generatorsForFamily(
       }
       return [
         () => tryGuessFromStats(rctx()),
+        () => tryGuessFromStatsChoice(rctx()),
         () => tryGuessDraft(rctx()),
         () => tryGuessProfile(rctx()),
       ];
     case "order":
       return [() => tryOrderQuiz(rctx())];
     case "oddOne":
-      if (difficulty === "easy") return [];
+      if (difficulty === "easy") {
+        return [
+          () => tryOddDraftClass(rctx()),
+          () => tryOddCountry(rctx()),
+          () => tryOddNotTopPick(rctx()),
+        ];
+      }
       if (difficulty === "normal") {
-        return [() => tryOddDraftClass(rctx())];
+        return [
+          () => tryOddDraftClass(rctx()),
+          () => tryOddCountry(rctx()),
+          () => tryOddNotTopPick(rctx()),
+          () => tryOddNeverOnTeam(rctx()),
+        ];
       }
       return [
         () => tryOddNeverOnTeam(rctx()),
         () => tryOddDraftClass(rctx()),
+        () => tryOddNotTopPick(rctx()),
+        () => tryOddCountry(rctx()),
       ];
     case "franchise":
       if (difficulty === "hard") return [];
@@ -2475,6 +2714,7 @@ export function createNbaQuizGenerateState(
     usedCareerIds: new Set(),
     usedAwardIds: new Set(),
     recentFamilies: [],
+    recentPromptTags: [],
     recentAwardThemes: [],
     blockDiffs: new Map(),
     rng,
@@ -2500,22 +2740,33 @@ export function nbaQuizGenerateNext(
   );
   const families: NbaQuizFamily[] = [primary, ...rest];
 
+  const recentTags = new Set(state.recentPromptTags.slice(-3));
+
   for (const family of families) {
     const gens = shuffle(
       generatorsForFamily(family, pool, state, difficulty),
       state.rng
     );
     for (const gen of gens) {
-      for (let i = 0; i < 5; i += 1) {
+      for (let i = 0; i < 8; i += 1) {
         const q = gen();
-        if (q) {
-          state.questionIndex0 += 1;
-          state.recentFamilies.push(family);
-          if (state.recentFamilies.length > 6) {
-            state.recentFamilies.splice(0, state.recentFamilies.length - 6);
-          }
-          return q;
+        if (!q) continue;
+        const tag = promptTagOf(q.id);
+        // 直近と同じテンプレは避ける（最終手段でなければ）
+        if (recentTags.has(tag) && i < 6) {
+          state.usedKeys.delete(q.id);
+          continue;
         }
+        state.questionIndex0 += 1;
+        state.recentFamilies.push(family);
+        if (state.recentFamilies.length > 8) {
+          state.recentFamilies.splice(0, state.recentFamilies.length - 8);
+        }
+        state.recentPromptTags.push(tag);
+        if (state.recentPromptTags.length > 8) {
+          state.recentPromptTags.splice(0, state.recentPromptTags.length - 8);
+        }
+        return q;
       }
     }
   }

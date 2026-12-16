@@ -5,6 +5,8 @@
 import type { NbaTeamRostersBundle } from "@/lib/nba/teamRosters/teamRosterTypes";
 import { playerCardName } from "@/lib/predict/nbaRoster";
 
+import { nbaQuizResolveCountry } from "./nbaQuizCountryOverrides";
+
 export type NbaQuizRosterPlayer = {
   playerId: string;
   name: string;
@@ -55,7 +57,7 @@ export function nbaQuizBuildRosterPool(
         jerseyNumber: p.jerseyNumber?.trim() || null,
         height,
         heightCm: nbaQuizParseHeightCm(height),
-        country: p.country?.trim() || null,
+        country: nbaQuizResolveCountry(playerId, p.country),
         college: p.college?.trim() || null,
         draftYear:
           typeof p.draftYear === "number" && Number.isFinite(p.draftYear)

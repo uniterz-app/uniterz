@@ -11,12 +11,15 @@ import {
   type NbaQuizCareerMembership,
   type NbaQuizCareerTrail,
 } from "./nbaQuizCareerKit";
-import type { NbaQuizCareerPathItem } from "./nbaQuizCareerPaths";
+import {
+  NBA_QUIZ_CAREER_PATH_CANDIDATES,
+  type NbaQuizCareerPathItem,
+} from "./nbaQuizCareerPaths";
 import { nbaQuizCareerPathFromSeasons } from "./nbaQuizCareerPathFromSeasons";
 
-const CONCURRENCY = 6;
-/** 1 挑戦で読む上限（転送・待ち時間） */
-const MAX_CANDIDATES = 48;
+const CONCURRENCY = 8;
+/** 1 挑戦で読む上限（転送・待ち時間）。移籍組を厚くするため少し多め */
+const MAX_CANDIDATES = 72;
 
 async function mapPool<T, R>(
   items: readonly T[],
@@ -43,18 +46,31 @@ async function mapPool<T, R>(
   return out;
 }
 
-/** リーダー表から移籍パス候補の playerId を集める */
+/**
+ * 移籍パス／推移／チームメイト用の候補 ID。
+ * 移籍が多い選手 ID を先に入れ、リーダー上位を足す。
+ */
 export function nbaQuizCareerCandidateIds(
-  playerLeaders: Partial<Record<string, readonly NbaPlayerStatLeaderRow[]>>
+  playerLeaders: Partial<Record<string, readonly NbaPlayerStatLeaderRow[]>>,
+  extraPlayerIds?: readonly string[] | null
 ): string[] {
   const seen = new Set<string>();
   const ids: string[] = [];
+  const push = (raw: string) => {
+    const id = String(raw ?? "").trim();
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
+
+  for (const item of NBA_QUIZ_CAREER_PATH_CANDIDATES) {
+    for (const id of item.playerIds) push(id);
+  }
+  for (const id of extraPlayerIds ?? []) push(id);
+
   for (const metric of ["pts", "reb", "ast", "stl", "blk", "fg3m"] as const) {
     for (const row of playerLeaders[metric] ?? []) {
-      const id = String(row.playerId ?? "").trim();
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      ids.push(id);
+      push(String(row.playerId ?? ""));
       if (ids.length >= MAX_CANDIDATES) return ids;
     }
   }
@@ -124,10 +140,11 @@ export async function fetchNbaQuizCareerKit(options: {
 
     let trail: NbaQuizCareerTrail | null = null;
     const withGames = regular
-      .filter((r) => r.games >= 20 && Number.isFinite(r.pts))
+      .filter((r) => r.games >= 15 && Number.isFinite(r.pts))
       .sort((a, b) => a.seasonStart - b.seasonStart);
     const last5 = withGames.slice(-5);
-    if (last5.length >= 4) {
+    // 3 季あれば推移クイズに使える（normal 側の下限と揃える）
+    if (last5.length >= 3) {
       trail = {
         playerId,
         name: playerName,

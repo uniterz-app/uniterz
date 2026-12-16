@@ -1,13 +1,15 @@
 /**
  * チーム詳細 TEAM INFORMATION — 静的フランチャイズ情報。
  *
- * 正（2026-09 照合）:
- * - HC: Basketball-Reference `NBA_2027_coaches` + 各 coach Transactions
+ * 正（2026-12-15 照合）:
+ * - HC: NBA.com / Wikipedia 2026–27 coaching changes + ESPN coaches
+ *   （オフ: CHI Splitter / DAL May / MIL Jenkins / NOP Mosley / ORL Sweeney / POR Nori。
+ *    季中暫定: WAS Caporn 11/28 · SAC Woodson 12/3）
  * - フロント（generalManager 欄）: BBR Executives Directory の
  *   「player personnel decisions」担当（多くは POBO / President。肩書き GM とは限らない）
  * - 優勝: BBR NBA & ABA Champions
  *
- * HC / フロント / オーナーは人事で変わるので asOf を更新する。
+ * HC / フロント / オーナーは人事で変わるので asOf を更新する。静的コードのみ（ingest なし）。
  */
 import { nbaConferenceForTeam, type NbaConferenceId } from "@/lib/nba/nbaConferenceTeams";
 import {
@@ -51,8 +53,8 @@ export type NbaTeamFranchiseResolved = NbaTeamFranchiseInfo & {
   colors: { primary: string; secondary: string | null };
 };
 
-/** スナップショット時点（フロント更新の目安） */
-export const NBA_TEAM_FRANCHISE_INFO_AS_OF = "2026-27";
+/** スナップショット時点（HC / フロント更新の目安） */
+export const NBA_TEAM_FRANCHISE_INFO_AS_OF = "2026-12-15";
 
 const BY_ID: Record<string, NbaTeamFranchiseInfo> = {
   "nba-hawks": {
@@ -434,8 +436,8 @@ const BY_ID: Record<string, NbaTeamFranchiseInfo> = {
     teamId: "nba-kings",
     city: "Sacramento",
     arena: "Golden 1 Center",
-    headCoach: "Doug Christie",
-    headCoachSinceYear: 2024,
+    headCoach: "Mike Woodson",
+    headCoachSinceYear: 2026,
     generalManager: "Scott Perry",
     generalManagerSinceYear: 2025,
     owner: "Vivek Ranadivé",
@@ -499,8 +501,8 @@ const BY_ID: Record<string, NbaTeamFranchiseInfo> = {
     teamId: "nba-wizards",
     city: "Washington",
     arena: "Capital One Arena",
-    headCoach: "Brian Keefe",
-    headCoachSinceYear: 2024,
+    headCoach: "Adam Caporn",
+    headCoachSinceYear: 2026,
     generalManager: "Michael Winger",
     generalManagerSinceYear: 2023,
     owner: "Ted Leonsis (Monumental Sports & Entertainment)",

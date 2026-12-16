@@ -9,6 +9,12 @@ import type { LeagueHubPlayer } from "@/lib/nba/leagueHub/leagueHubTypes";
 import { TEAM_SHORT } from "@/lib/team-short";
 import type { NbaQuizCareerPathItem } from "./nbaQuizCareerPaths";
 
+/**
+ * TEAM 部門の UI 出し分け。
+ * 生成ロジックは残すが、品質が揃うまでアプリからは出さない。
+ */
+export const NBA_QUIZ_TEAM_DIVISION_ENABLED = false;
+
 export const NBA_QUIZ_ALL_TEAM_IDS: readonly string[] = [
   ...NBA_EAST_TEAM_IDS,
   ...NBA_WEST_TEAM_IDS,

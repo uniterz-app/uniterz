@@ -16,7 +16,10 @@ import type {
 import type { NbaQuizDifficulty } from "./nbaQuizDifficulty";
 import type { NbaQuizGameKit } from "./fetchNbaQuizGameKit";
 import type { NbaQuizChoice, NbaQuizQuestion } from "./nbaQuizTypes";
-import type { NbaQuizSalaryPlayer } from "./nbaQuizSalaryPool";
+import {
+  nbaQuizFmtSalaryUsd,
+  type NbaQuizSalaryPlayer,
+} from "./nbaQuizSalaryPool";
 import {
   nbaQuizRosterNameAliases,
   type NbaQuizRosterPlayer,
@@ -39,6 +42,43 @@ function shuffle<T>(arr: T[], rng: Rng): T[] {
 function pickOne<T>(arr: readonly T[], rng: Rng): T | null {
   if (arr.length === 0) return null;
   return arr[Math.floor(rng() * arr.length)] ?? null;
+}
+
+/** 選択肢の playerId / 表示名の重複を避ける */
+function pickUniqueNamedPlayers<
+  T extends { playerId: string; name: string },
+>(
+  rows: readonly T[],
+  n: number,
+  rng: Rng,
+  excludePlayerId?: string,
+  excludeName?: string
+): T[] {
+  const seenId = new Set<string>();
+  const seenName = new Set<string>();
+  if (excludePlayerId) seenId.add(String(excludePlayerId));
+  const exName = excludeName?.trim().toLowerCase();
+  if (exName) seenName.add(exName);
+  const out: T[] = [];
+  for (const r of shuffle(rows, rng)) {
+    const id = String(r.playerId ?? "").trim();
+    const name = r.name.trim().toLowerCase();
+    if (!id || seenId.has(id)) continue;
+    if (name && seenName.has(name)) continue;
+    seenId.add(id);
+    if (name) seenName.add(name);
+    out.push(r);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+function pickUniqueRosterPlayers(
+  rows: readonly NbaQuizRosterPlayer[],
+  n: number,
+  rng: Rng
+): NbaQuizRosterPlayer[] {
+  return pickUniqueNamedPlayers(rows, n, rng);
 }
 
 function teamNick(teamId: string): string {
@@ -81,24 +121,105 @@ function rosterForScope(
   return ctx.roster.filter((p) => p.teamId === tid);
 }
 
-/** スタッツから選手当て（名前入力） */
+function statsGuessPool(ctx: NbaQuizReasoningCtx): NbaQuizRosterPlayer[] {
+  // easy は有名どころだけ（低得点ロール選手を出さない）
+  const minGp =
+    ctx.difficulty === "easy" ? 20 : ctx.difficulty === "normal" ? 12 : 8;
+  const minPts =
+    ctx.difficulty === "easy" ? 18 : ctx.difficulty === "normal" ? 12 : 8;
+  return rosterForScope(ctx).filter(
+    (p) => p.gp >= minGp && p.ppg >= minPts && (p.rpg >= 2 || p.apg >= 2)
+  );
+}
+
+/** easy 向け: 知名度フィルタ（出場＋得点） */
+function isRecognizable(
+  p: NbaQuizRosterPlayer,
+  difficulty: NbaQuizDifficulty
+): boolean {
+  if (difficulty === "easy") return p.gp >= 20 && p.ppg >= 15;
+  if (difficulty === "normal") return p.gp >= 10 && p.ppg >= 8;
+  return p.gp >= 5;
+}
+
+function uniqueStatsSig(p: NbaQuizRosterPlayer): string {
+  return `${p.ppg.toFixed(1)}/${p.rpg.toFixed(1)}/${p.apg.toFixed(1)}`;
+}
+
+/** 問題文に既にある情報はヒントにしない */
+function statsGuessHints(p: NbaQuizRosterPlayer): string[] {
+  const out: string[] = [`所属: ${teamNick(p.teamId)}`];
+  if (p.country) out.push(`出身: ${p.country}`);
+  else if (p.draftYear != null) out.push(`${p.draftYear} 年ドラフト`);
+  if (out.length < 3 && p.height) out.push(`身長 ${p.height}`);
+  if (out.length < 3) out.push(`出場 ${p.gp} 試合`);
+  return out.slice(0, 3);
+}
+
+function profileGuessHints(p: NbaQuizRosterPlayer): string[] {
+  const out: string[] = [`今の所属: ${teamNick(p.teamId)}`];
+  if (p.jerseyNumber) out.push(`背番号 ${p.jerseyNumber}`);
+  if (out.length < 3 && p.ppg >= 1) {
+    out.push(`今季だいたい ${p.ppg.toFixed(0)} PPG`);
+  }
+  if (out.length < 3 && p.draftNumber != null) {
+    out.push(`全体 ${p.draftNumber} 位`);
+  }
+  if (out.length < 3 && p.college) out.push(p.college);
+  if (out.length < 3) out.push(`出場 ${p.gp} 試合`);
+  return out.slice(0, 3);
+}
+
+/** スタッツから選手当て（4択）— 易〜普通向け */
+export function tryGuessFromStatsChoice(
+  ctx: NbaQuizReasoningCtx
+): NbaQuizQuestion | null {
+  const pool = statsGuessPool(ctx);
+  const minN = ctx.scopeTeamId?.trim() ? 4 : 8;
+  if (pool.length < minN) return null;
+  const correct = pickOne(pool, ctx.rng);
+  if (!correct) return null;
+  const sig = uniqueStatsSig(correct);
+  if (pool.filter((p) => uniqueStatsSig(p) === sig).length > 1) return null;
+  const key = `gw:statc:${correct.playerId}`;
+  if (!mark(ctx, key)) return null;
+  const distractors = shuffle(
+    pool.filter((p) => p.playerId !== correct.playerId),
+    ctx.rng
+  ).slice(0, 3);
+  if (distractors.length < 3) return null;
+  return {
+    id: key,
+    difficulty: ctx.difficulty,
+    kind: "choice",
+    prompt: `${correct.ppg.toFixed(1)} PTS / ${correct.rpg.toFixed(1)} REB / ${correct.apg.toFixed(1)} AST\nこの選手は誰？（今季平均）`,
+    choices: shuffle(
+      [correct, ...distractors].map((p) => ({
+        id: p.playerId,
+        label: p.name,
+        teamId: p.teamId,
+        // 出題中は非表示。終了レビュー用
+        detail: `${p.ppg.toFixed(1)}/${p.rpg.toFixed(1)}/${p.apg.toFixed(1)}`,
+      })),
+      ctx.rng
+    ),
+    correctChoiceId: correct.playerId,
+    answerLabel: correct.name,
+    hints: statsGuessHints(correct),
+  };
+}
+
+/** スタッツから選手当て（名前入力）— 難向け */
 export function tryGuessFromStats(
   ctx: NbaQuizReasoningCtx
 ): NbaQuizQuestion | null {
   if (ctx.difficulty === "easy") return null;
-  const pool = rosterForScope(ctx).filter(
-    (p) => p.gp >= 20 && p.ppg >= 12 && (p.rpg >= 3 || p.apg >= 3)
-  );
+  const pool = statsGuessPool(ctx);
   if (pool.length < 8) return null;
   const correct = pickOne(pool, ctx.rng);
   if (!correct) return null;
-  // 同じ丸めスタッツの別人を避ける
-  const sig = `${correct.ppg.toFixed(1)}/${correct.rpg.toFixed(1)}/${correct.apg.toFixed(1)}`;
-  const twins = pool.filter(
-    (p) =>
-      `${p.ppg.toFixed(1)}/${p.rpg.toFixed(1)}/${p.apg.toFixed(1)}` === sig
-  );
-  if (twins.length > 1) return null;
+  const sig = uniqueStatsSig(correct);
+  if (pool.filter((p) => uniqueStatsSig(p) === sig).length > 1) return null;
   const key = `gw:stat:${correct.playerId}`;
   if (!mark(ctx, key)) return null;
   const item = {
@@ -106,11 +227,7 @@ export function tryGuessFromStats(
     path: "",
     playerIds: [correct.playerId],
     aliases: nbaQuizRosterNameAliases(correct),
-    hints: [
-      `所属: ${teamNick(correct.teamId)}`,
-      `だいたい ${correct.ppg.toFixed(0)} 点前後`,
-      `出場 ${correct.gp} 試合`,
-    ],
+    hints: statsGuessHints(correct),
   };
   return {
     id: key,
@@ -126,36 +243,85 @@ export function tryGuessFromStats(
 /** 背番号当て */
 export function tryGuessJersey(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null {
   const teamId = ctx.scopeTeamId?.trim() || null;
-  let candidates = ctx.roster.filter(
-    (p) => p.jerseyNumber && p.gp >= 5 && (!teamId || p.teamId === teamId)
+  // 同チーム・同じ背番号の重複は捨てる（トレード直後の二重登録など）
+  const uniqueOnTeamJersey = (
+    rows: readonly NbaQuizRosterPlayer[]
+  ): NbaQuizRosterPlayer[] => {
+    const byKey = new Map<string, NbaQuizRosterPlayer[]>();
+    for (const p of rows) {
+      if (!p.jerseyNumber) continue;
+      const k = `${p.teamId}:${p.jerseyNumber}`;
+      const list = byKey.get(k) ?? [];
+      list.push(p);
+      byKey.set(k, list);
+    }
+    return [...byKey.values()]
+      .filter((list) => list.length === 1)
+      .map((list) => list[0]!);
+  };
+
+  let candidates = uniqueOnTeamJersey(
+    ctx.roster.filter(
+      (p) =>
+        p.jerseyNumber &&
+        isRecognizable(p, ctx.difficulty) &&
+        (!teamId || p.teamId === teamId)
+    )
   );
-  // 同チームで同じ背番号は捨てる
-  const byKey = new Map<string, NbaQuizRosterPlayer[]>();
-  for (const p of candidates) {
-    const k = `${p.teamId}:${p.jerseyNumber}`;
-    const list = byKey.get(k) ?? [];
-    list.push(p);
-    byKey.set(k, list);
-  }
-  candidates = [...byKey.values()]
-    .filter((list) => list.length === 1)
-    .map((list) => list[0]!);
-  if (candidates.length < 4) return null;
+  if (candidates.length < 1) return null;
   const correct = pickOne(candidates, ctx.rng);
-  if (!correct) return null;
+  if (!correct || !correct.jerseyNumber) return null;
   const key = `gw:jer:${correct.teamId}:${correct.jerseyNumber}`;
   if (!mark(ctx, key)) return null;
-  const sameTeam = candidates.filter(
-    (p) => p.teamId === correct.teamId && p.playerId !== correct.playerId
+
+  // A: 同チーム・別背番号（「このチームの #N は誰」）
+  // B: 他チーム・同じ背番号（「#N を着けているのはどのチームの誰」ではなく、チーム名付き設問のまま）
+  // ※他チームの別番号を混ぜると、バッジだけ見れば正解が分かる／設問と矛盾する
+  const sameTeamOthers = uniqueOnTeamJersey(
+    ctx.roster.filter(
+      (p) =>
+        p.teamId === correct.teamId &&
+        p.playerId !== correct.playerId &&
+        p.jerseyNumber &&
+        p.jerseyNumber !== correct.jerseyNumber
+    )
+  ).filter((p) => isRecognizable(p, ctx.difficulty) || ctx.difficulty === "hard");
+
+  const sameNumberOthers = uniqueOnTeamJersey(
+    ctx.roster.filter(
+      (p) =>
+        p.playerId !== correct.playerId &&
+        p.teamId !== correct.teamId &&
+        p.jerseyNumber === correct.jerseyNumber &&
+        isRecognizable(p, ctx.difficulty)
+    )
   );
-  const distractors = shuffle(
-    (sameTeam.length >= 3
-      ? sameTeam
-      : candidates.filter((p) => p.playerId !== correct.playerId)
-    ).slice(0, 12),
-    ctx.rng
-  ).slice(0, 3);
+
+  let distractors: NbaQuizRosterPlayer[] = [];
+  let mode: "sameTeam" | "sameNumber" = "sameTeam";
+  if (sameTeamOthers.length >= 3) {
+    distractors = shuffle(sameTeamOthers, ctx.rng).slice(0, 3);
+    mode = "sameTeam";
+  } else if (!teamId && sameNumberOthers.length >= 3) {
+    // リーグ部門だけ: 同じ番号の他チーム選手
+    distractors = shuffle(sameNumberOthers, ctx.rng).slice(0, 3);
+    mode = "sameNumber";
+  } else {
+    // 知名度を緩めて同チームから埋める（他チームの別番号は絶対に混ぜない）
+    const relaxed = uniqueOnTeamJersey(
+      ctx.roster.filter(
+        (p) =>
+          p.teamId === correct.teamId &&
+          p.playerId !== correct.playerId &&
+          p.jerseyNumber &&
+          p.jerseyNumber !== correct.jerseyNumber
+      )
+    );
+    distractors = shuffle(relaxed, ctx.rng).slice(0, 3);
+    mode = "sameTeam";
+  }
   if (distractors.length < 3) return null;
+
   return {
     id: key,
     difficulty: ctx.difficulty,
@@ -165,17 +331,33 @@ export function tryGuessJersey(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null
       [correct, ...distractors].map((p) => ({
         id: p.playerId,
         label: p.name,
-        teamId: p.teamId,
-        detail: `#${p.jerseyNumber ?? "?"}`,
+        // 同チーム並べはバッジが全部同じでノイズ。番号違いモードは所属を出す
+        teamId: mode === "sameNumber" ? p.teamId : undefined,
+        detail:
+          mode === "sameTeam"
+            ? `#${p.jerseyNumber ?? "?"}`
+            : `${teamNick(p.teamId)} #${p.jerseyNumber ?? "?"}`,
       })),
       ctx.rng
     ),
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（#${correct.jerseyNumber}）`,
     hints: [
-      teamNick(correct.teamId),
-      `背番号 ${correct.jerseyNumber}`,
-      correct.country ? `出身: ${correct.country}` : `出場 ${correct.gp} 試合`,
+      correct.country
+        ? `出身: ${correct.country}`
+        : correct.draftYear != null
+          ? `${correct.draftYear} 年ドラフト`
+          : `出場 ${correct.gp} 試合`,
+      correct.ppg >= 1
+        ? `今季だいたい ${correct.ppg.toFixed(0)} PPG`
+        : correct.height
+          ? `身長 ${correct.height}`
+          : `出場 ${correct.gp} 試合`,
+      correct.height && correct.ppg >= 1
+        ? `身長 ${correct.height}`
+        : correct.draftNumber != null
+          ? `ドラフト全体 ${correct.draftNumber} 位`
+          : `出場 ${correct.gp} 試合`,
     ],
   };
 }
@@ -183,13 +365,21 @@ export function tryGuessJersey(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null
 /** ドラフト全体順位当て */
 export function tryGuessDraft(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null {
   const minN = ctx.scopeTeamId?.trim() ? 4 : 8;
+  const maxPick =
+    ctx.difficulty === "easy" ? 10 : ctx.difficulty === "normal" ? 30 : 60;
+  // easy は新人が難しすぎるので少し前のドラフト年まで
+  const maxYear =
+    ctx.difficulty === "easy" ? 2022 : ctx.difficulty === "normal" ? 2024 : 2030;
+  const minYear = ctx.difficulty === "easy" ? 2014 : 2012;
   const candidates = rosterForScope(ctx).filter(
     (p) =>
       p.draftYear != null &&
       p.draftNumber != null &&
       p.draftNumber >= 1 &&
-      p.draftNumber <= 60 &&
-      p.gp >= 10
+      p.draftNumber <= maxPick &&
+      p.draftYear >= minYear &&
+      p.draftYear <= maxYear &&
+      isRecognizable(p, ctx.difficulty)
   );
   if (candidates.length < minN) return null;
   const correct = pickOne(candidates, ctx.rng);
@@ -233,9 +423,17 @@ export function tryGuessDraft(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null 
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（全体 ${correct.draftNumber} 位）`,
     hints: [
-      `${correct.draftYear} 年`,
-      `全体 ${correct.draftNumber} 位`,
-      correct.country ? `出身: ${correct.country}` : teamNick(correct.teamId),
+      `今の所属: ${teamNick(correct.teamId)}`,
+      correct.country
+        ? `出身: ${correct.country}`
+        : correct.height
+          ? `身長 ${correct.height}`
+          : `出場 ${correct.gp} 試合`,
+      correct.ppg >= 1
+        ? `今季だいたい ${correct.ppg.toFixed(0)} PPG`
+        : correct.height
+          ? `身長 ${correct.height}`
+          : `出場 ${correct.gp} 試合`,
     ],
   };
 }
@@ -248,7 +446,7 @@ export function tryGuessProfile(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | nul
       p.height &&
       p.country &&
       p.draftYear != null &&
-      p.gp >= 15
+      isRecognizable(p, ctx.difficulty)
   );
   if (candidates.length < minN) return null;
   const correct = pickOne(candidates, ctx.rng);
@@ -290,31 +488,93 @@ export function tryGuessProfile(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | nul
     ),
     correctChoiceId: correct.playerId,
     answerLabel: correct.name,
-    hints: [
-      `身長 ${correct.height}`,
-      `${correct.country}`,
-      teamNick(correct.teamId),
-    ],
+    hints: profileGuessHints(correct),
   };
 }
 
 type OrderKind = "draft" | "salary" | "ppg" | "height";
 
-/** 並べ替え（タップ順）。easy=見やすい指標 / hard=ドラフト・年俸 */
+/**
+ * 4人を値の大きい順に並べたとき、隣同士の差が minGap 以上になる組を探す。
+ * easy は有名どころ＋差がはっきりしたものだけ出す。
+ */
+function pickFourOrderedByDesc<T>(
+  pool: readonly T[],
+  valueOf: (x: T) => number,
+  minGap: number,
+  rng: Rng,
+  attempts = 40
+): T[] | null {
+  if (pool.length < 4) return null;
+  for (let a = 0; a < attempts; a += 1) {
+    const four = shuffle([...pool], rng).slice(0, 4);
+    if (four.length < 4) return null;
+    const sorted = [...four].sort((x, y) => valueOf(y) - valueOf(x));
+    let ok = true;
+    for (let i = 0; i < 3; i += 1) {
+      if (valueOf(sorted[i]!) - valueOf(sorted[i + 1]!) < minGap - 1e-9) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return sorted;
+  }
+  // ランダムでダメなら、上位から間引き
+  const ranked = [...pool].sort((x, y) => valueOf(y) - valueOf(x));
+  for (let a = 0; a < attempts; a += 1) {
+    const picks: T[] = [];
+    let last = Number.POSITIVE_INFINITY;
+    for (const p of shuffle(ranked, rng)) {
+      const v = valueOf(p);
+      if (last === Number.POSITIVE_INFINITY || last - v >= minGap - 1e-9) {
+        picks.push(p);
+        last = v;
+        if (picks.length >= 4) break;
+      }
+    }
+    if (picks.length >= 4) {
+      return picks
+        .slice(0, 4)
+        .sort((x, y) => valueOf(y) - valueOf(x));
+    }
+  }
+  return null;
+}
+
+/** 並べ替え（タップ順） */
 export function tryOrderQuiz(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null {
+  // easy は身長・ドラフトを優先（PPG はスター級だけ通す）
   const kinds: OrderKind[] =
     ctx.difficulty === "easy"
-      ? ["ppg", "height"]
+      ? ["height", "draft", "ppg"]
       : ctx.difficulty === "normal"
-        ? ["ppg", "height", "salary"]
-        : ["draft", "salary"];
-  const kind = pickOne(kinds, ctx.rng);
-  if (!kind) return null;
+        ? ["ppg", "height", "salary", "draft"]
+        : ["draft", "salary", "ppg", "height"];
+  const order = shuffle(kinds, ctx.rng);
+  for (const kind of order) {
+    const q = tryOrderKind(ctx, kind);
+    if (q) return q;
+  }
+  return null;
+}
 
-  type Item = { id: string; label: string; teamId?: string; sort: number };
-  let items: Item[] = [];
+function tryOrderKind(
+  ctx: NbaQuizReasoningCtx,
+  kind: OrderKind
+): NbaQuizQuestion | null {
   let prompt = "";
 
+  type Item = {
+    id: string;
+    label: string;
+    teamId?: string;
+    /** 表示用の1位ヒント */
+    valueHint: string;
+  };
+  let items: Item[] = [];
+  let yearForDraft: number | null = null;
+
+  const scoped = Boolean(ctx.scopeTeamId?.trim());
   const scopedRoster = rosterForScope(ctx);
   const scopedSalary = (() => {
     const tid = ctx.scopeTeamId?.trim() || null;
@@ -323,128 +583,297 @@ export function tryOrderQuiz(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null {
   })();
 
   if (kind === "draft") {
+    const maxPick =
+      ctx.difficulty === "easy" ? 10 : ctx.difficulty === "normal" ? 30 : 60;
+    const minGap =
+      ctx.difficulty === "easy" ? 4 : ctx.difficulty === "normal" ? 2 : 1;
+    const maxYear =
+      ctx.difficulty === "easy" ? 2022 : ctx.difficulty === "normal" ? 2024 : 2030;
+    const minYear = ctx.difficulty === "easy" ? 2014 : 2012;
     const pool = scopedRoster.filter(
       (p) =>
         p.draftYear != null &&
         p.draftNumber != null &&
-        p.draftYear >= 2015 &&
-        p.gp >= 20
+        p.draftYear >= minYear &&
+        p.draftYear <= maxYear &&
+        p.draftNumber >= 1 &&
+        p.draftNumber <= maxPick &&
+        isRecognizable(p, ctx.difficulty)
     );
-    const year = pickOne(
+    const years = shuffle(
       [...new Set(pool.map((p) => p.draftYear!))],
       ctx.rng
     );
-    if (year == null) return null;
-    const same = shuffle(
-      pool.filter((p) => p.draftYear === year),
-      ctx.rng
-    ).slice(0, 8);
-    if (same.length < 4) return null;
-    const four = same
-      .slice(0, 4)
-      .sort((a, b) => (a.draftNumber ?? 99) - (b.draftNumber ?? 99));
-    // 指名順が全部違うこと
-    const nums = four.map((p) => p.draftNumber);
-    if (new Set(nums).size < 4) return null;
+    let four: NbaQuizRosterPlayer[] | null = null;
+    for (const year of years) {
+      const same = pool.filter((p) => p.draftYear === year);
+      // value = -全体順位 → 大きいほど指名が早い。返り値は早い順
+      const picked = pickFourOrderedByDesc(
+        same,
+        (p) => -(p.draftNumber ?? 99),
+        minGap,
+        ctx.rng
+      );
+      if (picked) {
+        four = picked;
+        yearForDraft = year;
+        break;
+      }
+    }
+    if (!four || four.length < 4) return null;
     items = four.map((p) => ({
       id: p.playerId,
       label: p.name,
       teamId: p.teamId,
-      sort: p.draftNumber!,
+      valueHint: `全体 ${p.draftNumber!} 位`,
     }));
-    prompt = `${year} 年ドラフト組を、指名が早い順に並べたのはどれ？`;
+    prompt = `${yearForDraft} 年ドラフト組を、指名が早い順にタップして並べろ`;
   } else if (kind === "salary") {
-    const minSal = ctx.scopeTeamId?.trim() ? 1_000_000 : 5_000_000;
-    const minN = ctx.scopeTeamId?.trim() ? 4 : 8;
-    const pool = scopedSalary.filter((p) => p.salary >= minSal);
-    if (pool.length < minN) return null;
-    const four = shuffle(pool, ctx.rng)
-      .slice(0, 4)
+    const minSal =
+      ctx.difficulty === "easy"
+        ? 20_000_000
+        : ctx.difficulty === "normal"
+          ? scoped
+            ? 5_000_000
+            : 12_000_000
+          : scoped
+            ? 1_000_000
+            : 5_000_000;
+    const minGap =
+      ctx.difficulty === "easy"
+        ? 4_000_000
+        : ctx.difficulty === "normal"
+          ? 2_000_000
+          : 500_000;
+    const ranked = [...scopedSalary]
+      .filter((p) => p.salary >= minSal)
       .sort((a, b) => b.salary - a.salary);
-    if (new Set(four.map((p) => p.salary)).size < 4) return null;
-    items = four.map((p) => ({
-      id: p.playerId,
-      label: p.name,
-      teamId: p.teamId,
-      sort: -p.salary,
-    }));
-    prompt = "次の選手を、今季年俸が高い順に並べたのはどれ？";
+    const topN =
+      ctx.difficulty === "easy" ? 20 : ctx.difficulty === "normal" ? 40 : 80;
+    const pool = ranked.slice(0, Math.min(topN, ranked.length));
+    const four = pickFourOrderedByDesc(
+      pool,
+      (p) => p.salary,
+      minGap,
+      ctx.rng
+    );
+    if (!four) return null;
+    items = four.map((p) => {
+      // ペイロール行の team は移籍・デッドマネーでズレることがある → 今のロスター優先
+      const rosterTeam = scopedRoster.find(
+        (r) => r.playerId === p.playerId
+      )?.teamId;
+      return {
+        id: p.playerId,
+        label: p.name,
+        teamId: rosterTeam ?? p.teamId,
+        valueHint: nbaQuizFmtSalaryUsd(p.salary),
+      };
+    });
+    prompt = "次の選手を、今季年俸が高い順にタップして並べろ";
   } else if (kind === "ppg") {
-    const minN = ctx.scopeTeamId?.trim() ? 4 : 8;
-    const pool = scopedRoster.filter((p) =>
-      ctx.scopeTeamId?.trim()
-        ? p.gp >= 5 && p.ppg >= 4
-        : p.gp >= 20 && p.ppg >= 10
-    );
-    if (pool.length < minN) return null;
-    const four = shuffle(pool, ctx.rng)
-      .slice(0, 4)
+    // easy: 得点上位だけ・隣同士 3.0+ 差。ロール選手の並べ替えは出さない
+    const minPpg =
+      ctx.difficulty === "easy"
+        ? scoped
+          ? 14
+          : 20
+        : ctx.difficulty === "normal"
+          ? scoped
+            ? 8
+            : 14
+          : scoped
+            ? 3
+            : 10;
+    const minGp =
+      ctx.difficulty === "easy" ? (scoped ? 10 : 20) : scoped ? 3 : 10;
+    const minGap =
+      ctx.difficulty === "easy" ? 3.5 : ctx.difficulty === "normal" ? 1.5 : 0.6;
+    const ranked = scopedRoster
+      .filter((p) => p.gp >= minGp && p.ppg >= minPpg)
       .sort((a, b) => b.ppg - a.ppg);
-    if (new Set(four.map((p) => p.ppg.toFixed(1))).size < 4) return null;
+    const topN =
+      ctx.difficulty === "easy" ? 25 : ctx.difficulty === "normal" ? 50 : 100;
+    const pool = ranked.slice(0, Math.min(topN, ranked.length));
+    const four = pickFourOrderedByDesc(pool, (p) => p.ppg, minGap, ctx.rng);
+    if (!four) return null;
     items = four.map((p) => ({
       id: p.playerId,
       label: p.name,
       teamId: p.teamId,
-      sort: -p.ppg,
+      valueHint: `${p.ppg.toFixed(1)} PPG`,
     }));
-    prompt = "次の選手を、今季 PPG が高い順に並べたのはどれ？";
+    prompt = "次の選手を、今季 PPG が高い順にタップして並べろ";
   } else {
-    const minN = ctx.scopeTeamId?.trim() ? 4 : 8;
-    const pool = scopedRoster.filter(
-      (p) => p.heightCm != null && p.gp >= (ctx.scopeTeamId?.trim() ? 1 : 10)
-    );
-    if (pool.length < minN) return null;
-    const four = shuffle(pool, ctx.rng)
-      .slice(0, 4)
+    // 身長: 知名度のある選手（出場＋得点）＋ cm 差
+    const minGp =
+      ctx.difficulty === "easy" ? (scoped ? 5 : 20) : scoped ? 1 : 10;
+    const minPpg =
+      ctx.difficulty === "easy" ? (scoped ? 6 : 12) : scoped ? 0 : 5;
+    const minGapCm =
+      ctx.difficulty === "easy" ? 5 : ctx.difficulty === "normal" ? 3 : 2;
+    const ranked = scopedRoster
+      .filter(
+        (p) =>
+          p.heightCm != null && p.gp >= minGp && p.ppg >= minPpg
+      )
       .sort((a, b) => (b.heightCm ?? 0) - (a.heightCm ?? 0));
-    if (new Set(four.map((p) => p.heightCm)).size < 4) return null;
+    const topN =
+      ctx.difficulty === "easy" ? 40 : ctx.difficulty === "normal" ? 80 : 120;
+    const pool = ranked.slice(0, Math.min(topN, ranked.length));
+    const four = pickFourOrderedByDesc(
+      pool,
+      (p) => p.heightCm ?? 0,
+      minGapCm,
+      ctx.rng
+    );
+    if (!four) return null;
     items = four.map((p) => ({
       id: p.playerId,
       label: p.name,
       teamId: p.teamId,
-      sort: -(p.heightCm ?? 0),
+      valueHint: p.height ?? `${p.heightCm}cm`,
     }));
-    prompt = "次の選手を、身長が高い順に並べたのはどれ？";
+    prompt = "次の選手を、身長が高い順にタップして並べろ";
   }
 
   const correctIds = items.map((i) => i.id);
   const correctKey = correctIds.join(">");
   const key = `ord:${kind}:${correctKey}`;
   if (!mark(ctx, key)) return null;
-  // タップ順用: 候補はシャッフル、正解順は correctOrderIds
-  const orderPrompt =
-    kind === "draft"
-      ? prompt.replace("並べたのはどれ？", "早い順にタップして並べろ")
-      : kind === "salary"
-        ? "次の選手を、今季年俸が高い順にタップして並べろ"
-        : kind === "ppg"
-          ? "次の選手を、今季 PPG が高い順にタップして並べろ"
-          : "次の選手を、身長が高い順にタップして並べろ";
+  const first = items[0]!;
+  const last = items[3]!;
+  const firstTeam = first.teamId ? teamNick(first.teamId) : null;
   return {
     id: key,
     difficulty: ctx.difficulty,
     kind: "order",
-    prompt: orderPrompt,
+    prompt,
     choices: shuffle(
       items.map((i) => ({
         id: i.id,
         label: i.label,
         teamId: i.teamId,
+        // 出題中の並び替え UI は detail を出さない。終了レビュー用（年俸・PPG 等）
+        detail: i.valueHint,
       })),
       ctx.rng
     ),
     correctOrderIds: correctIds,
-    answerLabel: items.map((i) => i.label).join(" → "),
+    answerLabel: items
+      .map((i) => `${i.label}（${i.valueHint}）`)
+      .join(" → "),
     hints: [
-      kind === "draft"
-        ? "指名が早い＝全体順位が小さい"
-        : kind === "salary"
-          ? "年俸が高い順"
-          : kind === "ppg"
-            ? "PPG が高い順"
-            : "身長が高い順",
-      `先頭は ${items[0]?.label ?? ""}`,
-      "4 人すべてタップすると判定",
+      firstTeam
+        ? `1位の所属は ${firstTeam}`
+        : kind === "draft" && yearForDraft != null
+          ? `${yearForDraft} 年組`
+          : `4位は ${last.valueHint}`,
+      `1位は ${first.valueHint}`,
+      `先頭は ${first.label}`,
+    ],
+  };
+}
+
+/** 全体1位指名ではない仲間外れ */
+export function tryOddNotTopPick(
+  ctx: NbaQuizReasoningCtx
+): NbaQuizQuestion | null {
+  const withDraft = rosterForScope(ctx).filter(
+    (p) => p.draftNumber != null && isRecognizable(p, ctx.difficulty)
+  );
+  const tops = withDraft.filter((p) => p.draftNumber === 1);
+  const others = withDraft.filter((p) => {
+    if (p.draftNumber == null || p.draftNumber === 1) return false;
+    // easy は「全体2〜10位の有名選手」を外れに（37位などは出さない）
+    if (ctx.difficulty === "easy") return p.draftNumber >= 2 && p.draftNumber <= 10;
+    if (ctx.difficulty === "normal") return p.draftNumber <= 30;
+    return true;
+  });
+  if (tops.length < 3 || others.length < 1) return null;
+  const three = shuffle(tops, ctx.rng).slice(0, 3);
+  const odd = pickOne(others, ctx.rng);
+  if (!odd) return null;
+  const key = `odd:top1:${odd.playerId}`;
+  if (!mark(ctx, key)) return null;
+  return {
+    id: key,
+    difficulty: ctx.difficulty,
+    kind: "choice",
+    prompt: "次のうち、ドラフト全体1位ではない選手は？",
+    choices: shuffle(
+      [...three, odd].map((p) => ({
+        id: p.playerId,
+        label: p.name,
+        teamId: p.teamId,
+        detail:
+          p.draftNumber != null
+            ? `全体 ${p.draftNumber} 位`
+            : undefined,
+      })),
+      ctx.rng
+    ),
+    correctChoiceId: odd.playerId,
+    answerLabel: `${odd.name}（全体 ${odd.draftNumber} 位）`,
+    hints: [
+      `外れの所属: ${teamNick(odd.teamId)}`,
+      odd.draftYear != null
+        ? `外れは ${odd.draftYear} 年ドラフト`
+        : odd.country
+          ? `外れの出身: ${odd.country}`
+          : `外れは全体 ${odd.draftNumber} 位級`,
+      `外れは全体 ${odd.draftNumber} 位`,
+    ],
+  };
+}
+
+/** 出身国の仲間外れ */
+export function tryOddCountry(
+  ctx: NbaQuizReasoningCtx
+): NbaQuizQuestion | null {
+  const withCountry = rosterForScope(ctx).filter(
+    (p) => p.country && isRecognizable(p, ctx.difficulty)
+  );
+  const byCountry = new Map<string, NbaQuizRosterPlayer[]>();
+  for (const p of withCountry) {
+    const c = p.country!;
+    const list = byCountry.get(c) ?? [];
+    list.push(p);
+    byCountry.set(c, list);
+  }
+  const majors = [...byCountry.entries()].filter(([, list]) => list.length >= 3);
+  if (majors.length < 1) return null;
+  const [country, classmates] = pickOne(majors, ctx.rng)!;
+  const three = shuffle(classmates, ctx.rng).slice(0, 3);
+  const outsiders = withCountry.filter((p) => p.country !== country);
+  const odd = pickOne(outsiders, ctx.rng);
+  if (!odd || three.length < 3) return null;
+  const key = `odd:cty:${country}:${odd.playerId}`;
+  if (!mark(ctx, key)) return null;
+  return {
+    id: key,
+    difficulty: ctx.difficulty,
+    kind: "choice",
+    prompt: `次のうち、${country} 出身ではない選手は？`,
+    choices: shuffle(
+      [...three, odd].map((p) => ({
+        id: p.playerId,
+        label: p.name,
+        teamId: p.teamId,
+        detail: p.country ?? undefined,
+      })),
+      ctx.rng
+    ),
+    correctChoiceId: odd.playerId,
+    answerLabel: `${odd.name}（${odd.country}）`,
+    hints: [
+      `外れの所属: ${teamNick(odd.teamId)}`,
+      odd.draftYear != null
+        ? `外れは ${odd.draftYear} 年ドラフト`
+        : odd.ppg >= 1
+          ? `外れはだいたい ${odd.ppg.toFixed(0)} PPG`
+          : "出身国が1人だけ違う",
+      `外れの出身: ${odd.country}`,
     ],
   };
 }
@@ -453,8 +882,15 @@ export function tryOrderQuiz(ctx: NbaQuizReasoningCtx): NbaQuizQuestion | null {
 export function tryOddDraftClass(
   ctx: NbaQuizReasoningCtx
 ): NbaQuizQuestion | null {
+  const maxYear =
+    ctx.difficulty === "easy" ? 2022 : ctx.difficulty === "normal" ? 2024 : 2030;
+  const minYear = ctx.difficulty === "easy" ? 2014 : 2012;
   const withDraft = rosterForScope(ctx).filter(
-    (p) => p.draftYear != null && p.gp >= 15
+    (p) =>
+      p.draftYear != null &&
+      p.draftYear >= minYear &&
+      p.draftYear <= maxYear &&
+      isRecognizable(p, ctx.difficulty)
   );
   const byYear = new Map<number, NbaQuizRosterPlayer[]>();
   for (const p of withDraft) {
@@ -466,10 +902,19 @@ export function tryOddDraftClass(
   const years = [...byYear.entries()].filter(([, list]) => list.length >= 3);
   if (years.length < 2) return null;
   const [year, classmates] = pickOne(years, ctx.rng)!;
-  const three = shuffle(classmates, ctx.rng).slice(0, 3);
-  const outsiders = withDraft.filter((p) => p.draftYear !== year);
+  const three = pickUniqueRosterPlayers(classmates, 3, ctx.rng);
+  if (three.length < 3) return null;
+  const usedIds = new Set(three.map((p) => p.playerId));
+  const usedNames = new Set(three.map((p) => p.name.trim().toLowerCase()));
+  const outsiders = withDraft.filter((p) => {
+    if (p.draftYear === year) return false;
+    if (usedIds.has(p.playerId)) return false;
+    const n = p.name.trim().toLowerCase();
+    if (n && usedNames.has(n)) return false;
+    return true;
+  });
   const odd = pickOne(outsiders, ctx.rng);
-  if (!odd || three.length < 3) return null;
+  if (!odd) return null;
   const key = `odd:dy:${year}:${odd.playerId}`;
   if (!mark(ctx, key)) return null;
   const four = shuffle([...three, odd], ctx.rng);
@@ -482,13 +927,18 @@ export function tryOddDraftClass(
       id: p.playerId,
       label: p.name,
       teamId: p.teamId,
+      detail: p.draftYear != null ? `${p.draftYear} 年` : undefined,
     })),
     correctChoiceId: odd.playerId,
     answerLabel: `${odd.name}（${odd.draftYear} 年）ほかは ${year} 年`,
     hints: [
       `多数派は ${year} 年ドラフト`,
-      `外れは別の年`,
-      odd.country ? `外れの出身: ${odd.country}` : teamNick(odd.teamId),
+      `外れの所属: ${teamNick(odd.teamId)}`,
+      odd.draftYear != null
+        ? `外れは ${odd.draftYear} 年`
+        : odd.country
+          ? `外れの出身: ${odd.country}`
+          : "1人だけ別クラス",
     ],
   };
 }
@@ -529,18 +979,38 @@ export function tryOddNeverOnTeam(
     choices: four.map((p) => ({
       id: p.id,
       label: label(p),
+      detail: p.path,
     })),
     correctChoiceId: odd.id,
     answerLabel: `${label(odd)}（${odd.path}）`,
-    hints: [
-      `${abbrTarget} 経験者が多数派`,
-      `移籍パスを思い出す`,
-      `外れのパス: ${odd.path.split("→")[0]?.trim() ?? "?"}`,
-    ],
+    hints: (() => {
+      const hops = odd.path
+        .split("→")
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const first = hops[0] ?? "?";
+      const last = hops[hops.length - 1] ?? first;
+      return [
+        hops.length >= 2
+          ? `外れのパスは ${first} → …`
+          : `外れの主な所属は ${first}`,
+        last !== first ? `いま（または最後）は ${last}` : `パス: ${odd.path}`,
+        itemHintsFromCareer(odd),
+      ];
+    })(),
   };
 }
 
-/** フランチャイズ：優勝回数・現 HC（創設年は出さない） */
+function itemHintsFromCareer(item: NbaQuizCareerPathItem): string {
+  const h = item.hints.find(
+    (x) => x.trim() && !/チーム$|^最初は|^いま（または最後）は/.test(x)
+  );
+  return h ?? "名前の頭文字を思い出す";
+}
+
+type FranchiseInfo = NonNullable<ReturnType<typeof getNbaTeamFranchiseInfo>>;
+
+/** フランチャイズ：HC / アリーナ / 優勝回数（TEAM は対象チーム固定） */
 export function tryFranchiseQuiz(
   ctx: NbaQuizReasoningCtx
 ): NbaQuizQuestion | null {
@@ -549,17 +1019,72 @@ export function tryFranchiseQuiz(
     : ctx.teams.map((t) => t.teamId);
   const infos = teamIds
     .map((id) => getNbaTeamFranchiseInfo(id))
-    .filter((x): x is NonNullable<typeof x> => Boolean(x));
-  if (infos.length < 4) return null;
-  // 歴代優勝回数は出さない。現 HC だけ
-  const byCoach = new Map<string, (typeof infos)[number]>();
+    .filter((x): x is FranchiseInfo => Boolean(x));
+  if (infos.length < 1) return null;
+
+  const modes = ["hc", "arena", "titles"] as const;
+  const order = shuffle([...modes], ctx.rng);
+
+  for (const mode of order) {
+    const q =
+      mode === "hc"
+        ? franchiseHc(ctx, infos)
+        : mode === "arena"
+          ? franchiseArena(ctx, infos)
+          : franchiseTitles(ctx, infos);
+    if (q) return q;
+  }
+  return null;
+}
+
+function franchiseHc(
+  ctx: NbaQuizReasoningCtx,
+  infos: FranchiseInfo[]
+): NbaQuizQuestion | null {
+  const byCoach = new Map<string, FranchiseInfo>();
   for (const i of infos) {
     const name = i.headCoach.trim();
     if (!name || byCoach.has(name)) continue;
     byCoach.set(name, i);
   }
   const unique = [...byCoach.values()];
-  if (unique.length < 4) return null;
+  if (unique.length < 4 && !ctx.scopeTeamId) return null;
+  if (ctx.scopeTeamId) {
+    const correct = infos[0];
+    if (!correct) return null;
+    // リーグ全体から distractor HC
+    const all = [
+      ...new Map(
+        (ctx.teams ?? [])
+          .map((t) => getNbaTeamFranchiseInfo(t.teamId))
+          .filter((x): x is FranchiseInfo => Boolean(x))
+          .map((i) => [i.headCoach, i] as const)
+      ).values(),
+    ];
+    const distractors = shuffle(
+      all.filter((i) => i.teamId !== correct.teamId),
+      ctx.rng
+    ).slice(0, 3);
+    if (distractors.length < 3) return null;
+    const key = `fr:hc:${correct.teamId}`;
+    if (!mark(ctx, key)) return null;
+    return {
+      id: key,
+      difficulty: ctx.difficulty,
+      kind: "choice",
+      prompt: `${teamNick(correct.teamId)} の現ヘッドコーチは？`,
+      choices: shuffle(
+        [correct, ...distractors].map((i) => ({
+          id: i.headCoach,
+          label: i.headCoach,
+        })),
+        ctx.rng
+      ),
+      correctChoiceId: correct.headCoach,
+      answerLabel: correct.headCoach,
+      hints: franchiseHcHints(correct),
+    };
+  }
   const correct = pickOne(unique, ctx.rng)!;
   const key = `fr:hc:${correct.teamId}`;
   if (!mark(ctx, key)) return null;
@@ -582,10 +1107,202 @@ export function tryFranchiseQuiz(
     ),
     correctChoiceId: correct.headCoach,
     answerLabel: correct.headCoach,
+    hints: franchiseHcHints(correct),
+  };
+}
+
+function franchiseHcHints(info: FranchiseInfo): string[] {
+  return [
+    `就任 ${info.headCoachSinceYear} 年〜`,
+    `本拠: ${info.city}`,
+    info.arena ? `アリーナ: ${info.arena}` : `優勝 ${info.championships} 回`,
+  ];
+}
+
+function franchiseArena(
+  ctx: NbaQuizReasoningCtx,
+  infos: FranchiseInfo[]
+): NbaQuizQuestion | null {
+  const pool = infos.filter((i) => i.arena.trim());
+  if (ctx.scopeTeamId) {
+    const correct = pool[0];
+    if (!correct) return null;
+    const all = (ctx.teams ?? [])
+      .map((t) => getNbaTeamFranchiseInfo(t.teamId))
+      .filter((x): x is FranchiseInfo => Boolean(x?.arena?.trim()));
+    const byArena = new Map(all.map((i) => [i.arena, i] as const));
+    const distractors = shuffle(
+      [...byArena.values()].filter((i) => i.teamId !== correct.teamId),
+      ctx.rng
+    ).slice(0, 3);
+    if (distractors.length < 3) return null;
+    const key = `fr:arena:${correct.teamId}`;
+    if (!mark(ctx, key)) return null;
+    return {
+      id: key,
+      difficulty: ctx.difficulty,
+      kind: "choice",
+      prompt: `${teamNick(correct.teamId)} の本拠アリーナは？`,
+      choices: shuffle(
+        [correct, ...distractors].map((i) => ({
+          id: i.arena,
+          label: i.arena,
+        })),
+        ctx.rng
+      ),
+      correctChoiceId: correct.arena,
+      answerLabel: correct.arena,
+      hints: franchiseArenaHints(correct),
+    };
+  }
+  if (pool.length < 4) return null;
+  const byArena = new Map<string, FranchiseInfo>();
+  for (const i of pool) {
+    if (!byArena.has(i.arena)) byArena.set(i.arena, i);
+  }
+  const unique = [...byArena.values()];
+  if (unique.length < 4) return null;
+  const correct = pickOne(unique, ctx.rng)!;
+  const key = `fr:arena:${correct.teamId}`;
+  if (!mark(ctx, key)) return null;
+  const distractors = shuffle(
+    unique.filter((i) => i.teamId !== correct.teamId),
+    ctx.rng
+  ).slice(0, 3);
+  if (distractors.length < 3) return null;
+  return {
+    id: key,
+    difficulty: ctx.difficulty,
+    kind: "choice",
+    prompt: `${teamNick(correct.teamId)} の本拠アリーナは？`,
+    choices: shuffle(
+      [correct, ...distractors].map((i) => ({
+        id: i.arena,
+        label: i.arena,
+      })),
+      ctx.rng
+    ),
+    correctChoiceId: correct.arena,
+    answerLabel: correct.arena,
+    hints: franchiseArenaHints(correct),
+  };
+}
+
+function franchiseArenaHints(info: FranchiseInfo): string[] {
+  return [
+    `都市: ${info.city}`,
+    `HC: ${info.headCoach}`,
+    info.championships > 0
+      ? `優勝 ${info.championships} 回`
+      : `就任HC ${info.headCoachSinceYear} 年〜`,
+  ];
+}
+
+function franchiseTitles(
+  ctx: NbaQuizReasoningCtx,
+  infos: FranchiseInfo[]
+): NbaQuizQuestion | null {
+  if (ctx.scopeTeamId) {
+    const correct = infos[0];
+    if (!correct) return null;
+    const n = correct.championships;
+    const opts = new Set<number>([n]);
+    // 近い回数を distractor に
+    for (const d of [n - 2, n - 1, n + 1, n + 2, n + 3, 0, 1, 2, 3, 5, 6, 17, 18]) {
+      if (d >= 0 && d !== n) opts.add(d);
+      if (opts.size >= 4) break;
+    }
+    const choices = shuffle([...opts].slice(0, 4), ctx.rng);
+    if (choices.length < 4 || !choices.includes(n)) return null;
+    const key = `fr:titles:${correct.teamId}`;
+    if (!mark(ctx, key)) return null;
+    return {
+      id: key,
+      difficulty: ctx.difficulty,
+      kind: "choice",
+      prompt: `${teamNick(correct.teamId)} の NBA 優勝回数は？`,
+      choices: choices.map((c) => ({
+        id: String(c),
+        label: `${c} 回`,
+      })),
+      correctChoiceId: String(n),
+      answerLabel: `${n} 回`,
+      hints: [
+        correct.lastChampionshipSeasonKey
+          ? `直近優勝: ${correct.lastChampionshipSeasonKey}`
+          : n === 0
+            ? "まだ優勝していない"
+            : `アリーナ: ${correct.arena}`,
+        `都市: ${correct.city}`,
+        `HC: ${correct.headCoach}`,
+      ],
+    };
+  }
+  // 優勝回数がいちばん多いチーム
+  const sorted = [...infos].sort((a, b) => b.championships - a.championships);
+  if (sorted.length < 4) return null;
+  if (sorted[0]!.championships === sorted[1]!.championships) {
+    // 同数トップなら「この回数のチームは？」に切り替え
+    const n = sorted[0]!.championships;
+    const withN = infos.filter((i) => i.championships === n);
+    const without = infos.filter((i) => i.championships !== n);
+    if (withN.length < 1 || without.length < 3) return null;
+    const correct = pickOne(withN, ctx.rng)!;
+    const key = `fr:titlesEq:${n}:${correct.teamId}`;
+    if (!mark(ctx, key)) return null;
+    const distractors = shuffle(without, ctx.rng).slice(0, 3);
+    return {
+      id: key,
+      difficulty: ctx.difficulty,
+      kind: "choice",
+      prompt: `NBA 優勝が ${n} 回のフランチャイズは？`,
+      choices: shuffle(
+        [correct, ...distractors].map((i) => ({
+          id: i.teamId,
+          label: teamNick(i.teamId),
+          teamId: i.teamId,
+          detail: `${i.championships} 回`,
+        })),
+        ctx.rng
+      ),
+      correctChoiceId: correct.teamId,
+      answerLabel: `${teamNick(correct.teamId)}（${n} 回）`,
+      hints: [
+        `都市: ${correct.city}`,
+        `HC: ${correct.headCoach}`,
+        correct.lastChampionshipSeasonKey
+          ? `直近優勝: ${correct.lastChampionshipSeasonKey}`
+          : `アリーナ: ${correct.arena}`,
+      ],
+    };
+  }
+  const correct = sorted[0]!;
+  const key = `fr:titlesTop:${correct.teamId}`;
+  if (!mark(ctx, key)) return null;
+  const distractors = shuffle(sorted.slice(1), ctx.rng).slice(0, 3);
+  if (distractors.length < 3) return null;
+  return {
+    id: key,
+    difficulty: ctx.difficulty,
+    kind: "choice",
+    prompt: "NBA 優勝回数がいちばん多いフランチャイズは？",
+    choices: shuffle(
+      [correct, ...distractors].map((i) => ({
+        id: i.teamId,
+        label: teamNick(i.teamId),
+        teamId: i.teamId,
+        detail: `${i.championships} 回`,
+      })),
+      ctx.rng
+    ),
+    correctChoiceId: correct.teamId,
+    answerLabel: `${teamNick(correct.teamId)}（${correct.championships} 回）`,
     hints: [
-      teamNick(correct.teamId),
-      `就任 ${correct.headCoachSinceYear} 年〜`,
-      `本拠: ${correct.city}`,
+      `だいたい ${correct.championships} 回`,
+      correct.lastChampionshipSeasonKey
+        ? `直近: ${correct.lastChampionshipSeasonKey}`
+        : `都市: ${correct.city}`,
+      `HC: ${correct.headCoach}`,
     ],
   };
 }
@@ -662,8 +1379,8 @@ function tryScopedGameBoardQuiz(
     correctChoiceId: correct.playerId,
     answerLabel: `${correct.name}（${correct.value}）`,
     hints: [
-      teamNick(teamId),
-      correct.oppAbbr ? `vs ${correct.oppAbbr}` : "今季ハイ",
+      correct.oppAbbr ? `vs ${correct.oppAbbr}` : `日付: ${correct.dateLabel || "今季"}`,
+      correct.dateLabel ? `日付: ${correct.dateLabel}` : "今季の1試合ハイ",
       `だいたい ${correct.value}`,
     ],
   };
@@ -786,9 +1503,21 @@ export function tryGameBoardQuiz(
       correctChoiceId: correct.teamId,
       answerLabel: `${teamNick(correct.teamId)}（${correct.count} 連勝）`,
       hints: [
-        `${correct.count} 連勝前後`,
-        "順位表の STREAK",
-        "勝ってるチーム側",
+        `だいたい ${correct.count} 連勝`,
+        (() => {
+          const row = ctx.teams.find((t) => t.teamId === correct.teamId);
+          return row
+            ? `${row.wins}-${row.losses}`
+            : "いま勢いがあるチーム";
+        })(),
+        (() => {
+          const row = ctx.teams.find((t) => t.teamId === correct.teamId);
+          return row?.conference === "east"
+            ? "東"
+            : row?.conference === "west"
+              ? "西"
+              : "連勝中";
+        })(),
       ],
     };
   }
@@ -805,12 +1534,15 @@ export function tryGameBoardQuiz(
       const correct = rows[0]!;
       const key = `gm:50:${correct.playerId}:${correct.gameId}`;
       if (!mark(ctx, key)) return null;
-      const distractors = shuffle(
+      const distractors = pickUniqueNamedPlayers(
         (ctx.highs?.pts ?? []).filter(
           (r) => r.playerId !== correct.playerId && r.value !== correct.value
         ),
-        ctx.rng
-      ).slice(0, 3);
+        3,
+        ctx.rng,
+        correct.playerId,
+        correct.name
+      );
       if (distractors.length < 3) return null;
       return {
         id: key,
@@ -921,11 +1653,18 @@ export function tryTeamColorQuiz(
     correctChoiceId: correctId,
     answerLabel: teamNick(correctId),
     hints: [
-      colors.secondary ? "2 色セットを見る" : "メインカラーだけ",
-      ctx.difficulty === "easy"
-        ? "有名チーム寄り"
-        : "似た色のチームに注意",
-      teamNick(correctId).slice(0, 1),
+      (() => {
+        const row = ctx.teams.find((t) => t.teamId === correctId);
+        return row?.conference === "east"
+          ? "東のチーム"
+          : row?.conference === "west"
+            ? "西のチーム"
+            : colors.secondary
+              ? "2 色セット"
+              : "メインカラーに注目";
+      })(),
+      `都市っぽいヒント: ${getNbaTeamFranchiseInfo(correctId)?.city ?? teamNick(correctId)}`,
+      `頭文字: ${teamNick(correctId).slice(0, 1)}`,
     ],
   };
 }
@@ -935,9 +1674,16 @@ export function tryCareerTrailQuiz(
   ctx: NbaQuizReasoningCtx
 ): NbaQuizQuestion | null {
   if (ctx.difficulty === "easy") return null;
-  const trails = (ctx.careerTrails ?? []).filter(
-    (t) => t.pts.length >= 4 && hasRealPlayerName(t.name, t.playerId)
-  );
+  const minSeasons = ctx.difficulty === "normal" ? 3 : 4;
+  const scopeIds = ctx.scopeTeamId?.trim()
+    ? new Set(rosterForScope(ctx).map((p) => p.playerId))
+    : null;
+  const trails = (ctx.careerTrails ?? []).filter((t) => {
+    if (t.pts.length < minSeasons) return false;
+    if (!hasRealPlayerName(t.name, t.playerId)) return false;
+    if (scopeIds && !scopeIds.has(t.playerId)) return false;
+    return true;
+  });
   if (trails.length < 4) return null;
   const correct = pickOne(trails, ctx.rng);
   if (!correct) return null;
@@ -951,7 +1697,7 @@ export function tryCareerTrailQuiz(
   const max = Math.max(...correct.pts.map((p) => p.value), 1);
   return {
     id: key,
-    difficulty: ctx.difficulty === "easy" ? "normal" : ctx.difficulty,
+    difficulty: ctx.difficulty,
     kind: "choice",
     prompt: "このレギュラー PPG の推移は誰？",
     visual: {
@@ -973,8 +1719,19 @@ export function tryCareerTrailQuiz(
     answerLabel: correct.name,
     hints: [
       `最新季 ${correct.pts[correct.pts.length - 1]?.value.toFixed(1) ?? "?"} PPG`,
-      `${correct.pts.length} シーズン分`,
-      "上がってるか下がってるか",
+      (() => {
+        const first = correct.pts[0]?.value ?? 0;
+        const last = correct.pts[correct.pts.length - 1]?.value ?? 0;
+        if (last > first + 1.5) return "全体として上昇気味";
+        if (first > last + 1.5) return "全体として下降気味";
+        return "ほぼ横ばい寄り";
+      })(),
+      (() => {
+        const roster = ctx.roster.find((p) => p.playerId === correct.playerId);
+        return roster
+          ? `今の所属: ${teamNick(roster.teamId)}`
+          : `${correct.pts.length} シーズン分`;
+      })(),
     ],
   };
 }
@@ -992,9 +1749,16 @@ export function tryTeammateQuiz(
   ctx: NbaQuizReasoningCtx
 ): NbaQuizQuestion | null {
   if (ctx.difficulty !== "hard") return null;
-  const members = (ctx.careerMemberships ?? []).filter((m) =>
-    hasRealPlayerName(m.name, m.playerId)
-  );
+  const scopeId = ctx.scopeTeamId?.trim() || null;
+  const scopeRosterIds = scopeId
+    ? new Set(rosterForScope(ctx).map((p) => p.playerId))
+    : null;
+  const members = (ctx.careerMemberships ?? []).filter((m) => {
+    if (!hasRealPlayerName(m.name, m.playerId)) return false;
+    // TEAM 部門: 今のロスター選手を軸にする（リーグ全体の無関係な組を避ける）
+    if (scopeRosterIds && !scopeRosterIds.has(m.playerId)) return false;
+    return true;
+  });
   if (members.length < 8) return null;
   const focal = pickOne(
     members.filter((m) => m.keys.length >= 3),
@@ -1020,7 +1784,7 @@ export function tryTeammateQuiz(
   const distractors = shuffle(never, ctx.rng).slice(0, 3);
   return {
     id: key,
-    difficulty: ctx.difficulty === "easy" ? "normal" : ctx.difficulty,
+    difficulty: ctx.difficulty,
     kind: "choice",
     prompt: `${focal.name} と、同じチーム・同じシーズンでプレーしたことがあるのは？`,
     choices: shuffle(
@@ -1033,9 +1797,27 @@ export function tryTeammateQuiz(
     correctChoiceId: correct.playerId,
     answerLabel: correct.name,
     hints: [
-      "移籍パスを思い出す",
-      `${focal.name} の所属歴`,
-      "一度でも重なれば正解",
+      (() => {
+        const shared = correct.keys.find((k) => focalKeys.has(k));
+        if (!shared) return `${focal.name} の所属歴を思い出す`;
+        // keys = `${seasonStart}:${teamId}`
+        const teamId = shared.split(":")[1] ?? "";
+        return teamId
+          ? `重なったチームは ${teamNick(teamId)} 級`
+          : `${focal.name} の所属歴を思い出す`;
+      })(),
+      (() => {
+        const roster = ctx.roster.find((p) => p.playerId === correct.playerId);
+        return roster
+          ? `正解候補の今の所属: ${teamNick(roster.teamId)}`
+          : "一度でも同じチーム・季なら正解";
+      })(),
+      (() => {
+        const roster = ctx.roster.find((p) => p.playerId === focal.playerId);
+        return roster
+          ? `${focal.name} はいま ${teamNick(roster.teamId)}`
+          : "移籍前後も探す";
+      })(),
     ],
   };
 }

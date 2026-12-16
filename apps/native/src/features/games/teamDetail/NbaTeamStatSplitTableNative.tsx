@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type {
   NbaTeamSplitAverages,
   NbaTeamSplitStatRow,
@@ -9,7 +9,9 @@ const POSITIVE_TEAL = "#5cf0b5";
 const NEGATIVE = "#FF2D78";
 const ROW_H = 38;
 const HEAD_H = 30;
+/** 通常幅。Fold カバー等の極狭だけ下げる */
 const LABEL_W = 104;
+const LABEL_W_NARROW = 84;
 
 export type NbaTeamStatSplitTableRow = {
   key: string;
@@ -75,6 +77,8 @@ export function NbaTeamStatSplitTableNative({
   rows: NbaTeamStatSplitTableRow[];
   accent: string;
 }) {
+  const { width: screenW } = useWindowDimensions();
+  const labelW = screenW < 360 ? LABEL_W_NARROW : LABEL_W;
   const frame = hexToRgba(accent, 0.3);
   const headLine = hexToRgba(accent, 0.18);
   const line = hexToRgba(accent, 0.1);
@@ -87,7 +91,7 @@ export function NbaTeamStatSplitTableNative({
 
   return (
     <View style={[styles.wrap, { borderColor: frame }]}>
-      <View style={[styles.labelCol, { borderRightColor: headLine }]}>
+      <View style={[styles.labelCol, { width: labelW, borderRightColor: headLine }]}>
         <View
           style={[
             styles.headCell,
@@ -107,7 +111,9 @@ export function NbaTeamStatSplitTableNative({
       </View>
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
+        nestedScrollEnabled
+        // Android Fold で横スクロール可能だと分かるように。iOS は従来どおり非表示
+        showsHorizontalScrollIndicator={Platform.OS === "android"}
         contentContainerStyle={styles.scrollContent}
       >
         <View>
@@ -160,7 +166,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   labelCol: {
-    width: LABEL_W,
     borderRightWidth: StyleSheet.hairlineWidth,
   },
   headCell: {

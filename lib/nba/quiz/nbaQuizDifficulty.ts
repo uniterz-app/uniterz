@@ -2,9 +2,9 @@
  * 連勝クイズの難易度スケジュール。
  *
  * 出題の中身（複合）は `nbaQuizGenerate` の FAMILY_WEIGHTS が正:
- * - easy: 試合結果・背番号・有名スタッツ1位
- * - normal: ゾーン・年俸・並び替え・仲間外れ・過去季タイトル
- * - hard: スタッツ当て・PPG推移・チームメイト・微妙な差
+ * - easy: 有名選手の当てる／並び替え／短い有名移籍パス／HC・勝利数
+ * - normal: 上記 + キャリア推移・年俸・仲間外れ
+ * - hard: 名前入力スタッツ当て・PPG推移・チームメイト
  * （歴代リング／通算1位／永久欠番のシードは出さない）
  */
 
@@ -14,16 +14,16 @@ export type NbaQuizDifficultyQuota = Record<NbaQuizDifficulty, number>;
 
 /**
  * 10問ブロックごとの枚数。
- * 序盤は easy 多め・hard は遅らせる（連勝の立ち上がりを殺さない）。
- * 0: 7/3/0 → 1: 5/4/1 → 2: 4/4/2 → 3: 3/4/3 → 以降 hard を徐々に増やす
+ * 序盤でも normal（並び替え・仲間外れ・当てる）を混ぜる。
+ * 0: 5/4/1 → 1: 4/4/2 → 2: 3/4/3 → 3: 3/4/3 → 以降 hard を徐々に増やす
  */
 export function nbaQuizDifficultyQuotaForBlock(
   blockIndex: number
 ): NbaQuizDifficultyQuota {
   const b = Math.max(0, Math.floor(blockIndex));
-  if (b === 0) return { easy: 7, normal: 3, hard: 0 };
-  if (b === 1) return { easy: 5, normal: 4, hard: 1 };
-  if (b === 2) return { easy: 4, normal: 4, hard: 2 };
+  if (b === 0) return { easy: 5, normal: 4, hard: 1 };
+  if (b === 1) return { easy: 4, normal: 4, hard: 2 };
+  if (b === 2) return { easy: 3, normal: 4, hard: 3 };
   if (b === 3) return { easy: 3, normal: 4, hard: 3 };
   let easy = Math.max(1, 3 - (b - 3));
   let hard = Math.min(6, 3 + (b - 3));
@@ -47,9 +47,9 @@ export function nbaQuizBuildBlockDifficulties(
     ...Array.from({ length: q.normal }, () => "normal" as const),
     ...Array.from({ length: q.hard }, () => "hard" as const),
   ];
-  // 0 ブロック目: 先頭 4 問は easy のまま、残りだけシャッフル
+  // 0 ブロック目: 先頭 2 問だけ easy 固定、あとは混ぜる
   if (blockIndex === 0) {
-    const leadEasy = 4;
+    const leadEasy = 2;
     const head: NbaQuizDifficulty[] = Array.from(
       { length: leadEasy },
       () => "easy" as const

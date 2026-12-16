@@ -2474,7 +2474,7 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: 12, paddingTop: 4 },
   panel: {
     position: "relative",
-    overflow: "hidden",
+    // overflow hidden だと狭幅／横スクロール表が黙って切れる（プレイヤー詳細の panel と同じく外す）
     paddingHorizontal: 4,
     paddingTop: 4,
     paddingBottom: 20,
@@ -3640,7 +3640,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     transform: [{ skewX: "-8deg" }],
   },
-  splitRow: { flexDirection: "row", gap: 10 },
+  splitRow: { flexDirection: "row", gap: 10, minWidth: 0 },
   splitStatsHint: {
     fontFamily: METRIC_FONT,
     color: "rgba(255,255,255,0.4)",
@@ -3668,6 +3668,7 @@ const styles = StyleSheet.create({
   },
   splitCard: {
     flex: 1,
+    minWidth: 0,
     borderWidth: 1,
     borderRadius: 0,
     padding: 12,
