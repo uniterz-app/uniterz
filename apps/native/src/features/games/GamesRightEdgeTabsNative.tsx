@@ -48,8 +48,8 @@ type Props = {
   onOpenToday?: () => void;
   /** トレード Buzz（TODAY の下） */
   onOpenBuzz?: () => void;
-  /** ASK（BUZZ の下） */
-  onOpenAsk?: () => void;
+  /** QUIZ（BUZZ の下） */
+  onOpenQuiz?: () => void;
   /** TODAY UNITERZ に未読の更新あり（黄色の点） */
   todayUnread?: boolean;
   /** トレード Buzz に未読の更新あり（黄色の点） */
@@ -65,7 +65,7 @@ export default function GamesRightEdgeTabsNative({
   onOpenStats,
   onOpenToday,
   onOpenBuzz,
-  onOpenAsk,
+  onOpenQuiz,
   todayUnread = false,
   buzzUnread = false,
   hidden = false,
@@ -180,13 +180,13 @@ export default function GamesRightEdgeTabsNative({
                   onOpen={onOpenBuzz}
                   dotColor={buzzUnread ? TODAY_UNITERZ_DOT_COLOR : null}
                 />
-                {onOpenAsk ? (
+                {onOpenQuiz ? (
                   <View style={styles.buzz} pointerEvents="box-none">
                     <ProfileMenuEdgeHandleNative
                       inline
-                      label="ASK"
+                      label="QUIZ"
                       variant="mark"
-                      onOpen={onOpenAsk}
+                      onOpen={onOpenQuiz}
                     />
                   </View>
                 ) : null}

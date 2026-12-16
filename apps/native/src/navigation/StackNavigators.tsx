@@ -128,6 +128,12 @@ function GamesStackScreen() {
           }
         />
         <GamesStack.Screen
+          name="NbaQuiz"
+          getComponent={() =>
+            require("../features/games/screens/NbaQuizScreenWrapper").default
+          }
+        />
+        <GamesStack.Screen
           name="TeamDetail"
           getComponent={() =>
             require("../features/games/screens/TeamDetailScreenNative").default

@@ -40,8 +40,10 @@ export type GamesStackParamList = {
   DailyLeaders: undefined;
   /** トレード Buzz / 確定トレード（Games 右端 BUZZ） */
   TradeBuzz: undefined;
-  /** NBA スタッツを AI に質問するチャット（Games ヘッダー右上） */
+  /** NBA スタッツを AI に質問するチャット（DEV ヘッダー） */
   NbaAsk: undefined;
+  /** NBA 連勝クイズ（Games 右レール QUIZ） */
+  NbaQuiz: undefined;
   TeamDetail: { teamId: string };
   PlayoffBracket: undefined;
   PlayoffBracketView: undefined;
