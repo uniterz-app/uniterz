@@ -32,9 +32,7 @@ const NBA_PUBLIC_DOC_CACHE_TTL: Readonly<Record<string, number>> = {
   nbaTeamPayrolls: DEFAULT_TTL_SEC,
   nbaTeamInjuries: 3600,
   nbaLeaguePlayerStats: DEFAULT_TTL_SEC,
-  nbaLeaguePlayerWindow: DEFAULT_TTL_SEC,
   nbaLeagueTeamStats: DEFAULT_TTL_SEC,
-  nbaLeagueTeamWindow: DEFAULT_TTL_SEC,
   nbaDiscipline: DEFAULT_TTL_SEC,
   nbaTeamCleanRatings: DEFAULT_TTL_SEC,
   nbaTeamOffseasonMoves: DEFAULT_TTL_SEC,
@@ -46,8 +44,7 @@ const NBA_PUBLIC_DOC_CACHE_TTL: Readonly<Record<string, number>> = {
   nbaTeamAceOutRecords: DEFAULT_TTL_SEC,
   nbaLeagueHub: DEFAULT_TTL_SEC,
   nbaLeagueHubDetail: DEFAULT_TTL_SEC,
-  /** 試合後すぐ休み / FORM がずれるので 24h より短く（ingest の tag 破棄が正） */
-  nbaTeamGameLogs: 3600,
+  nbaTeamGameLogs: DEFAULT_TTL_SEC,
   nbaTeamInsightExtras: DEFAULT_TTL_SEC,
   nbaPlayerShotAreas: DEFAULT_TTL_SEC,
   nbaPlayerContracts: DEFAULT_TTL_SEC,
@@ -57,10 +54,10 @@ const NBA_PUBLIC_DOC_CACHE_TTL: Readonly<Record<string, number>> = {
   nbaPlayerSeasonMetrics: DEFAULT_TTL_SEC,
   nbaPlayerOutImpact: DEFAULT_TTL_SEC,
   nbaPlayerKanaNames: DEFAULT_TTL_SEC,
+  /** クイズ用キャリアキット（パス／推移／同チーム）。日次 ingest 後に tag 破棄 */
+  nbaQuizCareerKit: DEFAULT_TTL_SEC,
   /** トレード Buzz / 確定。書き込み後は tag 破棄。期限は保険だけ */
   nbaTradeBuzz: DEFAULT_TTL_SEC,
-  /** トレードマシン台帳（TPE / 現金残 / ハードキャップ）。手入力後 tag 破棄 */
-  nbaTradeMachineLedger: DEFAULT_TTL_SEC,
   /** チームの指名権。ingest 後は tag 破棄 */
   nbaDraftCapital: DEFAULT_TTL_SEC,
 };

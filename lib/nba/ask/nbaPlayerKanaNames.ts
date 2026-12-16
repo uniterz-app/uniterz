@@ -8,8 +8,10 @@ import type { Firestore } from "firebase-admin/firestore";
 import { requireOpenAiApiKey } from "@/lib/openai/openaiEnv";
 import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";
 import { loadTeamRostersSnapshot } from "@/lib/nba/teamRosters/loadTeamRostersSnapshot";
-import { hiraganaToKatakana } from "./nbaAskKana";
+import { normalizeKanaName } from "./nbaAskKana";
 import { nbaAskTeamJaWords } from "./nbaAskTeamNames";
+
+export { normalizeKanaName } from "./nbaAskKana";
 
 export const NBA_PLAYER_KANA_NAMES_COLLECTION = "nbaPlayerKanaNames";
 const DOC_ID = "all";
@@ -23,7 +25,10 @@ export function displayKanaForPlayer(
   englishName: string
 ): string | null {
   const entry = players[playerId];
-  const extra = EXTRA_KANA[englishName] ?? EXTRA_KANA[entry?.name ?? ""] ?? [];
+  const extra =
+    NBA_PLAYER_KANA_EXTRA[englishName] ??
+    NBA_PLAYER_KANA_EXTRA[entry?.name ?? ""] ??
+    [];
   return pickPlayerDisplayKana([entry?.kana ?? [], extra]);
 }
 export function pickPlayerDisplayKana(
@@ -42,7 +47,7 @@ export function pickPlayerDisplayKana(
  * Firestore の辞書にその選手がいなくても index に載せる（初歩的な取り違え防止）。
  * 3 文字未満は文中検索では拾わない（`findNbaKanaPlayersInText`）。lookup（player_written）では使える。
  */
-const EXTRA_KANA: Record<string, readonly string[]> = {
+export const NBA_PLAYER_KANA_EXTRA: Record<string, readonly string[]> = {
   "Nikola Jokic": ["ヨキッチ", "ジョキッチ", "ニコラヨキッチ", "ジョーカー"],
   "Alexandre Sarr": ["アレックスサー", "サー", "アレクサンドルサー"],
   "Shai Gilgeous-Alexander": ["シャイ", "シェイ", "ギルジャスアレクサンダー", "シェイギルジャスアレクサンダー"],
@@ -82,6 +87,45 @@ const EXTRA_KANA: Record<string, readonly string[]> = {
   "Cooper Flagg": ["フラッグ", "クーパーフラッグ"],
 };
 
+/** 公開 API / クイズサジェスト用に EXTRA を含む完全なかな一覧を返す */
+export function mergeNbaPlayerKanaForPublic(
+  players: NbaPlayerKanaNames,
+  /** ロスター由来。Firestore に無い EXTRA 選手を id に載せる */
+  rosterNameById?: ReadonlyMap<string, string> | null
+): Record<string, { name: string; kana: string[] }> {
+  const byName = new Map<string, string>();
+  for (const [id, e] of Object.entries(players)) {
+    byName.set(e.name, id);
+  }
+  for (const [id, name] of rosterNameById ?? []) {
+    if (!byName.has(name)) byName.set(name, id);
+  }
+
+  const out: Record<string, { name: string; kana: string[] }> = {};
+  const ensure = (id: string, name: string, kanas: readonly string[]) => {
+    const prev = out[id];
+    const merged = [
+      ...new Set(
+        [...(prev?.kana ?? []), ...kanas]
+          .map((k) => normalizeKanaName(k))
+          .filter((k) => k.length >= 1)
+      ),
+    ];
+    if (merged.length === 0) return;
+    out[id] = { name: prev?.name || name, kana: merged };
+  };
+
+  for (const [id, e] of Object.entries(players)) {
+    ensure(id, e.name, [...e.kana, ...(NBA_PLAYER_KANA_EXTRA[e.name] ?? [])]);
+  }
+  for (const [name, extras] of Object.entries(NBA_PLAYER_KANA_EXTRA)) {
+    const id = byName.get(name);
+    if (!id) continue;
+    ensure(id, name, extras);
+  }
+  return out;
+}
+
 /** 選手名と同じ形になりがちな言葉（ルーズボール・ボール保持・チーム名）は辞書で拾わない */
 const NOT_NAMES = new Set(
   [
@@ -118,13 +162,6 @@ const NOT_NAMES = new Set(
   ].map((w) => normalizeKanaName(w))
 );
 
-/** 1 文字ずつでも同じ結果になる直し方だけ（質問の文は 1 文字ずつ直して元の位置を覚える） */
-export function normalizeKanaName(raw: string): string {
-  return hiraganaToKatakana(raw.normalize("NFKC"))
-    .replace(/[・･\s=＝.]/g, "")
-    .replace(/ヴ/g, "ブ");
-}
-
 let cache: { at: number; players: NbaPlayerKanaNames } | null = null;
 const CACHE_MS = 10 * 60 * 1000;
 
@@ -159,13 +196,13 @@ function buildIndex(players: NbaPlayerKanaNames): KanaIndex {
   const names = new Map<string, string>();
   for (const [id, e] of Object.entries(players)) {
     names.set(id, e.name);
-    for (const k of new Set([...e.kana, ...(EXTRA_KANA[e.name] ?? [])].map(normalizeKanaName))) {
+    for (const k of new Set([...e.kana, ...(NBA_PLAYER_KANA_EXTRA[e.name] ?? [])].map(normalizeKanaName))) {
       addKana(byKana, id, k);
     }
   }
   /** Firestore に居ない選手の EXTRA も載せる（河村・よく使う短縮形など） */
   const nameToId = new Map([...names.entries()].map(([id, name]) => [name, id]));
-  for (const [name, kanas] of Object.entries(EXTRA_KANA)) {
+  for (const [name, kanas] of Object.entries(NBA_PLAYER_KANA_EXTRA)) {
     const id = nameToId.get(name) ?? `extra:${name}`;
     if (!names.has(id)) names.set(id, name);
     for (const k of kanas.map(normalizeKanaName)) addKana(byKana, id, k);
