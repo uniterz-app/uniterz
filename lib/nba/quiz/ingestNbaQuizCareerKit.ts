@@ -71,10 +71,14 @@ export async function ingestNbaQuizCareerKit(
     }
   }
 
-  const ids = nbaQuizCareerCandidateIds(
-    leadersPayload.bundle.season,
-    extraIds
-  );
+  // main 上の candidateIds はリーダーのみ。ロスター追加分は後段で足す。
+  const ids = nbaQuizCareerCandidateIds(leadersPayload.bundle.season);
+  const seen = new Set(ids);
+  for (const id of extraIds) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
 
   if (ids.length === 0) {
     await writeNbaQuizCareerKitSnapshot(db, {
