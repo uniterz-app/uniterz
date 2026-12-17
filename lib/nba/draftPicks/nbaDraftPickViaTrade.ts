@@ -363,8 +363,8 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
     viaTradeEn: "Sent out via 2023 CLE–MIA trade",
   },
   "cle-2031-1-own-out": {
-    viaTradeJa: "2025年 CLE–DEN 取引で放出",
-    viaTradeEn: "Sent out via 2025 CLE–DEN trade",
+    viaTradeJa: "2026年8月 Watson 取引で DEN へ → 12月 Gordon 取引で LAC へ",
+    viaTradeEn: "Aug 2026 Watson to DEN → Dec 2026 Gordon to LAC",
   },
   "cle-2031-2-own-out": {
     viaTradeJa: "2025年 CLE–ATL 取引で放出",
@@ -463,8 +463,8 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
     viaTradeEn: "Sent out via 2024 DEN–CHA trade",
   },
   "den-2031-1-cle": {
-    viaTradeJa: "2025年 CLE–DEN 取引で獲得",
-    viaTradeEn: "Acquired via 2025 CLE–DEN trade",
+    viaTradeJa: "2026年8月 Watson 取引で獲得 → 12月 Gordon 取引で LAC へ放出",
+    viaTradeEn: "Acquired Aug 2026 Watson trade → sent to LAC in Dec 2026 Gordon trade",
   },
   "den-2031-2-own-out": {
     viaTradeJa: "2024年 DEN–PHX 取引で放出",
@@ -483,8 +483,24 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
     viaTradeEn: "Sent out via 2026 DEN–BKN trade",
   },
   "den-2032-2-sac": {
-    viaTradeJa: "2026年 DEN–BKN 取引で獲得",
-    viaTradeEn: "Acquired via 2026 DEN–BKN trade",
+    viaTradeJa: "2026年8月 Watson 取引で獲得 → 12月 Gordon 取引で LAC へ放出",
+    viaTradeEn: "Acquired Aug 2026 Watson trade → sent to LAC in Dec 2026 Gordon trade",
+  },
+  "cle-2032-2-sac": {
+    viaTradeJa: "2026年8月 Watson 取引で DEN へ → 12月 Gordon 取引で LAC へ",
+    viaTradeEn: "Aug 2026 Watson to DEN → Dec 2026 Gordon to LAC",
+  },
+  "lac-2031-1-cle": {
+    viaTradeJa: "2026年12月 Aaron Gordon のトレードで獲得",
+    viaTradeEn: "Acquired via Dec 2026 Aaron Gordon trade",
+  },
+  "lac-2032-2-sac": {
+    viaTradeJa: "2026年12月 Aaron Gordon のトレードで獲得",
+    viaTradeEn: "Acquired via Dec 2026 Aaron Gordon trade",
+  },
+  "sac-2032-2-own-out": {
+    viaTradeJa: "CLE→DEN 経由後、2026年12月 Gordon 取引で LAC へ",
+    viaTradeEn: "Via CLE→DEN, then to LAC in Dec 2026 Gordon trade",
   },
   "det-2028-2-own-prot": {
     viaTradeJa: "2024年 DET–DAL 取引で獲得",
