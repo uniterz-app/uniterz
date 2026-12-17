@@ -1,50 +1,152 @@
 /**
- * トレード Buzz — 手で集めた 2026-11-08〜12-16 の動き（日本時間）。
+ * トレード Buzz — 手で集めた 2026-11-08〜12-17 の動き（日本時間）。
  * 確度順（rank 1 が最も確度が高い）。手更新。
  *
  * 出典の記者名・媒体は取材メモのまま。記事は二次配信（まとめ・X・転載）のものも含む。
  * `time: null` は時刻が取れなかったもの。`day` が不確かなものは本文に「日付は未確認」と書く。
+ * 確定トレード一覧は球団・リーグ公式発表のみ（`nbaTradeConfirmed`）。合意報道はここ。
  */
 import type { NbaTradeBuzzItem } from "@/lib/predict/nbaTradeBuzz";
 
 /** 取材の基準時刻（JST の表示用） */
-export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-16 12:00";
+export const NBA_TRADE_BUZZ_AS_OF_JST = "2026-12-17 12:53";
 
 export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
   {
     id: "nuggets-gordon",
     rank: 1,
     playerId: null,
-    playerName: "Aaron Gordon / Cameron Johnson",
+    playerName: "Aaron Gordon / Rui Hachimura / Derrick Jones Jr. / Kris Dunn",
     fromTeamAbbr: "DEN",
     confidence: "multi",
     headlineJa:
-      "Shams によると Nuggets でアンタッチャブルは Jokic だけ。現実的な放出候補は Gordon と C. Johnson。第2エプロン（約320万ドル超過）の下に収めるのが優先、という見方。Kings も Gordon に関心。",
+      "Shams ら複数報道: Nuggets が Gordon・Nnaji・CLE 2031年1巡目（無保護）・SAC 2032年2巡目を出し、Clippers から八村・Derrick Jones Jr.・Kris Dunn を獲得する条件で合意。球団公式発表は未確認。",
     events: [
       {
-        day: "2026-12-16",
-        time: "05:00",
+        day: "2026-12-17",
+        time: "12:48",
         kind: "report",
         textJa:
-          "Shams Charania（ESPN「NBA Today」）によると、Nuggets のロスターで「アンタッチャブル」なのは Nikola Jokic だけ。Jamal Murray のトレードも完全には否定できないが、球団は出したくなく、求める見返りは「とてつもなく高い」とのこと。現実的な候補は Aaron Gordon と Cameron Johnson。ぜいたく税の第2エプロン（約320万ドル超過中）の下に収めることが優先事項になりそう、という。",
-        sourceLabel: "Shams Charania（ESPN・Hoops Rumors）",
-        sourceUrl: "https://www.hoopsrumors.com/",
+          "Brett Siegel（ClutchPoints）によると、Clippers はまだトレードを終えておらず、Brook Lopez と Max Strus への関心には引き続き応じる。2人とも期限までに移籍するとみられる。Strus は Nuggets との初期の協議で話題に出たが、DEN は Jones Jr. と Dunn にこだわっていた。",
+        sourceLabel: "Brett Siegel（ClutchPoints）",
+        sourceUrl: "https://clutchpoints.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:40",
+        kind: "interest",
+        textJa:
+          "Siegel の記事更新によると、Gordon には複数チームが関心を持つ見込みで、Trail Blazers と Kings の名前が挙がっている。Jones Jr. が Nuggets との交渉の中心だった、とのこと。",
+        sourceLabel: "Brett Siegel（ClutchPoints）",
+        sourceUrl: "https://clutchpoints.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:34",
+        kind: "report",
+        textJa:
+          "Jake Fischer（The Stein Line）によると、交渉では最初から Gordon とキャバリアーズの 2031年1巡目（プロテクトなし）が中心だった。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:30",
+        kind: "opinion",
+        textJa:
+          "Marc Stein は、Nuggets は第2エプロンを脱し戦力も厚くなった一方で、2023年優勝チームの柱だった Gordon を放出した「一つの時代の終わり」の夜でもある、と書いた。",
+        sourceLabel: "Marc Stein（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:29",
+        kind: "report",
+        textJa:
+          "Bobby Marks（ESPN）によると、Dunn と Jones Jr. は延長契約が可能で、獲得した5選手とも 2/11 の期限までに他の選手とまとめて再トレードできる。八村の契約は今季1400万ドル、来季1400万ドル（チームオプション）。",
+        sourceLabel: "Bobby Marks（ESPN）",
+        sourceUrl: "https://www.espn.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:23",
+        kind: "report",
+        textJa:
+          "Marks によると、Nuggets はリーグで唯一の第2エプロンから外れ、税額は約7530万ドルから約2900万ドルに減る見込み。",
+        sourceLabel: "Bobby Marks（ESPN）",
+        sourceUrl: "https://www.espn.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:21",
+        kind: "report",
+        textJa:
+          "Fischer によると、1巡目はキャバリアーズの 2031年（プロテクトなし）、2巡目はキングスの 2032年。Hoops Rumors も条件合意としてまとめている。球団からの正式発表は、この時点では確認できていない。",
+        sourceLabel: "Jake Fischer / Hoops Rumors",
+        sourceUrl:
+          "https://www.hoopsrumors.com/2026/12/nuggets-to-trade-aaron-gordon-to-clippers-in-five-player-deal.html",
+      },
+      {
+        day: "2026-12-17",
+        time: "12:16",
+        kind: "report",
+        textJa:
+          "Shams Charania（ESPN）: Nuggets が Aaron Gordon、Zeke Nnaji、CLE の 2031年1巡目、2巡目1本を出し、Clippers から Rui Hachimura、Derrick Jones Jr.、Kris Dunn を獲得する条件で合意、と速報。Brett Siegel、Michael Scotto、Sam Amick、Marc Stein、The Athletic 公式も裏付け。",
+        sourceLabel: "Shams Charania（ESPN）",
+        sourceUrl:
+          "https://www.espn.com/nba/story/_/id/50805584/sources-nuggets-trading-gordon-clippers-three-players",
+      },
+      {
+        day: "2026-12-17",
+        time: "11:14",
+        kind: "report",
+        textJa:
+          "Stein によると、Clippers と Nuggets の取引を3チームに広げ、Gordon が Charlotte へ、Naz Reid が Denver へ行く案も話し合われていた。",
+        sourceLabel: "Marc Stein（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "09:37",
+        kind: "report",
+        textJa:
+          "Fischer によると、Clippers と Nuggets は今夜まで複数の枠組みを協議。Clippers から2人、場合によっては3人が Nuggets へ行く形が考えられていた。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "07:08",
+        kind: "interest",
+        textJa:
+          "Fischer によると、Nuggets は Derrick Jones Jr. について念入りに下調べをしていて、昨夏から関心を持ち続けている。",
+        sourceLabel: "Jake Fischer（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "06:44",
+        kind: "market",
+        textJa:
+          "Fischer によると、Clippers には契約最終年のベテランについての問い合わせが増えている。Stein も Jones Jr.、Max Strus、Kris Dunn、Brook Lopez は全員が契約最終年だと指摘し、今週特に動いているチームとして Clippers と Nuggets を挙げた。",
+        sourceLabel: "Jake Fischer / Marc Stein（The Stein Line）",
+        sourceUrl: "https://marcstein.substack.com/",
       },
       {
         day: "2026-12-16",
         time: "05:00",
         kind: "report",
         textJa:
-          "Brett Siegel（ClutchPoints）は、Nuggets は Gordon / C. Johnson を積極的には売り込んでいないとしたうえで、「どちらかを動かさざるを得ないだろう」という見方がライバル球団の幹部の間で強まっていると伝えた。Gordon を出すのはすぐに戦力になる選手が戻ってくる場合だけになる見込み。関心を示している球団として Trail Blazers の名前も挙がっている。",
-        sourceLabel: "Brett Siegel（ClutchPoints）",
-        sourceUrl: "https://clutchpoints.com/",
+          "Shams Charania（ESPN「NBA Today」）によると、Nuggets のロスターで「アンタッチャブル」なのは Nikola Jokic だけ。現実的な候補は Aaron Gordon と Cameron Johnson。ぜいたく税の第2エプロンの下に収めることが優先、という見方だった（合意前）。",
+        sourceLabel: "Shams Charania（ESPN・Hoops Rumors）",
+        sourceUrl: "https://www.hoopsrumors.com/",
       },
       {
         day: "2026-12-15",
         time: "22:32",
         kind: "interest",
         textJa:
-          "Marc Stein（The Stein Line）によると、Kings はパワーフォワード補強を探していて、Julius Randle（Nets）や Naz Reid（Hornets）に続き、Aaron Gordon にも興味を示している。Stein は、Nuggets が 2/11 の期限までに何か動くという見方が強まっているとも伝えている。",
+          "Marc Stein によると、Kings はパワーフォワード補強で Julius Randle や Naz Reid に続き Aaron Gordon にも興味を示していた。",
         sourceLabel: "Marc Stein（The Stein Line・Hoops Rumors）",
         sourceUrl: "https://www.hoopsrumors.com/",
       },
@@ -654,14 +756,32 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
   },
   {
     id: "clippers",
-    rank: 3,
+    rank: 2,
     playerId: null,
-    playerName: "Brook Lopez / Derrick Jones Jr. / Max Strus / Kris Dunn",
+    playerName: "Brook Lopez / Max Strus",
     fromTeamAbbr: "LAC",
     confidence: "multi",
     headlineJa:
-      "Siegel によると Lopez と Strus は1か月以内に動く見込みで、少なくとも8球団が問い合わせ。Lopez に Raptors / Spurs / Sixers / Warriors / Hawks、Strus に Jazz / Kings / Heat が興味、とのこと。",
+      "Gordon 取引後も Siegel は Lopez / Strus への関心に Clippers が応じると報道。期限までに移籍する見込み。Sidery は Lopez 中心に活発で近く移籍の可能性、とも。",
     events: [
+      {
+        day: "2026-12-17",
+        time: "12:48",
+        kind: "report",
+        textJa:
+          "Siegel によると、Clippers は Gordon 取引後もトレードを終えておらず、Brook Lopez と Max Strus への関心には引き続き応じる。2人とも期限までに移籍するとみられる。",
+        sourceLabel: "Brett Siegel（ClutchPoints）",
+        sourceUrl: "https://clutchpoints.com/",
+      },
+      {
+        day: "2026-12-17",
+        time: "11:09",
+        kind: "report",
+        textJa:
+          "Evan Sidery（Forbes）によると、Clippers は Brook Lopez を中心に非常に活発にトレード協議をしていて、多くの上位候補チームがオファーを出しており、近く移籍する可能性がある、とのこと。中堅記者帯。",
+        sourceLabel: "Evan Sidery（Forbes）",
+        sourceUrl: null,
+      },
       {
         day: "2026-12-16",
         time: "02:07",
@@ -2030,14 +2150,24 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
   },
   {
     id: "hachimura",
-    rank: 6,
+    rank: 1,
     playerId: null,
     playerName: "Rui Hachimura",
     fromTeamAbbr: "LAC",
-    confidence: "single",
+    confidence: "multi",
     headlineJa:
-      "今夏に Lakers を離れ、7月に Clippers と契約。Sidery はトレード期間中に売りに出すと投稿した。名指しの獲得球団は、信頼できる報道にはない。",
+      "複数報道: Clippers から Nuggets へ移籍する条件で合意（Gordon 取引の一部）。球団公式発表は未確認。",
     events: [
+      {
+        day: "2026-12-17",
+        time: "12:16",
+        kind: "report",
+        textJa:
+          "Shams らによると、八村は Derrick Jones Jr.・Kris Dunn とともに Nuggets へ。対価は Aaron Gordon、Zeke Nnaji、CLE 2031年1巡目、SAC 2032年2巡目。Marks は今季1400万ドル・来季1400万ドルのチームオプションと示している。",
+        sourceLabel: "Shams Charania（ESPN）ほか",
+        sourceUrl:
+          "https://www.espn.com/nba/story/_/id/50805584/sources-nuggets-trading-gordon-clippers-three-players",
+      },
       {
         day: "2026-12-08",
         time: "00:17",
@@ -2156,8 +2286,17 @@ export const NBA_TRADE_BUZZ_CURATED: readonly NbaTradeBuzzItem[] = [
     fromTeamAbbr: "NYK",
     confidence: "multi",
     headlineJa:
-      "Siegel によると McBride を使って前線補強を狙い、本命は Yves Missi と Musa Cisse。Stein は最も動く可能性が高いのは McBride と Pacôme Dadiet、Kolek は出したくない、と続報。",
+      "Begley によると最近 Bulls / Pelicans / Clippers と話しており、候補に Dunn・Lopez・Jalen Smith・Missi。補強の狙いはバックコートとセンター。Gordon 取引後は Dunn が DEN 行きの報道。",
     events: [
+      {
+        day: "2026-12-16",
+        time: "11:41",
+        kind: "report",
+        textJa:
+          "Ian Begley（SNY）によると、Knicks は最近 Bulls、Pelicans、Clippers とトレードの話をしている。候補は Kris Dunn、Brook Lopez、Jalen Smith、Yves Missi で、狙いはバックコートとセンターの補強。交渉相手の1チームは Knicks を「積極的」と表現している。※その後の複数報道では Dunn は Nuggets へ移籍合意。",
+        sourceLabel: "Ian Begley（SNY）",
+        sourceUrl: null,
+      },
       {
         day: "2026-12-16",
         time: "02:07",
