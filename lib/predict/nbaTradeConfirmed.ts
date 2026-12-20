@@ -32,6 +32,73 @@ export type NbaConfirmedTrade = {
 
 export const NBA_CONFIRMED_TRADES_2026_27: readonly NbaConfirmedTrade[] = [
   {
+    id: "2026-12-gordon-den-lac",
+    day: "2026-12-17",
+    time: "12:26",
+    playerId: null,
+    playerName: "Aaron Gordon",
+    fromTeamAbbr: "DEN",
+    toTeamAbbr: "LAC",
+    summaryJa:
+      "Clippers が Nuggets から Gordon と Zeke Nnaji、2031年1巡目、2032年2巡目を獲得。Nuggets は Rui Hachimura、Derrick Jones Jr.、Kris Dunn。",
+    sourceLabel: "LA Clippers 公式",
+    sourceUrl:
+      "https://www.nba.com/clippers/news/clippers-acquire-gordon-nnaji-and-draft-capital-from-denver",
+  },
+  {
+    id: "2026-12-nnaji-den-lac",
+    day: "2026-12-17",
+    time: "12:26",
+    playerId: null,
+    playerName: "Zeke Nnaji",
+    fromTeamAbbr: "DEN",
+    toTeamAbbr: "LAC",
+    summaryJa: "Gordon と同じ取引。Clippers が Nnaji を獲得。",
+    sourceLabel: "LA Clippers 公式",
+    sourceUrl:
+      "https://www.nba.com/clippers/news/clippers-acquire-gordon-nnaji-and-draft-capital-from-denver",
+  },
+  {
+    id: "2026-12-hachimura-lac-den",
+    day: "2026-12-17",
+    time: "14:32",
+    playerId: null,
+    playerName: "Rui Hachimura",
+    fromTeamAbbr: "LAC",
+    toTeamAbbr: "DEN",
+    summaryJa:
+      "Nuggets が Clippers から八村を獲得。同じ取引で Derrick Jones Jr. と Kris Dunn も Denver へ。",
+    sourceLabel: "Denver Nuggets 公式",
+    sourceUrl:
+      "https://nuggets.com/news/nuggets-acquire-rui-hachimura-derrick-jones-jr-and-kris-dunn",
+  },
+  {
+    id: "2026-12-jonesjr-lac-den",
+    day: "2026-12-17",
+    time: "14:32",
+    playerId: null,
+    playerName: "Derrick Jones Jr.",
+    fromTeamAbbr: "LAC",
+    toTeamAbbr: "DEN",
+    summaryJa: "八村と同じ取引。Nuggets が Jones Jr. を獲得。",
+    sourceLabel: "Denver Nuggets 公式",
+    sourceUrl:
+      "https://nuggets.com/news/nuggets-acquire-rui-hachimura-derrick-jones-jr-and-kris-dunn",
+  },
+  {
+    id: "2026-12-dunn-lac-den",
+    day: "2026-12-17",
+    time: "14:32",
+    playerId: null,
+    playerName: "Kris Dunn",
+    fromTeamAbbr: "LAC",
+    toTeamAbbr: "DEN",
+    summaryJa: "八村と同じ取引。Nuggets が Dunn を獲得。",
+    sourceLabel: "Denver Nuggets 公式",
+    sourceUrl:
+      "https://nuggets.com/news/nuggets-acquire-rui-hachimura-derrick-jones-jr-and-kris-dunn",
+  },
+  {
     id: "2026-12-porter-bkn-nop",
     day: "2026-12-12",
     time: "02:45",
