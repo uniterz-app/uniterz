@@ -926,6 +926,10 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
     viaTradeJa: "2023年 MIL–ORL 取引で放出",
     viaTradeEn: "Sent out via 2023 MIL–ORL trade",
   },
+  "mil-2031-1-own": {
+    viaTradeJa: "2026年12月 NBA処分により没収（Gary Trent Jr. 契約）",
+    viaTradeEn: "Forfeited by NBA Dec 2026 (Gary Trent Jr. contract)",
+  },
   "mil-2031-1-mia": {
     viaTradeJa: "2026年 Giannis Antetokounmpo のトレードで獲得",
     viaTradeEn: "Acquired via 2026 Giannis Antetokounmpo trade",
@@ -933,6 +937,10 @@ export const NBA_DRAFT_PICK_VIA_TRADE: Record<string, DraftPickViaTrade> = {
   "mil-2031-2-own-out": {
     viaTradeJa: "2025年 MIL–CHA 取引で放出",
     viaTradeEn: "Sent out via 2025 MIL–CHA trade",
+  },
+  "mil-2032-1-own": {
+    viaTradeJa: "2026年12月 NBA処分により没収（Gary Trent Jr. 契約）",
+    viaTradeEn: "Forfeited by NBA Dec 2026 (Gary Trent Jr. contract)",
   },
   "mil-2032-2-own-out": {
     viaTradeJa: "2025年 MIL–CHA 取引で放出",
