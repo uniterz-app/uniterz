@@ -1,8 +1,15 @@
 name: Native Typecheck
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     paths:
+      - ".github/workflows/native-typecheck.yml"
+      - "app/api/admin/**"
+      - "app/api/internal/**"
+      - "tsconfig.json"
       - "apps/native/**"
       - "packages/**"
       - "lib/**"
@@ -13,6 +20,12 @@ on:
       - main
       - develop
     paths:
+      - ".github/workflows/native-typecheck.yml"
+      - "app/api/admin/**"
+      - "app/api/internal/**"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
       - "apps/native/**"
       - "packages/**"
       - "lib/**"
@@ -29,6 +42,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Admin and job authentication (offline)
+        run: node --require tsx/cjs --test lib/admin/auth.test.cjs
 
       - run: npm run native:install
 
