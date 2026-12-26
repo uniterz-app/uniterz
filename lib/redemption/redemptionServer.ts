@@ -2,6 +2,7 @@
  * Admin — 商品交換申請の読取・作成・状態遷移
  */
 
+import { recordOperation } from "@/lib/admin/operationLog";
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import {
@@ -564,31 +565,32 @@ export type AdminRedemptionPatch = {
 
 export async function adminUpdateRedemption(
   db: Firestore,
+  actorUid: string,
   id: string,
   patch: AdminRedemptionPatch
 ): Promise<{ ok: true; request: RedemptionRequest } | { ok: false; error: string }> {
-  const existing = await loadRedemptionById(db, id);
-  if (!existing) return { ok: false, error: "not_found" };
-
-  const nextStatus = patch.status ?? existing.status;
-  if (patch.status && patch.status !== existing.status) {
-    if (!canAdminTransition(existing.status, patch.status)) {
-      return { ok: false, error: "invalid_transition" };
-    }
-  }
-
-  const ts = nowMs();
-  const willConsume =
-    nextStatus === "ordered" &&
-    !existing.unitsConsumed &&
-    (existing.unitsReserved || isRedemptionUnitsLive());
-  const willRelease =
-    (nextStatus === "rejected" || nextStatus === "cancelled") &&
-    existing.unitsReserved &&
-    !existing.unitsConsumed;
-
-  await db.runTransaction(async (tx) => {
+  const error = await db.runTransaction(async (tx) => {
     const ref = db.collection(COLLECTION).doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) return "not_found";
+    const existing = docToRequest(id, snap.data()!);
+    const nextStatus = patch.status ?? existing.status;
+    if (patch.status !== undefined && patch.status !== existing.status) {
+      if (!canAdminTransition(existing.status, patch.status)) {
+        return "invalid_transition";
+      }
+    }
+
+    const ts = nowMs();
+    const willConsume =
+      nextStatus === "ordered" &&
+      !existing.unitsConsumed &&
+      (existing.unitsReserved || isRedemptionUnitsLive());
+    const willRelease =
+      (nextStatus === "rejected" || nextStatus === "cancelled") &&
+      existing.unitsReserved &&
+      !existing.unitsConsumed;
+
     if (willConsume) {
       await consumeUnitsInTx(
         tx,
@@ -644,7 +646,14 @@ export async function adminUpdateRedemption(
       },
       { merge: true }
     );
+    const fields = (["status", "trackingNumber", "trackingCarrier", "orderReference", "adminNote"] as const)
+      .filter(key => patch[key] !== undefined && patch[key] !== existing[key]);
+    recordOperation(db, tx, actorUid, id, {
+      action: "redemption.update", from: existing.status, to: nextStatus, fields,
+    });
+    return null;
   });
+  if (error) return { ok: false, error };
 
   const updated = await loadRedemptionById(db, id);
   if (!updated) return { ok: false, error: "update_failed" };
