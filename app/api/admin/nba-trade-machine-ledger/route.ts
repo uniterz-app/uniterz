@@ -52,9 +52,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (!checkJobSecret(req)) {
-      await requireAdminUid(req);
-    }
+    const actorUid = checkJobSecret(req) ? undefined : await requireAdminUid(req);
     const body = (await req.json().catch(() => ({}))) as {
       seasonKey?: string;
       asOfJst?: string;
@@ -67,6 +65,7 @@ export async function POST(req: Request) {
       asOfJst: body.asOfJst,
       teams: body.teams,
       seed: body.seed === true,
+      actorUid,
     });
     revalidateNbaDocCache(["nbaTradeMachineLedger"]);
     return NextResponse.json({
