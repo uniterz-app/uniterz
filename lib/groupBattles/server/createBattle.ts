@@ -2,6 +2,7 @@
  * 運営向け大会作成（Admin SDK）。
  */
 
+import { recordOperation } from "@/lib/admin/operationLog";
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { GROUP_BATTLE_COLLECTION, GROUP_BATTLE_TIE_RULE } from "@/lib/groupBattles/constants";
 import { deriveBattleSchedule } from "@/lib/groupBattles/schedule";
@@ -25,7 +26,7 @@ export type CreateGroupBattleInput = {
   startRecruiting?: boolean;
   rulesVersion?: string;
   monthlyLabel?: string;
-  createdByUid?: string;
+  createdByUid: string;
 };
 
 export async function createGroupBattle(
@@ -88,7 +89,10 @@ export async function createGroupBattle(
     updatedAt: now,
   };
 
-  await ref.set(payload);
+  const batch = db.batch();
+  batch.create(ref, payload);
+  recordOperation(db, batch, input.createdByUid, ref.id, { action: "battle.create", to: phase });
+  await batch.commit();
   const snap = await battleRef(db, ref.id).get();
   const battle = parseBattleDoc(
     snap.id,
