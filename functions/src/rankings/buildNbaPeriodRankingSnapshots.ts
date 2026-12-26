@@ -25,6 +25,7 @@ import {
   shouldBuildNbaChristmasRanking,
   shouldBuildNbaCupRanking,
 } from "./nbaCupPeriod";
+import { loadEventLocalRankingAggs } from "./loadEventLocalRankingAggs";
 import { countNbaPickupGamesSoFar } from "./countNbaPickupGamesSoFar";
 import {
   isPeriodUpsetEligible,
@@ -256,7 +257,23 @@ async function buildOne(
 
   const aggByUidStandard = new Map<string, Agg>();
   const aggByUidOpen = new Map<string, Agg>();
-  if (range.startKey <= range.endKey && (allowedDates == null || allowedDates.size > 0)) {
+  if (range.period === "christmas") {
+    if (allowedDates && allowedDates.size > 0) {
+      const eventAggs = await loadEventLocalRankingAggs(
+        firestore,
+        range.dateKeys ?? []
+      );
+      for (const [uid, agg] of eventAggs.standard) {
+        aggByUidStandard.set(uid, { ...agg });
+      }
+      for (const [uid, agg] of eventAggs.open) {
+        aggByUidOpen.set(uid, { ...agg });
+      }
+    }
+  } else if (
+    range.startKey <= range.endKey &&
+    (allowedDates == null || allowedDates.size > 0)
+  ) {
     const statsSnap = await firestore
       .collection("user_stats_v2_daily")
       .where("date", ">=", range.startKey)

@@ -8,6 +8,7 @@ import { PRO_PICK_AD_REWARDS_COLLECTION } from "@/lib/pro/proPickGameAccess";
 import { TRADE_BUZZ_AD_REWARDS_COLLECTION } from "@/lib/ads/tradeBuzzAdUnlock";
 import { GAME_SCHEDULE_SEASON } from "@/lib/games/gameScheduleSeason";
 import { nbaCupKnockoutEtGameDates } from "@/lib/nba/nbaCupKnockoutPeriod";
+import { loadEventLocalRankingAggs } from "@/lib/rankings/server/loadEventLocalRankingAggs";
 import { periodRankingSnapshotDocId } from "@/lib/rankings/rankingDivision";
 import {
   TIMEZONE_ET,
@@ -238,8 +239,30 @@ async function loadWindowBoard(
   );
   const games = gamesNested.flat();
   const settledCount = games.filter((g) => isSettledGame(g.data)).length;
-  const entries = await loadPickupEntriesForGames(db, games);
-  const ranked = aggregatePickupScores(entries);
+  let ranked: PickupScoreRow[];
+  if (opts.id === "nba-christmas-2026") {
+    const aggs = (await loadEventLocalRankingAggs(db, opts.dateKeys)).standard;
+    const rows = [...aggs.entries()]
+      .map(([uid, agg]) => ({
+        uid,
+        points: Math.round(agg.totalPoints * 10) / 10,
+        posts: agg.posts,
+      }))
+      .sort(
+        (a, b) =>
+          b.points - a.points || a.posts - b.posts || a.uid.localeCompare(b.uid)
+      );
+    let prevPoints: number | null = null;
+    let prevRank = 0;
+    ranked = rows.map((r, i) => {
+      const rank = prevPoints === r.points ? prevRank : i + 1;
+      prevPoints = r.points;
+      prevRank = rank;
+      return { rank, uid: r.uid, points: r.points, posts: r.posts };
+    });
+  } else {
+    ranked = aggregatePickupScores(await loadPickupEntriesForGames(db, games));
+  }
   const top = await attachDisplayNames(db, ranked.slice(0, TOP_N));
   const pending = games.length === 0
     ? "対象試合がまだ無い"

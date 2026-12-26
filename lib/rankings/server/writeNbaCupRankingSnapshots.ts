@@ -23,6 +23,7 @@ import { rankingPeriodTodayKey } from "@/lib/rankings/rankingPeriodClock";
 import { RANKING_LIST_MAX_RANK } from "@/lib/rankings/rankingDisplayRank";
 import { userDataIsPro } from "@/lib/pro/userPlanActive";
 import { bumpNbaRankingSnapshotGeneration } from "@/lib/rankings/server/loadRankingSnapshotGeneration";
+import { loadEventLocalRankingAggs } from "@/lib/rankings/server/loadEventLocalRankingAggs";
 
 type DailyInc = {
   posts?: number;
@@ -197,27 +198,37 @@ export async function writeNbaCupRankingSnapshots(
   const aggByUidOpen = new Map<string, Agg>();
 
   if (countedDates.length > 0 && range.startKey <= range.endKey) {
-    const statsSnap = await db
-      .collection("user_stats_v2_daily")
-      .where("date", ">=", range.startKey)
-      .where("date", "<=", range.endKey)
-      .get();
-    const allowed = new Set(countedDates);
-    for (const doc of statsSnap.docs) {
-      const data = doc.data() as Record<string, unknown>;
-      const dateKey = String(data.date ?? "");
-      if (!allowed.has(dateKey)) continue;
-      const uid = uidFromDailyDocId(doc.id, dateKey);
-      if (!uid) continue;
-      const incStandard = pickNbaInc(data, "standard");
-      if (incStandard) {
-        if (!aggByUidStandard.has(uid)) aggByUidStandard.set(uid, emptyAgg());
-        addInc(aggByUidStandard.get(uid)!, incStandard);
+    if (period === "christmas") {
+      const eventAggs = await loadEventLocalRankingAggs(db, countedDates);
+      for (const [uid, agg] of eventAggs.standard) {
+        aggByUidStandard.set(uid, { ...agg });
       }
-      const incOpen = pickNbaInc(data, "open");
-      if (incOpen) {
-        if (!aggByUidOpen.has(uid)) aggByUidOpen.set(uid, emptyAgg());
-        addInc(aggByUidOpen.get(uid)!, incOpen);
+      for (const [uid, agg] of eventAggs.open) {
+        aggByUidOpen.set(uid, { ...agg });
+      }
+    } else {
+      const statsSnap = await db
+        .collection("user_stats_v2_daily")
+        .where("date", ">=", range.startKey)
+        .where("date", "<=", range.endKey)
+        .get();
+      const allowed = new Set(countedDates);
+      for (const doc of statsSnap.docs) {
+        const data = doc.data() as Record<string, unknown>;
+        const dateKey = String(data.date ?? "");
+        if (!allowed.has(dateKey)) continue;
+        const uid = uidFromDailyDocId(doc.id, dateKey);
+        if (!uid) continue;
+        const incStandard = pickNbaInc(data, "standard");
+        if (incStandard) {
+          if (!aggByUidStandard.has(uid)) aggByUidStandard.set(uid, emptyAgg());
+          addInc(aggByUidStandard.get(uid)!, incStandard);
+        }
+        const incOpen = pickNbaInc(data, "open");
+        if (incOpen) {
+          if (!aggByUidOpen.has(uid)) aggByUidOpen.set(uid, emptyAgg());
+          addInc(aggByUidOpen.get(uid)!, incOpen);
+        }
       }
     }
   }
