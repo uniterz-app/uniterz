@@ -22,14 +22,14 @@ const PHASES: GroupBattlePhase[] = [
 /** フェーズ進行。recruiting→battle はロック処理込み */
 export async function POST(req: Request, ctx: Ctx) {
   try {
-    await requireAdminUid(req);
+    const actorUid = await requireAdminUid(req);
     const { battleId } = await ctx.params;
     const body = await req.json().catch(() => ({}));
     const phase = String(body?.phase ?? "").trim() as GroupBattlePhase;
     if (!PHASES.includes(phase)) {
       return jsonErr("invalid_phase", 400);
     }
-    const result = await setGroupBattlePhase(adminDb, battleId, phase);
+    const result = await setGroupBattlePhase(adminDb, battleId, phase, actorUid);
     if (!result.ok) {
       return jsonErr(result.error, result.status ?? 400);
     }
