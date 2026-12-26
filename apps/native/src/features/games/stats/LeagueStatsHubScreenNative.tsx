@@ -66,6 +66,7 @@ export default function LeagueStatsHubScreenNative({
     initialTab === "team" || initialTab === "league" ? "team" : "player"
   );
   const [lens, setLens] = useState<LensId>(initialTab === "league" ? "style" : "rank");
+  const leagueSelected = tab === "team" && lens === "style";
   const lenses = tab === "team" ? TEAM_LENSES : PLAYER_LENSES;
   const lensOnTab = lenses.some((item) => item.id === lens) ? lens : "rank";
   const trendTabRef = useRef<View>(null);
@@ -189,10 +190,11 @@ export default function LeagueStatsHubScreenNative({
         <CyberSlantedTabBarNative fill>
           <CyberSlantedTabNative
             label="TEAM"
-            active={tab === "team"}
+            active={tab === "team" && !leagueSelected}
             onPress={() => {
               setTab("team");
-              setLens((cur) => (cur === "zone" ? "defense" : cur));
+              if (leagueSelected) setLens("rank");
+              else setLens((cur) => (cur === "zone" ? "defense" : cur));
             }}
             compact
           />
@@ -207,8 +209,11 @@ export default function LeagueStatsHubScreenNative({
           />
           <CyberSlantedTabNative
             label="LEAGUE"
-            active={tab === "league"}
-            onPress={() => setTab("league")}
+            active={leagueSelected}
+            onPress={() => {
+              setTab("team");
+              setLens("style");
+            }}
             compact
           />
         </CyberSlantedTabBarNative>

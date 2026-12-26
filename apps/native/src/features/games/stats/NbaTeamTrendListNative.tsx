@@ -88,7 +88,7 @@ function pct(record: LeagueHubRecord | null | undefined): number | null {
 
 function rowsFor(hub: NbaLeagueHubDoc, id: TrendId): Row[] {
   return hub.teams
-    .flatMap((team) => {
+    .flatMap<Row>((team) => {
       if (id === "streak") {
         const streak = team.streak;
         if (!streak || streak.count <= 0) return [];

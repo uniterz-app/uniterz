@@ -64,6 +64,17 @@ export function rankingsTexts(language: string | null | undefined) {
     periodWeekly: m.periodWeekly ?? "Weekly",
     periodMonthly: m.periodMonthly ?? "Monthly",
     periodCup: (m as { periodCup?: string }).periodCup ?? "CUP",
+    periodChristmas: L(lang, {
+      ja: "クリスマス",
+      en: "Christmas",
+      zh: "圣诞节",
+      ko: "크리스마스",
+      es: "Navidad",
+      de: "Weihnachten",
+      fr: "Noël",
+      ar: "عيد الميلاد",
+      pt: "Natal",
+    }),
     cupRankingHint: L(lang, {
       ja: "NBAカップのピックアップ。同点は最多得点者的中が多い人です。",
       en: "NBA Cup pickup. Ties go to whoever hit more top scorers.",
