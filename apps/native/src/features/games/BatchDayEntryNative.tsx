@@ -376,7 +376,6 @@ function ScorerPick({
 const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 12,
-    gap: 14,
     paddingBottom: 8,
     gap: 12,
   },
