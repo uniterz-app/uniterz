@@ -371,23 +371,25 @@ export const onGameFinalV2 = onDocumentWritten(
 
     await firestore.doc(`games/${gameId}`).set(gamePatch, { merge: true });
 
-    await revalidateDailyScoreLeaders(gameId);
-
     if (
       becameFinal &&
       String(game.league ?? "").toLowerCase() === "nba"
     ) {
       try {
-        const played =
+        const tipOff =
           game.playedAt && typeof game.playedAt.toDate === "function"
             ? game.playedAt.toDate()
-            : null;
-        if (played) {
+            : after?.startAt && typeof after.startAt.toDate === "function"
+              ? after.startAt.toDate()
+              : after?.startAtJst && typeof after.startAtJst.toDate === "function"
+                ? after.startAtJst.toDate()
+                : null;
+        if (tipOff) {
           const { dateKeyET } = await import("./rankings/nbaPeriod");
           const { isNbaChristmasEtDate, isNbaCupKnockoutEtDate } = await import(
             "./rankings/nbaCupPeriod"
           );
-          const day = dateKeyET(played);
+          const day = dateKeyET(tipOff);
           if (isNbaCupKnockoutEtDate(day) || isNbaChristmasEtDate(day)) {
             const { buildNbaCupPeriodRankingSnapshots } = await import(
               "./rankings/buildNbaPeriodRankingSnapshots"
@@ -399,6 +401,8 @@ export const onGameFinalV2 = onDocumentWritten(
         console.error("[onGameFinalV2] cup ranking snapshot failed", err);
       }
     }
+
+    await revalidateDailyScoreLeaders(gameId);
 
     if (becameFinal && (await claimSettlementStep(firestore, gameId, "finalPush"))) {
       try {

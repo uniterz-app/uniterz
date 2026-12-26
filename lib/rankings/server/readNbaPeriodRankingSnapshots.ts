@@ -23,6 +23,7 @@ import type {
   PeriodBulkMetricPayload,
   PeriodMetricKey,
 } from "@/lib/rankings/server/buildNbaPeriodRankingFromDaily";
+import { loadEventLocalRankingAggs } from "@/lib/rankings/server/loadEventLocalRankingAggs";
 
 const PERIOD_METRICS: PeriodMetricKey[] = [
   "totalPoints",
@@ -192,38 +193,49 @@ async function buildMyPeriodRow(
   const dateKeys = rankingPeriodCountedDateKeys(range);
   if (dateKeys.length === 0) return null;
 
-  const refs = dateKeys.map((key) =>
-    db.collection("user_stats_v2_daily").doc(`${uid}_${key}`)
-  );
-  const snaps = await db.getAll(...refs, {
-    fieldMask: [
-      new FieldPath("rankingBySeason", CURRENT_NBA_SEASON_KEY),
-      new FieldPath("leagues", "nba"),
-    ],
-  });
-
   let posts = 0;
   let wins = 0;
   let totalPoints = 0;
   let totalUpset = 0;
   let totalGoalScorerHits = 0;
 
-  for (const snap of snaps) {
-    if (!snap.exists) continue;
-    const data = snap.data() as Record<string, unknown>;
-    const bySeason = data.rankingBySeason as
-      | Record<string, DailyInc>
-      | undefined;
-    const inc =
-      bySeason?.[CURRENT_NBA_SEASON_KEY] ??
-      (data.leagues as { nba?: DailyInc } | undefined)?.nba ??
-      null;
-    if (!inc || typeof inc !== "object") continue;
-    posts += Number(inc.posts ?? 0) || 0;
-    wins += Number(inc.wins ?? 0) || 0;
-    totalPoints += Number(inc.pointsSumV3 ?? 0) || 0;
-    totalUpset += Number(inc.upsetPointsSum ?? 0) || 0;
-    totalGoalScorerHits += Number(inc.goalScorerHitCount ?? 0) || 0;
+  if (period === "christmas") {
+    const eventAggs = await loadEventLocalRankingAggs(db, dateKeys, { uid });
+    const agg = eventAggs.standard.get(uid);
+    if (!agg) return null;
+    posts = agg.posts;
+    wins = agg.wins;
+    totalPoints = agg.totalPoints;
+    totalUpset = agg.totalUpset;
+    totalGoalScorerHits = agg.totalGoalScorerHits;
+  } else {
+    const refs = dateKeys.map((key) =>
+      db.collection("user_stats_v2_daily").doc(`${uid}_${key}`)
+    );
+    const snaps = await db.getAll(...refs, {
+      fieldMask: [
+        new FieldPath("rankingBySeason", CURRENT_NBA_SEASON_KEY),
+        new FieldPath("leagues", "nba"),
+      ],
+    });
+
+    for (const snap of snaps) {
+      if (!snap.exists) continue;
+      const data = snap.data() as Record<string, unknown>;
+      const bySeason = data.rankingBySeason as
+        | Record<string, DailyInc>
+        | undefined;
+      const inc =
+        bySeason?.[CURRENT_NBA_SEASON_KEY] ??
+        (data.leagues as { nba?: DailyInc } | undefined)?.nba ??
+        null;
+      if (!inc || typeof inc !== "object") continue;
+      posts += Number(inc.posts ?? 0) || 0;
+      wins += Number(inc.wins ?? 0) || 0;
+      totalPoints += Number(inc.pointsSumV3 ?? 0) || 0;
+      totalUpset += Number(inc.upsetPointsSum ?? 0) || 0;
+      totalGoalScorerHits += Number(inc.goalScorerHitCount ?? 0) || 0;
+    }
   }
 
   if (posts <= 0) return null;
