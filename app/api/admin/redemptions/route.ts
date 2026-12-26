@@ -41,14 +41,14 @@ export async function GET(req: Request) {
 /** Admin: ステータス / 追跡番号更新 */
 export async function PATCH(req: Request) {
   try {
-    await requireAdminUid(req);
+    const actorUid = await requireAdminUid(req);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id.trim() : "";
     if (!id) {
       return NextResponse.json({ ok: false, error: "id required" }, { status: 400 });
     }
     const db = getAdminDb();
-    const result = await adminUpdateRedemption(db, id, {
+    const result = await adminUpdateRedemption(db, actorUid, id, {
       status:
         typeof body.status === "string"
           ? (body.status as RedemptionRequestStatus)
