@@ -2,6 +2,7 @@
  * トレードマシン台帳の Firestore スナップショット。
  * 管理画面手入力 → `nbaTradeMachineLedger/{season}` → 公開 GET はここだけ。
  */
+import { recordOperation } from "@/lib/admin/operationLog";
 import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import {
@@ -149,6 +150,7 @@ export async function writeNbaTradeMachineLedgerSnapshot(
     teams?: unknown;
     /** true のときコード内の JJNBA 由来 TPE を入れる（現金・HC は空） */
     seed?: boolean;
+    actorUid?: string;
   }
 ): Promise<NbaTradeMachineLedgerSnapshot> {
   let parsed: NbaTradeMachineTeamLedger[] = [];
@@ -171,16 +173,18 @@ export async function writeNbaTradeMachineLedgerSnapshot(
     updatedAtMs,
     teams,
   };
-  await db
-    .collection(NBA_TRADE_MACHINE_LEDGER_COLLECTION)
-    .doc(params.seasonKey)
-    .set(
-      {
-        ...doc,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: false }
-    );
+  const ref = db.collection(NBA_TRADE_MACHINE_LEDGER_COLLECTION).doc(params.seasonKey);
+  const payload = { ...doc, updatedAt: FieldValue.serverTimestamp() };
+  if (params.actorUid === undefined) {
+    await ref.set(payload, { merge: false });
+  } else {
+    const batch = db.batch();
+    batch.set(ref, payload, { merge: false });
+    recordOperation(db, batch, params.actorUid, params.seasonKey, {
+      action: params.seed ? "ledger.seed" : "ledger.save", teamCount: teams.length,
+    });
+    await batch.commit();
+  }
   return doc;
 }
 
