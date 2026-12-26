@@ -64,7 +64,9 @@ const SCENES = [
 
 type Scene = (typeof SCENES)[number];
 
-const AnimatedInput = Animated.createAnimatedComponent(TextInput);
+// Reanimated writes directly to the native text property.
+type RankInputProps = import("react-native").TextInputProps & { text?: string };
+const AnimatedInput = Animated.createAnimatedComponent<RankInputProps>(TextInput);
 
 function rankColWidth(rank: number) {
   "worklet";

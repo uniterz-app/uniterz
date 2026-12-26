@@ -430,11 +430,6 @@ const styles = StyleSheet.create({
     width: 320,
     height: 200,
   },
-  hero: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-  },
   mark: {
     position: "absolute",
   },
