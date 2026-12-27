@@ -54,7 +54,10 @@ export function readGamesWindowRowsCache(
 ): GamesWindowRowsCacheEntry | null {
   const hit = rowsCache.get(key);
   if (!hit) return null;
-  if (Date.now() - hit.savedAt >= GAMES_WINDOW_ROWS_CACHE_TTL_MS) return null;
+  if (Date.now() - hit.savedAt >= GAMES_WINDOW_ROWS_CACHE_TTL_MS) {
+    rowsCache.delete(key);
+    return null;
+  }
   return hit;
 }
 
@@ -100,9 +103,13 @@ export function findCoveringGamesWindowRows(opts: {
   const plusMinus = opts.plusMinus ?? GAMES_WINDOW_PLUS_MINUS_DEFAULT;
   const prefix = `${opts.league}|${opts.timeZone}|`;
   const now = Date.now();
+  let latest: GamesWindowRowsCacheEntry | null = null;
   for (const [key, entry] of rowsCache.entries()) {
-    if (!key.startsWith(prefix)) continue;
-    if (now - entry.savedAt >= GAMES_WINDOW_ROWS_CACHE_TTL_MS) continue;
+    if (now - entry.savedAt >= GAMES_WINDOW_ROWS_CACHE_TTL_MS) {
+      rowsCache.delete(key);
+      continue;
+    }
+    if (!key.startsWith(prefix) || (latest && entry.savedAt < latest.savedAt)) continue;
     const rowsHaveId =
       entry.rows.length === 0 ||
       typeof (entry.rows[0] as { id?: string } | undefined)?.id === "string";
@@ -117,9 +124,9 @@ export function findCoveringGamesWindowRows(opts: {
     ) {
       continue;
     }
-    return entry;
+    latest = entry;
   }
-  return null;
+  return latest;
 }
 
 /** 延長マージ後に同じキーへ上書き */
@@ -132,7 +139,7 @@ export function patchGamesWindowRowsCache(
     >
   >
 ): void {
-  const prev = rowsCache.get(key);
+  const prev = readGamesWindowRowsCache(key);
   if (!prev) return;
   rowsCache.set(key, {
     ...prev,

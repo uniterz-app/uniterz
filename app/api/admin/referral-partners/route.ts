@@ -1,3 +1,4 @@
+import { limitAdminWrite } from "@/lib/admin/limitAdminWrite";
 import { NextResponse } from "next/server";
 import { requireAdminUid } from "@/lib/admin/requireAdminUid";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -43,6 +44,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const actorUid = await requireAdminUid(req);
+    const limited = await limitAdminWrite(actorUid, "partners");
+    if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const result = await createPartnerCodeAdmin(getAdminDb(), actorUid, {
       code: typeof body.code === "string" ? body.code : "",
@@ -62,6 +65,8 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const actorUid = await requireAdminUid(req);
+    const limited = await limitAdminWrite(actorUid, "partners");
+    if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const code = typeof body.code === "string" ? body.code : "";
     if (!code || typeof body.active !== "boolean") {

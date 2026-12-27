@@ -7,13 +7,24 @@ function pad2(n: number) {
   return String(n).padStart(2, "0");
 }
 
+// 日程一覧では同じTZで数百回変換する。時刻やUTCオフセット自体は保存しない。
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function zonedFormatter(timeZone: string, withTime: boolean): Intl.DateTimeFormat {
+  const key = (withTime ? "time:" : "date:") + timeZone;
+  const hit = formatters.get(key);
+  if (hit) return hit;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    // 深夜を24時扱いして翌日に繰り上げない。
+    ...(withTime ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" } as const : {}),
+  });
+  if (formatters.size >= 32) formatters.delete(formatters.keys().next().value!);
+  formatters.set(key, formatter);
+  return formatter;
+}
+
 export function getZonedYMD(date: Date, timeZone: string): YMD {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
+  const parts = zonedFormatter(timeZone, false).formatToParts(date);
 
   const get = (type: string) => {
     const p = parts.find((x) => x.type === type);
@@ -38,16 +49,7 @@ function getTimeZoneOffsetMinutes(date: Date, timeZone: string): number {
   // Example: New York at UTC-4 => offsetMinutes will be about -240.
   // hour12:false は Node によっては深夜 0 時を hour=24 と返す。
   // Date.UTC が翌日に繰り上がり、暦日の開始が 1 日ずれる。h23 は 0–23 に固定する。
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
+  const parts = zonedFormatter(timeZone, true).formatToParts(date);
 
   const get = (type: string) => {
     const p = parts.find((x) => x.type === type);

@@ -71,6 +71,11 @@ export default function AdminHomePage() {
           title="12月チャレンジ"
           desc="参加人数・上位・AdMob完了・UNIT・現物原価。お知らせ掲載と YouTube / X 文面"
         />
+        <Card
+          href="/admin/operation-logs"
+          title="管理操作ログ"
+          desc="商品交換・紹介コード・大会・台帳の変更履歴"
+        />
       </div>
     </AdminGuard>
   );

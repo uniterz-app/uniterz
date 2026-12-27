@@ -37,7 +37,7 @@ export function gameKickoffLockFromData(
 ): GameKickoffLockResult {
   const startAtMillis =
     toMillis(g.startAtJst) ?? toMillis(g.startAt) ?? null;
-  if (startAtMillis == null) return { ok: false, error: "invalid_startAt" };
+  if (startAtMillis == null || !Number.isFinite(startAtMillis)) return { ok: false, error: "invalid_startAt" };
   const status = typeof g.status === "string" ? g.status : null;
   const final = g.final === true;
   const locked =
