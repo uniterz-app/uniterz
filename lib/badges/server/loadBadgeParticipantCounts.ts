@@ -79,11 +79,15 @@ async function loadCumulativeCount(
   const liveRefs = src.docIds.map((id) =>
     db.collection("cumulative_ranking_snapshots").doc(id),
   );
-  const snaps = await db.getAll(...archiveRefs, ...liveRefs);
-  for (const snap of snaps) {
-    if (!snap.exists) continue;
-    const count = readCount(snap.data() as Record<string, unknown>);
-    if (count != null) return count;
+  // アーカイブから人数を取得できた年は現行シーズンを読まない。
+  for (const refs of [archiveRefs, liveRefs]) {
+    if (!refs.length) continue;
+    const snaps = await db.getAll(...refs);
+    for (const snap of snaps) {
+      if (!snap.exists) continue;
+      const count = readCount(snap.data() as Record<string, unknown>);
+      if (count != null) return count;
+    }
   }
   if (src.statsField) return countStatsField(db, src.statsField);
   return null;

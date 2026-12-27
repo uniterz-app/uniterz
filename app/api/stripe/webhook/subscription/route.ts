@@ -3,7 +3,6 @@ import Stripe from "stripe";
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { revalidateRankingUserFields } from "@/lib/rankings/rankingCommentCache";
-import { userDataIsPro } from "@/lib/pro/userPlanActive";
 
 /* =====================
    Stripe（遅延初期化）
@@ -71,36 +70,23 @@ export async function POST(req: Request) {
 
   const sub = event.data.object as Stripe.Subscription;
 
-  console.log("[SUBSCRIPTION] RAW:", {
-    id: sub.id,
-    cancel_at: sub.cancel_at,
-    cancel_at_period_end: sub.cancel_at_period_end,
-    cancellation_details: sub.cancellation_details,
-    current_period_end: (sub as any).current_period_end,
-  });
 
   /* =====================
      user 特定
   ===================== */
-  const { resolveUidByStripeSubscriptionId, writeUserBillingSecure, userBillingSecureRef } =
+  const { resolveUidByStripeSubscriptionId, resolveUidByStripeCustomerId, patchCurrentBilling } =
     await import("@/lib/billing/userBillingSecure");
-  const uid = await resolveUidByStripeSubscriptionId(db, sub.id);
-  if (!uid) {
-    console.error("[SUBSCRIPTION] user not found:", sub.id);
-    return NextResponse.json({ received: true });
-  }
-
-  const userDoc = await db.collection("users").doc(uid).get();
-  const userData = userDoc.data() ?? {};
-  const billingSnap = await userBillingSecureRef(db, uid).get();
-  const billingData = billingSnap.data() ?? {};
-  const nextPlanType =
-    billingData.nextPlanType ?? userData.nextPlanType ?? null;
+  const activated = event.data.previous_attributes?.status === "incomplete" && sub.status === "active";
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+  const uid = await resolveUidByStripeSubscriptionId(db, sub.id) ??
+    (activated ? await resolveUidByStripeCustomerId(db, customerId) : null);
+  if (!uid) return NextResponse.json({ received: true });
 
   /* =====================
      解約予約判定（Stripe仕様準拠）
   ===================== */
   const hasCancelReservation =
+    sub.cancel_at_period_end === true ||
     typeof sub.cancel_at === "number" ||
     sub.cancellation_details?.reason === "cancellation_requested";
 
@@ -111,8 +97,8 @@ export async function POST(req: Request) {
 
   if (typeof sub.cancel_at === "number") {
     proUntilSec = sub.cancel_at;
-  } else if (typeof (sub as any).current_period_end === "number") {
-    proUntilSec = (sub as any).current_period_end;
+  } else {
+    proUntilSec = (sub as any).current_period_end ?? sub.items.data[0]?.current_period_end;
   }
 
   if (!proUntilSec) {
@@ -123,23 +109,30 @@ export async function POST(req: Request) {
   /* =====================
      Firestore 更新
   ===================== */
+  if (sub.status !== "active" && sub.status !== "trialing") {
+    return NextResponse.json({ received: true });
+  }
+  // 初回決済が保留のまま作成された場合、支払い完了時に初めて付与する。
+  if (activated && proUntilSec * 1000 > Date.now()) {
+    const { applyProEntitlement } = await import("@/lib/billing/applyProEntitlement");
+    const price = sub.items.data[0]?.price.id;
+    await applyProEntitlement(db, uid, {
+      planType: price && price === process.env.STRIPE_PRICE_ANNUAL ? "annual" : "monthly",
+      proUntil: new Date(proUntilSec * 1000),
+      cancelAtPeriodEnd: hasCancelReservation,
+      billing: { billingProvider: "stripe", stripeCustomerId: customerId, stripeSubscriptionId: sub.id },
+    });
+    return NextResponse.json({ received: true });
+  }
   const updateData: Record<string, unknown> = {
     cancelAtPeriodEnd: hasCancelReservation,
     proUntil: Timestamp.fromMillis(proUntilSec * 1000),
     updatedAt: FieldValue.serverTimestamp(),
   };
 
-  // 年額→月額の予約処理（既存ロジック完全維持）
-  if (userData.planType === "annual" && nextPlanType === "monthly") {
-    updateData.planType = "annual";
-    await writeUserBillingSecure(db, uid, { nextPlanType: "monthly" });
-  }
-
-  console.log("[SUBSCRIPTION] UPDATE:", updateData);
-
-  await db.collection("users").doc(uid).set(updateData, { merge: true });
-  // 期限の延長だけならランキングの Pro 表示は変わらない
-  if (!userDataIsPro(userData)) revalidateRankingUserFields();
+  const applied = await patchCurrentBilling(db, uid, { provider: "stripe", id: sub.id }, updateData);
+  if (!applied) return NextResponse.json({ received: true });
+  revalidateRankingUserFields();
 
   console.log("[SUBSCRIPTION] User updated:", uid);
 

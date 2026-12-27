@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { initializeApp, getApps, cert } from "firebase-admin/app";
-import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { revalidateRankingUserFields } from "@/lib/rankings/rankingCommentCache";
 
 /* =====================
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
   const planType =
     priceId === process.env.STRIPE_PRICE_ANNUAL ? "annual" : "monthly";
 
-  let periodEndSec = (sub as any).current_period_end;
+  let periodEndSec = (sub as any).current_period_end ?? sub.items.data[0]?.current_period_end;
 
   if (typeof periodEndSec !== "number") {
     const invoiceId = sub.latest_invoice as string | null;
@@ -91,25 +91,21 @@ export async function POST(req: Request) {
     }
   }
 
-  await writeUserBillingSecure(db, uid, {
+  if ((sub.status !== "active" && sub.status !== "trialing") ||
+      !Number.isFinite(periodEndSec) || periodEndSec * 1000 <= Date.now()) {
+    return NextResponse.json({ received: true });
+  }
+  const result = await writeUserBillingSecure(db, uid, {
     stripeCustomerId: customerId,
     stripeSubscriptionId: sub.id,
     billingProvider: "stripe",
     nextPlanType: null,
+  }, {
+    plan: "pro", planType, cancelAtPeriodEnd: sub.cancel_at_period_end === true,
+    proUntil: Timestamp.fromMillis(periodEndSec * 1000),
+    trialEndAt: sub.trial_end ? Timestamp.fromMillis(sub.trial_end * 1000) : null,
   });
-
-  await db.collection("users").doc(uid).set(
-    {
-      plan: "pro",
-      planType,
-      cancelAtPeriodEnd: false,
-      ...(typeof periodEndSec === "number"
-        ? { proUntil: Timestamp.fromMillis(periodEndSec * 1000) }
-        : {}),
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
+  if (!result.applied) return NextResponse.json({ received: true });
   revalidateRankingUserFields();
 
   try {

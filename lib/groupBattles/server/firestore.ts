@@ -2,6 +2,7 @@
  * グループバトル Firestore 読み書きヘルパ（Admin SDK）。
  */
 
+import { recordOperation } from "@/lib/admin/operationLog";
 import {
   FieldValue,
   Timestamp,
@@ -313,7 +314,8 @@ export function deriveSquadStatusAfterMemberChange(
 
 export async function lockEligibleSquads(
   db: Firestore,
-  battleId: string
+  battleId: string,
+  actorUid?: string
 ): Promise<{ locked: number; rejected: number }> {
   const snap = await squadsCol(db, battleId).get();
   let locked = 0;
@@ -343,6 +345,11 @@ export async function lockEligibleSquads(
     phase: "battle",
     updatedAt: FieldValue.serverTimestamp(),
   });
+  if (actorUid !== undefined) {
+    recordOperation(db, batch, actorUid, battleId, {
+      action: "battle.phase", from: "locking", to: "battle",
+    });
+  }
   await batch.commit();
   await cancelPendingJoinActivity(db, battleId);
   return { locked, rejected };

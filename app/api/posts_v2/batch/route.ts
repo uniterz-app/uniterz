@@ -1,8 +1,9 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
-import { consumeUidActionRateLimit } from "@/lib/security/consumeUidRateLimit";
+import { predictionErrorResponse, requirePredictionUid } from "@/lib/predict/predictionApi";
+import { getAdminDb } from "@/lib/firebaseAdmin";
+import { DAY_MS, reserveRateLimit } from "@/lib/security/rateLimit";
 import {
   createPredictionPostV2,
   loadPredictionAuthorContext,
@@ -46,20 +47,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const authz = req.headers.get("authorization") || req.headers.get("Authorization");
-    const token = authz?.startsWith("Bearer ") ? authz.slice(7) : null;
-    if (!token) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    }
-
-    let uid: string;
-    try {
-      const decoded = await getAdminAuth().verifyIdToken(token);
-      uid = decoded.uid;
-    } catch (e: unknown) {
-      console.error("[POST /api/posts_v2/batch] auth", e);
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    }
+    const uid = await requirePredictionUid(req);
 
     if (!(await assertProUser(uid))) {
       return NextResponse.json({ ok: false, error: "pro_required" }, { status: 403 });
@@ -67,13 +55,9 @@ export async function POST(req: Request) {
 
     const adminDb = getAdminDb();
 
-    const gameIds = [
-      ...new Set(
-        items
-          .map((item) => sanitizePredictionBody(item))
-          .flatMap((parsed) => (parsed.ok ? [parsed.gameId] : []))
-      ),
-    ];
+    const parsedItems = items.map(item => sanitizePredictionBody(item));
+    const validIds = parsedItems.flatMap(parsed => parsed.ok ? [parsed.gameId] : []);
+    const gameIds = [...new Set(validIds)];
     if (gameIds.length > 0) {
       const snaps = await adminDb.getAll(
         ...gameIds.map((id) => adminDb.collection("games").doc(id))
@@ -103,8 +87,13 @@ export async function POST(req: Request) {
     }> = [];
     let touchedReferral = false;
 
-    for (const item of items) {
-      const parsed = sanitizePredictionBody(item);
+    // 単発投稿と同じ日次枠。重複を含め、入力検証を通過した件数だけ消費する。
+    let slots = validIds.length === 0 ? 0 : (await reserveRateLimit(
+      adminDb, { scope: "posts_v2", limit: 120, windowMs: DAY_MS }, uid, validIds.length
+    )).granted;
+
+    for (const [index, parsed] of parsedItems.entries()) {
+      const item = items[index];
       if (!parsed.ok) {
         const gameId =
           item && typeof item === "object" && "gameId" in item
@@ -114,13 +103,14 @@ export async function POST(req: Request) {
         continue;
       }
 
-      const rate = await consumeUidActionRateLimit(adminDb, uid, "posts_v2", 120);
-      if (!rate.ok) {
+      if (slots <= 0) {
         results.push({ gameId: parsed.gameId, ok: false, error: "rate_limited" });
         continue;
       }
 
+      slots -= 1;
       const created = await createPredictionPostV2({
+        operation: "batch",
         adminDb,
         uid,
         author,
@@ -144,8 +134,7 @@ export async function POST(req: Request) {
 
     const submitted = results.filter((r) => r.ok).length;
     return NextResponse.json({ ok: submitted > 0, submitted, results });
-  } catch (e: unknown) {
-    console.error("[POST /api/posts_v2/batch] fatal", e);
-    return NextResponse.json({ ok: false, error: "server_error" }, { status: 500 });
+  } catch (error) {
+    return predictionErrorResponse("batch", error);
   }
 }

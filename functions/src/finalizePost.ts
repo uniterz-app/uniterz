@@ -11,28 +11,13 @@ import type { ResultScoreRelAgg } from "./aggregateGamePointsDistribution";
 
 const SETTLE_STATS_MAX_ATTEMPTS = 3;
 
-/**
- * post は batch で先に settledAt が付くため、ここで落ちると再トリガーでも拾われない。
- * applyPostToUserStatsV2 は applied_posts マーカーで冪等なので再試行してよい。
- */
-async function withSettleRetry(
-  label: string,
-  uid: string,
-  postId: string,
-  fn: () => Promise<unknown>
-): Promise<void> {
-  for (let attempt = 1; attempt <= SETTLE_STATS_MAX_ATTEMPTS; attempt++) {
+/** 投稿・日次・累積を同一トランザクションで再試行する。 */
+async function withSettleRetry(fn: () => Promise<void>): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
     try {
-      await fn();
-      return;
+      return await fn();
     } catch (err) {
-      if (attempt === SETTLE_STATS_MAX_ATTEMPTS) {
-        console.error(
-          `[finalizePost] SETTLE_STATS_FAILED ${label} uid=${uid} postId=${postId}`,
-          err
-        );
-        return;
-      }
+      if (attempt >= SETTLE_STATS_MAX_ATTEMPTS) throw err;
       await new Promise((r) => setTimeout(r, 500 * attempt + Math.random() * 500));
     }
   }
@@ -44,8 +29,6 @@ export async function finalizePost({
   market,
   hadUpsetGame,
   after,
-  batch,
-  userUpdateTasks,
   streakResultMap,
   scoreRel = "none",
   settlement: settlementIn,
@@ -55,8 +38,6 @@ export async function finalizePost({
   market: any;
   hadUpsetGame: boolean;
   after: any;
-  batch: FirebaseFirestore.WriteBatch;
-  userUpdateTasks: Promise<any>[];
   streakResultMap: Map<string, UpdatedUserStreakResult>;
   /** カード一覧用。games を読まずに #1/TOP5%/TOP10% を出す */
   scoreRel?: ResultScoreRelAgg;
@@ -100,7 +81,9 @@ export async function finalizePost({
       streakResultMap,
     });
 
-  const countsForRanking = game?.countsForRanking !== false;
+  const preseason = isNbaPreseasonPhase(game?.seasonPhase);
+  const countsForRanking = !preseason && game?.countsForRanking !== false &&
+    !["wc", "fifa"].includes(String(game.league ?? "").toLowerCase());
   const isPickup = isNbaPickupGame(game);
 
   const now = Timestamp.now();
@@ -126,7 +109,8 @@ export async function finalizePost({
       ? { pkScore }
       : {};
 
-  batch.update(postDoc.ref, {
+  const statsStartAt = after.startAtJst ?? after.startAt ?? p.startAt ?? p.createdAt;
+  const patch = {
     result: final,
 
     ...(isWc ? { matchGoalScorers } : {}),
@@ -154,6 +138,7 @@ export async function finalizePost({
     },
 
     stats: {
+      statsStartAt,
       isWin: result.isWin,
       scoreError: result.scoreError,
       marketCount: market.total,
@@ -210,47 +195,47 @@ export async function finalizePost({
         ? game.roundLabel.trim()
         : null,
     wcStage: null,
-  });
+  };
 
-  if (isNbaPreseasonPhase(game?.seasonPhase)) return;
+  if (preseason) {
+    await postDoc.ref.update(patch, { lastUpdateTime: postDoc.updateTime });
+    return;
+  }
 
   const uid = p.authorUid;
   const exactHit = Boolean((baseScore as { exactMatch?: boolean }).exactMatch);
-  userUpdateTasks.push(
-    (async () => {
-      const streakInfo = streakResultMap.get(uid);
-      await withSettleRetry("applyPostToUserStatsV2", uid, postDoc.id, () =>
-        applyPostToUserStatsV2({
-          uid,
-          postId: postDoc.id,
-          createdAt: p.createdAt,
-          startAt: after.startAtJst ?? after.startAt ?? p.createdAt,
-          league: game.league,
+  const streakInfo = streakResultMap.get(uid);
+  await withSettleRetry(() =>
+    applyPostToUserStatsV2({
+      settlement: { ref: postDoc.ref, version: postDoc.updateTime, patch },
+      uid,
+      postId: postDoc.id,
+      createdAt: p.createdAt,
+      startAt: statsStartAt,
+      league: game.league,
 
-          isWin: result.isWin,
-          scoreError: result.scoreError,
-          hadUpsetGame,
+      isWin: result.isWin,
+      scoreError: result.scoreError,
+      hadUpsetGame,
 
-          upsetHit: result.upsetHit,
-          upsetPoints,
-          upsetBonus,
-          streakBonus,
-          goalScorerBonus,
-          goalScorerHit: goalScorerBonus > 0,
-          exactHit,
+      upsetHit: result.upsetHit,
+      upsetPoints,
+      upsetBonus,
+      streakBonus,
+      goalScorerBonus,
+      goalScorerHit: goalScorerBonus > 0,
+      exactHit,
 
-          points: totalPoints,
-          countsForRanking,
-          isPickup,
-          seasonPhase: game?.seasonPhase ?? null,
-          wcStage: null,
-          homeTeamId: game.homeTeamId ?? p.home?.teamId ?? null,
-          awayTeamId: game.awayTeamId ?? p.away?.teamId ?? null,
-          activeWinStreak,
-          maxWinStreak: streakInfo?.maxWinStreak,
-          streakDenorm: streakInfo?.denorm ?? null,
-        })
-      );
-    })()
+      points: totalPoints,
+      countsForRanking,
+      isPickup,
+      seasonPhase: game?.seasonPhase ?? null,
+      wcStage: null,
+      homeTeamId: game.homeTeamId ?? p.home?.teamId ?? null,
+      awayTeamId: game.awayTeamId ?? p.away?.teamId ?? null,
+      activeWinStreak,
+      maxWinStreak: streakInfo?.maxWinStreak,
+      streakDenorm: streakInfo?.denorm ?? null,
+    })
   );
 }

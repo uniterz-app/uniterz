@@ -1,3 +1,4 @@
+import { userDataIsPro } from "../shared/userPlanActive";
 import { Expo, ExpoPushMessage, ExpoPushTicket } from "expo-server-sdk";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
@@ -57,19 +58,7 @@ async function loadTokensForUids(uids: string[]): Promise<TokenRecord[]> {
 }
 
 function userPlanIsPro(data: Record<string, unknown> | undefined): boolean {
-  if (!data || data.plan !== "pro") return false;
-  const until = data.proUntil as
-    | { toMillis?: () => number; seconds?: number }
-    | Date
-    | null
-    | undefined;
-  if (!until) return true;
-  let ms = 0;
-  if (until instanceof Date) ms = until.getTime();
-  else if (typeof until.toMillis === "function") ms = until.toMillis();
-  else if (typeof until.seconds === "number") ms = until.seconds * 1000;
-  if (!Number.isFinite(ms) || ms <= 0) return true;
-  return ms > Date.now();
+  return userDataIsPro(data);
 }
 
 async function loadUserPushContexts(

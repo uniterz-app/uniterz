@@ -1,42 +1,26 @@
-/**
- * Web `useIsAdmin` 相当（Native）
- */
 import { useEffect, useState } from "react";
 import { useFirebaseUser } from "../../auth/FirebaseUserProvider";
 import { resolveIsAdminClient } from "../../../../../lib/admin/resolveIsAdminClient";
 import { getUniterzApiBaseUrl } from "../games/submitPredictionApi";
 
-export function useIsAdminNative(): {
-  isAdmin: boolean;
-  loading: boolean;
-} {
+export function useIsAdminNative() {
   const { fUser, status } = useFirebaseUser();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<{ user: typeof fUser; allowed: boolean } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    async function run() {
-      if (status === "loading") return;
-      if (!fUser) {
-        if (!cancelled) {
-          setIsAdmin(false);
-          setLoading(false);
-        }
-        return;
-      }
-      if (!cancelled) setLoading(true);
-      const ok = await resolveIsAdminClient(fUser, getUniterzApiBaseUrl());
-      if (!cancelled) {
-        setIsAdmin(ok);
-        setLoading(false);
-      }
+    if (!fUser || status === "loading") {
+      setResult(null);
+      return;
     }
-    void run();
+    let cancelled = false;
+    void resolveIsAdminClient(fUser, getUniterzApiBaseUrl()).then(allowed => {
+      if (!cancelled) setResult({ user: fUser, allowed });
+    });
     return () => {
       cancelled = true;
     };
   }, [fUser, status]);
 
-  return { isAdmin, loading: status === "loading" || loading };
+  const loading = status === "loading" || (!!fUser && result?.user !== fUser);
+  return { isAdmin: !loading && !!fUser && result?.allowed === true, loading };
 }

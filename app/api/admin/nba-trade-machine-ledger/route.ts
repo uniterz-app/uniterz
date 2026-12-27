@@ -1,3 +1,4 @@
+import { limitAdminWrite } from "@/lib/admin/limitAdminWrite";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
@@ -52,9 +53,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (!checkJobSecret(req)) {
-      await requireAdminUid(req);
-    }
+    const actorUid = checkJobSecret(req) ? undefined : await requireAdminUid(req);
+    const limited = actorUid === undefined ? null : await limitAdminWrite(actorUid, "ledger");
+    if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as {
       seasonKey?: string;
       asOfJst?: string;
@@ -67,6 +68,7 @@ export async function POST(req: Request) {
       asOfJst: body.asOfJst,
       teams: body.teams,
       seed: body.seed === true,
+      actorUid,
     });
     revalidateNbaDocCache(["nbaTradeMachineLedger"]);
     return NextResponse.json({

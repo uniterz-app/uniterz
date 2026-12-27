@@ -1,3 +1,4 @@
+import { limitAdminWrite } from "@/lib/admin/limitAdminWrite";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdminUid } from "@/lib/admin/requireAdminUid";
 import { createGroupBattle } from "@/lib/groupBattles/server/createBattle";
@@ -32,6 +33,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const uid = await requireAdminUid(req);
+    const limited = await limitAdminWrite(uid, "battles");
+    if (limited) return limited;
     const body = await req.json().catch(() => ({}));
     const result = await createGroupBattle(adminDb, {
       name: String(body?.name ?? ""),

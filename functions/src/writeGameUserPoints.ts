@@ -5,6 +5,7 @@
  */
 import { FieldValue } from "firebase-admin/firestore";
 import type { PostSettlementComputed } from "./computePostSettlement";
+import { isNbaPreseasonPhase } from "./rankings/nbaSeason";
 import { isNbaPickupGame } from "./rankings/isPickupGame";
 
 /** e.k ビット: 1 = countedForRanking（PRO LEAGUE）, 2 = countedForPickup（PICK UP） */
@@ -14,14 +15,14 @@ export const GAME_USER_POINTS_PICKUP = 2;
 export async function writeGameUserPoints(params: {
   db: FirebaseFirestore.Firestore;
   gameId: string;
-  game: { league?: unknown; countsForRanking?: unknown; isPickup?: unknown; pickupWeekKey?: unknown };
+  game: { seasonPhase?: unknown; league?: unknown; countsForRanking?: unknown; isPickup?: unknown; pickupWeekKey?: unknown };
   postsSnap: FirebaseFirestore.QuerySnapshot;
   settlementByPostId: Map<string, PostSettlementComputed>;
 }): Promise<void> {
   const { db, gameId, game, postsSnap, settlementByPostId } = params;
   if (String(game.league ?? "").toLowerCase() !== "nba") return;
 
-  const countsForRanking = game.countsForRanking !== false;
+  const countsForRanking = !isNbaPreseasonPhase(game.seasonPhase) && game.countsForRanking !== false;
   const k =
     (countsForRanking ? GAME_USER_POINTS_RANKING : 0) |
     (countsForRanking && isNbaPickupGame(game) ? GAME_USER_POINTS_PICKUP : 0);
@@ -36,7 +37,12 @@ export async function writeGameUserPoints(params: {
     const points = settlement?.totalPoints ?? Number(d.stats?.pointsV3);
     if (!Number.isFinite(points)) continue;
     const isWin = settlement ? settlement.result.isWin : d.stats?.isWin === true;
-    entries.push({ u: uid, p: points, k, w: isWin ? 1 : 0 });
+    const flags = d.settledAt && typeof d.stats?.countedForRanking === "boolean" &&
+      typeof d.stats?.countedForPickup === "boolean" && !isNbaPreseasonPhase(game.seasonPhase)
+      ? (d.stats.countedForRanking ? GAME_USER_POINTS_RANKING |
+          (d.stats.countedForPickup ? GAME_USER_POINTS_PICKUP : 0) : 0)
+      : k;
+    entries.push({ u: uid, p: points, k: flags, w: isWin ? 1 : 0 });
   }
 
   await db.doc(`gameUserPoints/${gameId}`).set({

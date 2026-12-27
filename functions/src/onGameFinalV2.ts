@@ -36,8 +36,8 @@ const MIN_MARKET = 10;
 const UPSET_MARKET_RATIO = 0.6;
 const UPSET_WIN_DIFF = 10;
 
-/** Firestore batch max 500 ops; ~1 update per post, chunk below limit */
-const FINALIZE_POSTS_CHUNK_SIZE = 400;
+/** 投稿ごとの決済トランザクションの同時実行数を制限する。 */
+const FINALIZE_POSTS_CHUNK_SIZE = 40;
 
 /** TODAY UNITERZ（その日の合計ポイント）は posts 確定時だけ変わるので、ここで Next キャッシュを捨てる */
 async function revalidateDailyScoreLeaders(gameId: string): Promise<void> {
@@ -288,15 +288,16 @@ export const onGameFinalV2 = onDocumentWritten(
 
     /* ===== ⑤ finalize posts（scoreRel を同書き込みで埋め込み・決済は再利用） ===== */
     const postDocs = postsSnap.docs;
+    let failedSettlements = 0;
     for (let i = 0; i < postDocs.length; i += FINALIZE_POSTS_CHUNK_SIZE) {
       const slice = postDocs.slice(i, i + FINALIZE_POSTS_CHUNK_SIZE);
       const pendingInSlice = slice.filter((d) => !d.data().settledAt);
       if (pendingInSlice.length === 0) continue;
 
-      const batch = firestore.batch();
-      const userUpdateTasks: Promise<any>[] = [];
-
-      for (const doc of pendingInSlice) {
+      const taskResults = await Promise.allSettled(pendingInSlice.map(async (doc) => {
+        if (!isNbaPreseasonPhase(game.seasonPhase) && !streakResultMap.has(doc.data().authorUid)) {
+          throw new Error("STREAK_RESULT_MISSING");
+        }
         const settlement = settlementByPostId.get(doc.id);
         const scoreRel = resolveScoreRelFromSummary(
           settlement?.totalPoints ?? 0,
@@ -308,23 +309,16 @@ export const onGameFinalV2 = onDocumentWritten(
           market,
           hadUpsetGame,
           after,
-          batch,
-          userUpdateTasks,
           streakResultMap,
           scoreRel,
           settlement,
         });
-      }
-
-      await batch.commit();
-      const taskResults = await Promise.allSettled(userUpdateTasks);
-      const failedTasks = taskResults.filter((r) => r.status === "rejected");
-      if (failedTasks.length > 0) {
-        console.error(
-          `[onGameFinalV2] SETTLE_STATS_FAILED ${failedTasks.length} user tasks (${gameId})`,
-          failedTasks.map((r) => (r as PromiseRejectedResult).reason)
-        );
-      }
+      }));
+      failedSettlements += taskResults.filter((r) => r.status === "rejected").length;
+    }
+    // 未確定の投稿が残る間は、集計済みフラグと最終通知を出さない。
+    if (failedSettlements > 0) {
+      throw new Error(`SETTLE_STATS_FAILED game=${gameId} count=${failedSettlements}`);
     }
 
     /* ===== ⑥ finalize game ===== */
@@ -357,17 +351,14 @@ export const onGameFinalV2 = onDocumentWritten(
       };
     }
 
-    try {
-      await writeGameUserPoints({
-        db: firestore,
-        gameId,
-        game,
-        postsSnap,
-        settlementByPostId,
-      });
-    } catch (err) {
-      console.error("[onGameFinalV2] gameUserPoints write failed", err);
-    }
+    // TODAY の小計が未保存なら resultComputedAtV2 は付けない。
+    await writeGameUserPoints({
+      db: firestore,
+      gameId,
+      game,
+      postsSnap,
+      settlementByPostId,
+    });
 
     await firestore.doc(`games/${gameId}`).set(gamePatch, { merge: true });
 

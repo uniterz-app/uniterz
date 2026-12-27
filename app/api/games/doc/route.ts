@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { gameDocFreshness } from "@/lib/games/gameDocFreshness";
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
         loadPublicGameDoc(getAdminDb(), gameId, { view, includePeers }),
       ["games-doc", gameId, view, includePeers ? "peers" : "nopeers"],
       {
-        revalidate: view === "full" ? 60 * 60 * 24 : 120,
+        revalidate: 60,
         tags: ["games-doc", `games-doc:${gameId}`, "games-window", "games-window:nba"],
       }
     )();
@@ -45,14 +46,8 @@ export async function GET(req: Request) {
       );
     }
 
-    const live =
-      payload.game &&
-      String(payload.game.status ?? "").toLowerCase().includes("progress");
-    const cacheControl = live
-      ? "public, s-maxage=30, stale-while-revalidate=60"
-      : view === "full"
-        ? "public, s-maxage=86400, stale-while-revalidate=86400"
-        : "public, s-maxage=120, stale-while-revalidate=300";
+    const ttl = gameDocFreshness(payload.game, view === "full");
+    const cacheControl = `public, s-maxage=${ttl}, stale-while-revalidate=${ttl === 30 ? 60 : ttl}`;
 
     return NextResponse.json(payload, {
       headers: { "Cache-Control": cacheControl },

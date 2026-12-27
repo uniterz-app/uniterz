@@ -50,9 +50,6 @@ export function planForProductId(productId: string): ProIapPlan | null {
   if (productId === IAP_PRODUCT_IDS.season) return "season";
   // 旧年額 → 月額相当として扱わず season 相当の長期利用に寄せない。表示互換のため monthly。
   if (productId === IAP_LEGACY_PRODUCT_IDS.annual) return "monthly";
-  if (productId.includes("weekly")) return "weekly";
-  if (productId.includes("season")) return "season";
-  if (productId.includes("monthly")) return "monthly";
   return null;
 }
 

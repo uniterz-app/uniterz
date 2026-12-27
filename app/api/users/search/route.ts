@@ -8,7 +8,6 @@ import { requireUidFromRequest } from "@/lib/communities/serverAuth";
 import {
   consumeRateLimit,
   MINUTE_MS,
-  rateLimitSubjectFromRequest,
 } from "@/lib/security/rateLimit";
 import {
   normalizeUserSearchQuery,
@@ -34,22 +33,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
 
-    const db = getAdminDb();
-    const limit = await consumeRateLimit(
-      db,
-      SEARCH_RATE,
-      rateLimitSubjectFromRequest(req) || callerUid
-    );
-    if (!limit.allowed) {
-      return NextResponse.json(
-        { error: "rate_limited" },
-        {
-          status: 429,
-          headers: { "Retry-After": String(limit.retryAfterSec) },
-        }
-      );
-    }
-
     const url = new URL(req.url);
     const q = normalizeUserSearchQuery(url.searchParams.get("q") ?? "");
     if (q.length < 2) {
@@ -60,6 +43,22 @@ export async function GET(req: Request) {
     }
     if (q.length > 40) {
       return NextResponse.json({ error: "query_too_long" }, { status: 400 });
+    }
+
+    const db = getAdminDb();
+    const limit = await consumeRateLimit(
+      db,
+      SEARCH_RATE,
+      "uid:" + encodeURIComponent(callerUid)
+    );
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "rate_limited" },
+        {
+          status: 429,
+          headers: { "Cache-Control": "no-store", "Retry-After": String(limit.retryAfterSec) },
+        }
+      );
     }
 
     const [byHandle, byName] = await Promise.all([
