@@ -9,6 +9,22 @@ on:
       - ".github/workflows/native-typecheck.yml"
       - "app/api/admin/**"
       - "app/api/internal/**"
+      - "app/api/posts_v2/**"
+      - "app/api/games/**"
+      - "app/api/users/search/**"
+      - "app/api/communities/create/**"
+      - "tests/admin-session.test.cjs"
+      - "tests/request-limits.test.cjs"
+      - "tests/firestore-cost.test.cjs"
+      - "tests/game-api-cache.test.cjs"
+      - "functions/src/**"
+      - "functions/test/**"
+      - "functions/package*.json"
+      - "tests/prediction-*.test.cjs"
+      - "tests/billing-units.test.cjs"
+      - "tests/schedule-performance.test.cjs"
+      - "app/api/stripe/**"
+      - "app/api/iap/**"
       - "tsconfig.json"
       - "apps/native/**"
       - "packages/**"
@@ -23,6 +39,22 @@ on:
       - ".github/workflows/native-typecheck.yml"
       - "app/api/admin/**"
       - "app/api/internal/**"
+      - "app/api/posts_v2/**"
+      - "app/api/games/**"
+      - "app/api/users/search/**"
+      - "app/api/communities/create/**"
+      - "tests/admin-session.test.cjs"
+      - "tests/request-limits.test.cjs"
+      - "tests/firestore-cost.test.cjs"
+      - "tests/game-api-cache.test.cjs"
+      - "functions/src/**"
+      - "functions/test/**"
+      - "functions/package*.json"
+      - "tests/prediction-*.test.cjs"
+      - "tests/billing-units.test.cjs"
+      - "tests/schedule-performance.test.cjs"
+      - "app/api/stripe/**"
+      - "app/api/iap/**"
       - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
@@ -45,6 +77,25 @@ jobs:
 
       - name: Admin and job authentication (offline)
         run: node --require tsx/cjs --test lib/admin/auth.test.cjs
+
+      - name: Admin sessions, request limits and data access (offline)
+        run: |
+          node --require tsx/cjs --test tests/admin-session.test.cjs tests/request-limits.test.cjs
+          node --require tsx/cjs --test tests/firestore-cost.test.cjs tests/game-api-cache.test.cjs
+
+      - name: Prediction API and scoring (offline)
+        run: node --require tsx/cjs --test tests/prediction-*.test.cjs
+
+      - name: Prediction ranking and settlement (offline)
+        run: |
+          npm --prefix functions ci
+          node --require tsx/cjs --test functions/test/prediction-ranking.test.cjs
+
+      - name: Pro billing and Unit redemption (offline)
+        run: node --require tsx/cjs --test tests/billing-units.test.cjs
+
+      - name: Native schedule cache (offline)
+        run: node --require tsx/cjs --test tests/schedule-performance.test.cjs
 
       - run: npm run native:install
 

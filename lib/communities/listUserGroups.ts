@@ -86,7 +86,9 @@ export async function listUserGroups(
     .collection("groups")
     .where("ownerUid", "==", uid)
     .get();
+  const groupById = new Map<string, DocumentSnapshot>();
   for (const g of ownedSnap.docs) {
+    groupById.set(g.id, g);
     if (!entries.has(g.id)) {
       entries.set(g.id, { mirror: null });
     }
@@ -94,10 +96,10 @@ export async function listUserGroups(
 
   if (entries.size === 0) return [];
 
-  const groupIds = [...entries.keys()];
+  // ownerUid 検索で取得済みのグループは再取得しない。
+  const groupIds = [...entries.keys()].filter((id) => !groupById.has(id));
   const refs = groupIds.map((id) => db.doc(`groups/${id}`));
   const snaps = await getAllInChunks(db, refs);
-  const groupById = new Map<string, DocumentSnapshot>();
   for (const snap of snaps) {
     if (snap.exists) groupById.set(snap.id, snap);
   }

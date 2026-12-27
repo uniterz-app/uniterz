@@ -1,3 +1,4 @@
+import { limitAdminWrite } from "@/lib/admin/limitAdminWrite";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdminUid } from "@/lib/admin/requireAdminUid";
 import { setGroupBattlePhase } from "@/lib/groupBattles/server/setPhase";
@@ -23,6 +24,8 @@ const PHASES: GroupBattlePhase[] = [
 export async function POST(req: Request, ctx: Ctx) {
   try {
     const actorUid = await requireAdminUid(req);
+    const limited = await limitAdminWrite(actorUid, "battles");
+    if (limited) return limited;
     const { battleId } = await ctx.params;
     const body = await req.json().catch(() => ({}));
     const phase = String(body?.phase ?? "").trim() as GroupBattlePhase;

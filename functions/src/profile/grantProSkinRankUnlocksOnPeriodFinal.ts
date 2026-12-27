@@ -1,3 +1,4 @@
+import { userDataIsPro } from "../shared/userPlanActive";
 /**
  * 週/月 period_ranking_snapshots が確定したあとに順位マイルストーンを記録・解放。
  *
@@ -103,26 +104,7 @@ export function isNbaPeriodFinalForProSkinGrants(
 }
 
 export function isProUser(user: Record<string, unknown>): boolean {
-  if (user.plan !== "pro") return false;
-  const until = user.proUntil as
-    | { toMillis?: () => number; seconds?: number; _seconds?: number }
-    | Date
-    | number
-    | string
-    | null
-    | undefined;
-  if (until == null || until === "") return true;
-  let ms = 0;
-  if (until instanceof Date) ms = until.getTime();
-  else if (typeof until === "number") ms = until < 1e12 ? until * 1000 : until;
-  else if (typeof until === "string") {
-    const parsed = Date.parse(until);
-    ms = Number.isFinite(parsed) ? parsed : 0;
-  } else if (typeof until.toMillis === "function") ms = until.toMillis();
-  else if (typeof until.seconds === "number") ms = until.seconds * 1000;
-  else if (typeof until._seconds === "number") ms = until._seconds * 1000;
-  if (!Number.isFinite(ms) || ms <= 0) return true;
-  return ms > Date.now();
+  return userDataIsPro(user);
 }
 
 export async function incrementHolderCounts(

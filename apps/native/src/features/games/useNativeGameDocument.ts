@@ -3,7 +3,7 @@ import { fetchPublicGameDoc } from "../../../../../lib/games/fetchPublicGameDoc"
 import { getUniterzApiBaseUrl } from "./submitPredictionApi";
 import type { NativeGameRow } from "./useTodayGames";
 
-export function useNativeGameDocument(gameId: string | undefined) {
+export function useNativeGameDocument(gameId: string | undefined, includePeers = true) {
   const [game, setGame] = useState<NativeGameRow | null>(null);
   const [peerGames, setPeerGames] = useState<NativeGameRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ export function useNativeGameDocument(gameId: string | undefined) {
         const { exists, game: raw, peers } = await fetchPublicGameDoc({
           gameId,
           view: "slim",
-          includePeers: true,
+          includePeers,
           apiBaseUrl: getUniterzApiBaseUrl(),
         });
         if (cancelled) return;
@@ -52,7 +52,7 @@ export function useNativeGameDocument(gameId: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [gameId]);
+  }, [gameId, includePeers]);
 
   return { game, peerGames, loading, notFound };
 }

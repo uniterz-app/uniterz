@@ -178,17 +178,16 @@ export function aggregateGamePointsSummaryFromPostsSnap({
 
   for (const doc of postsSnap.docs) {
     const p = doc.data();
-    const settlement = computePostSettlement({
-      p,
-      game: {
-        ...game,
-      },
-      market,
-      hadUpsetGame,
-      streakResultMap,
-    });
-    scores.push(settlement.totalPoints);
-    settlementByPostId.set(doc.id, settlement);
+    // 再実行時に現在の連勝数で過去の確定点を上書きしない。
+    let points: number;
+    if (p.settledAt && Number.isFinite(p.stats?.pointsV3)) {
+      points = p.stats.pointsV3;
+    } else {
+      const settlement = computePostSettlement({ p, game, market, hadUpsetGame, streakResultMap });
+      settlementByPostId.set(doc.id, settlement);
+      points = settlement.totalPoints;
+    }
+    scores.push(points);
     const author = authorMetaFromPost(p);
     scoredRows.push({
       rank: 0,
@@ -198,7 +197,7 @@ export function aggregateGamePointsSummaryFromPostsSnap({
       displayName: author.displayName,
       photoURL: author.photoURL,
       isPro: author.isPro,
-      points: settlement.totalPoints,
+      points,
     });
   }
 

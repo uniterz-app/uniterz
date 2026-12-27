@@ -16,6 +16,7 @@ const CACHE_TTL_MS = 3 * 60 * 1000;
 
 type CacheEntry = {
   at: number;
+  pending: Map<string, Promise<void>>;
   byGameId: ScheduleMyPostsMap;
   /** 直近で「無い」と確認した gameId（空振り再クエリ防止） */
   absent: Set<string>;
@@ -37,6 +38,7 @@ function ensure(uid: string): CacheEntry {
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit;
   const fresh: CacheEntry = {
     at: Date.now(),
+    pending: new Map(),
     byGameId: {},
     absent: new Set(),
     unverified: new Set(),
@@ -138,10 +140,12 @@ export function mergeScheduleMyPostsCache(
   const entry = ensure(uid);
   entry.at = Date.now();
   for (const [gid, row] of Object.entries(found)) {
+    entry.pending.delete(gid);
     entry.byGameId[gid] = row;
     entry.absent.delete(gid);
   }
   for (const gid of fetchedGameIds) {
+    entry.pending.delete(gid);
     entry.unverified.delete(gid);
     entry.hydratedAbsent.delete(gid);
     if (!found[gid]) {
@@ -157,6 +161,7 @@ export function mergeScheduleMyPostsCache(
 export function removeScheduleMyPostFromCache(uid: string, gameId: string) {
   const entry = cache.get(uid);
   if (!entry) return;
+  entry.pending.delete(gameId);
   delete entry.byGameId[gameId];
   entry.unverified.delete(gameId);
   entry.absent.add(gameId);
@@ -172,10 +177,14 @@ export function clearScheduleMyPostsAbsent(
   const entry = cache.get(uid);
   if (!entry) return;
   if (!gameIds || gameIds.length === 0) {
+    entry.pending.clear();
     entry.absent.clear();
     return;
   }
-  for (const id of gameIds) entry.absent.delete(id);
+  for (const id of gameIds) {
+    entry.pending.delete(id);
+    entry.absent.delete(id);
+  }
 }
 
 export function invalidateScheduleMyPostsCache(uid?: string) {
@@ -184,4 +193,51 @@ export function invalidateScheduleMyPostsCache(uid?: string) {
     return;
   }
   cache.clear();
+}
+
+/** 保存直後の対象だけを再確認。古い通信で新しい予想を上書きしない。 */
+export function recheckScheduleMyPosts(uid: string, ids: readonly string[]) {
+  const entry = cache.get(uid);
+  if (!entry) return;
+  for (const id of ids) {
+    entry.pending.delete(id);
+    entry.absent.delete(id);
+    entry.unverified.add(id);
+  }
+}
+
+/** 同じ利用者・試合の取得を共有。書き込みや削除より遅れて返った結果は捨てる。 */
+export async function loadScheduleMyPosts(
+  uid: string,
+  ids: readonly string[],
+  fetchPosts: (ids: string[]) => Promise<ScheduleMyPostsMap>
+): Promise<boolean> {
+  const entry = ensure(uid);
+  const waiting = new Set<Promise<void>>();
+  const fresh: string[] = [];
+  for (const id of missingScheduleMyPostGameIds(uid, [...new Set(ids)])) {
+    const pending = entry.pending.get(id);
+    if (pending) waiting.add(pending);
+    else fresh.push(id);
+  }
+  for (let i = 0; i < fresh.length; i += 30) {
+    const batch = fresh.slice(i, i + 30);
+    const request = Promise.resolve().then(() => fetchPosts(batch)).then(found => {
+      if (cache.get(uid) !== entry) return;
+      const valid = batch.filter(id => entry.pending.get(id) === request);
+      if (!valid.length) return;
+      const rows: ScheduleMyPostsMap = {};
+      for (const id of valid) if (found[id]) rows[id] = found[id];
+      mergeScheduleMyPostsCache(uid, valid, rows);
+    }).finally(() => {
+      for (const id of batch) {
+        if (entry.pending.get(id) === request) entry.pending.delete(id);
+      }
+    });
+    for (const id of batch) entry.pending.set(id, request);
+    waiting.add(request);
+  }
+  if (!waiting.size) return false;
+  const results = await Promise.allSettled([...waiting]);
+  return results.some(result => result.status === "fulfilled");
 }

@@ -1,6 +1,8 @@
 /**
  * 公開 `/api/games/doc` / `/api/games/docs`。Firestore クライアントの games 全項目 get を使わない。
  */
+import { gameDocFreshness } from "./gameDocFreshness";
+import { sharePublicRequest, withPublicTimeout } from "./sharedPublicRequest";
 import { reviveGameDoc, reviveGameDocs } from "@/lib/games/gameDocJson";
 
 export type PublicGameDocView = "slim" | "full";
@@ -13,14 +15,6 @@ type DocCacheEntry = {
   peers: Record<string, unknown>[];
 };
 
-const DOC_TTL_MS = 3 * 60 * 1000;
-/** 終了試合の full は全員同じ集計。ライブ ingest がタグを捨てるまで端末に残す */
-const DOC_SETTLED_TTL_MS = 24 * 60 * 60 * 1000;
-
-function docIsLive(game: Record<string, unknown> | null): boolean {
-  const status = String(game?.status ?? "").toLowerCase();
-  return status.includes("progress") || status === "live";
-}
 const docCache = new Map<string, DocCacheEntry>();
 const docInflight = new Map<string, Promise<DocCacheEntry>>();
 
@@ -43,10 +37,7 @@ function cacheKey(
 }
 
 function asEntry(hit: DocCacheEntry, wantFull: boolean): DocCacheEntry | null {
-  const ttl =
-    hit.view === "full" && hit.exists && !docIsLive(hit.game)
-      ? DOC_SETTLED_TTL_MS
-      : DOC_TTL_MS;
+  const ttl = gameDocFreshness(hit.game, hit.view === "full") * 1000;
   if (Date.now() - hit.at >= ttl) return null;
   if (wantFull && hit.view !== "full") return null;
   return hit;
@@ -55,11 +46,12 @@ function asEntry(hit: DocCacheEntry, wantFull: boolean): DocCacheEntry | null {
 export function primePublicGameDocCache(
   gameId: string,
   data: Record<string, unknown> | null,
-  exists: boolean = data != null
+  exists: boolean = data != null,
+  apiBaseUrl?: string | null
 ): void {
   const id = gameId.trim();
   if (!id) return;
-  docCache.set(cacheKey(id, "slim", false), {
+  docCache.set(cacheKey(id, "slim", false, apiBaseUrl), {
     at: Date.now(),
     view: "slim",
     exists,
@@ -96,11 +88,11 @@ export async function fetchPublicGameDoc(opts: {
     return { exists: next.exists, game: next.game, peers: next.peers };
   }
 
-  const promise = (async (): Promise<DocCacheEntry> => {
+  const promise = withPublicTimeout(async (signal): Promise<DocCacheEntry> => {
     const qs = new URLSearchParams({ id: gameId, view });
     if (!includePeers) qs.set("peers", "0");
     const url = `${apiRoot(opts.apiBaseUrl)}/api/games/doc?${qs.toString()}`;
-    const res = await fetch(url, { method: "GET" });
+    const res = await fetch(url, { method: "GET", signal });
     if (res.status === 404) {
       return {
         at: Date.now(),
@@ -134,15 +126,17 @@ export async function fetchPublicGameDoc(opts: {
       game,
       peers,
     };
-  })().finally(() => {
+  }).finally(() => {
     docInflight.delete(key);
   });
 
   docInflight.set(key, promise);
   const entry = await promise;
-  docCache.set(key, entry);
+  if (entry.exists) docCache.set(key, entry);
   return { exists: entry.exists, game: entry.game, peers: entry.peers };
 }
+
+const batchRequests = new Map<string, Promise<Record<string, Record<string, unknown>>>>();
 
 export async function fetchPublicGameDocs(opts: {
   gameIds: readonly string[];
@@ -150,7 +144,7 @@ export async function fetchPublicGameDocs(opts: {
 }): Promise<Record<string, Record<string, unknown>>> {
   const ids = [...new Set(opts.gameIds.map((id) => id.trim()).filter(Boolean))];
   if (ids.length === 0) return {};
-  const out: Record<string, Record<string, unknown>> = {};
+  const out: Record<string, Record<string, unknown>> = Object.create(null);
   const need: string[] = [];
   for (const id of ids) {
     const hit = docCache.get(cacheKey(id, "slim", false, opts.apiBaseUrl));
@@ -163,30 +157,41 @@ export async function fetchPublicGameDocs(opts: {
     need.push(id);
   }
   const CHUNK = 30;
-  for (let i = 0; i < need.length; i += CHUNK) {
-    const chunk = need.slice(i, i + CHUNK);
+  // 同じID集合は同一URLにし、同時通信数は2本までに抑える。
+  need.sort();
+  async function loadChunk(chunk: string[]) {
     const qs = new URLSearchParams({ ids: chunk.join(",") });
     const url = `${apiRoot(opts.apiBaseUrl)}/api/games/docs?${qs.toString()}`;
     try {
-      const res = await fetch(url, { method: "GET" });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        games?: Record<string, Record<string, unknown>>;
-      };
-      const games = res.ok && json.ok ? json.games ?? {} : {};
-      const found = new Set<string>();
-      for (const [id, row] of Object.entries(games)) {
-        const revived = reviveGameDoc(row);
-        found.add(id);
-        out[id] = revived;
-        primePublicGameDocCache(id, revived, true);
-      }
-      for (const id of chunk) {
-        if (!found.has(id)) primePublicGameDocCache(id, null, false);
-      }
+      const games = await sharePublicRequest(batchRequests, url, () =>
+        withPublicTimeout(async signal => {
+          const res = await fetch(url, { method: "GET", signal });
+          if (!res.ok) return {};
+          const json = await res.json();
+          if (!json?.ok || !json.games || typeof json.games !== "object" || Array.isArray(json.games)) return {};
+          const rows: Record<string, Record<string, unknown>> = Object.create(null);
+          for (const id of chunk) {
+            if (!Object.prototype.hasOwnProperty.call(json.games, id)) {
+              primePublicGameDocCache(id, null, false, opts.apiBaseUrl);
+              continue;
+            }
+            const row = json.games[id];
+            if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+            rows[id] = reviveGameDoc(row);
+            primePublicGameDocCache(id, rows[id], true, opts.apiBaseUrl);
+          }
+          return rows;
+        })
+      );
+      Object.assign(out, games);
     } catch {
-      /* 呼び出し側が空扱いにする */
+      // 一時的な失敗はキャッシュせず、他の組の結果を残す。
     }
+  }
+  for (let i = 0; i < need.length; i += CHUNK * 2) {
+    const first = loadChunk(need.slice(i, i + CHUNK));
+    const second = need.slice(i + CHUNK, i + CHUNK * 2);
+    await Promise.all([first, second.length ? loadChunk(second) : undefined]);
   }
   return out;
 }

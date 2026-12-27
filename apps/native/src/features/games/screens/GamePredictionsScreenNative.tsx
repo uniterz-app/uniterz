@@ -41,7 +41,7 @@ export default function GamePredictionsScreenNative() {
   const { language: appLanguage } = useNativeLanguage();
   const language = toNativeGamesLanguage(appLanguage);
   const t = getGamesTexts(language);
-  const { game, loading, notFound } = useNativeGameDocument(gameId);
+  const { game, loading, notFound } = useNativeGameDocument(gameId, false);
   const [hasMyPost, setHasMyPost] = useState<boolean | null>(null);
 
   useEffect(() => {

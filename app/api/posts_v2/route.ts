@@ -1,21 +1,14 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { getAdminDb, getAdminAuth } from "@/lib/firebaseAdmin";
+import { predictionErrorResponse, requirePredictionUid } from "@/lib/predict/predictionApi";
+import { getAdminDb } from "@/lib/firebaseAdmin";
 import { consumeUidActionRateLimit } from "@/lib/security/consumeUidRateLimit";
 import {
   createPredictionPostV2,
   loadPredictionAuthorContext,
 } from "@/lib/predict/createPredictionPostV2";
 import { sanitizePredictionBody } from "@/lib/predict/batchPredict";
-
-async function requireUid(req: Request): Promise<string> {
-  const authz = req.headers.get("authorization") || req.headers.get("Authorization");
-  const token = authz?.startsWith("Bearer ") ? authz.slice(7) : null;
-  if (!token) throw new Error("unauthorized");
-  const decoded = await getAdminAuth().verifyIdToken(token);
-  return decoded.uid;
-}
 
 /* ========= POST /api/posts_v2 ========= */
 export async function POST(req: Request) {
@@ -30,27 +23,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
     }
 
-    let uid: string;
-    try {
-      uid = await requireUid(req);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "";
-      if (msg === "unauthorized") {
-        return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-      }
-      console.error("[POST /api/posts_v2] auth", e);
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "auth_config",
-          message:
-            process.env.NODE_ENV === "development"
-              ? msg
-              : "サーバー設定を確認してください（Firebase Admin）",
-        },
-        { status: 500 }
-      );
-    }
+    const uid = await requirePredictionUid(req);
 
     const adminDb = getAdminDb();
     const rate = await consumeUidActionRateLimit(adminDb, uid, "posts_v2", 120);
@@ -60,6 +33,7 @@ export async function POST(req: Request) {
 
     const author = await loadPredictionAuthorContext(adminDb, uid);
     const created = await createPredictionPostV2({
+      operation: "create",
       adminDb,
       uid,
       author,
@@ -79,18 +53,7 @@ export async function POST(req: Request) {
       );
     }
     return NextResponse.json({ ok: true, id: created.id }, { status: 201 });
-  } catch (e: unknown) {
-    console.error("[POST /api/posts_v2] fatal", e);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "server_error",
-        message:
-          process.env.NODE_ENV === "development"
-            ? String(e instanceof Error ? e.message : e)
-            : undefined,
-      },
-      { status: 500 }
-    );
+  } catch (error) {
+    return predictionErrorResponse("create", error);
   }
 }

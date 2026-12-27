@@ -1,6 +1,7 @@
 /**
  * 予想投稿 1 件の作成。`POST /api/posts_v2` と一括提出が共有する。
  */
+import { logPredictionFailure } from "./predictionApi";
 import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { resultLeagueFlagPatchForPost } from "@/lib/result/userResultLeagueFlags";
@@ -116,7 +117,8 @@ export async function loadPredictionAuthorContext(
   return ctx;
 }
 
-export async function createPredictionPostV2(input: {
+type CreatePredictionInput = {
+  operation: "create" | "batch";
   adminDb: Firestore;
   uid: string;
   author: PredictionAuthorContext;
@@ -125,15 +127,12 @@ export async function createPredictionPostV2(input: {
   rawPrediction: unknown;
   /** 一括の2件目以降は紹介精算を繰り返さない */
   touchReferral: boolean;
-}): Promise<CreatePredictionPostResult> {
-  const adminDb = input.adminDb;
-  const uid = input.uid;
-  const gameSnap = await adminDb.collection("games").doc(input.gameId).get();
-  if (!gameSnap.exists) {
-    return { ok: false, status: 404, error: "game not found" };
-  }
+};
 
-  const g = gameSnap.data() as Record<string, unknown>;
+function preparePrediction(input: CreatePredictionInput, g: Record<string, unknown>):
+  | Extract<CreatePredictionPostResult, { ok: false }>
+  | { ok: true; league: League; data: FirebaseFirestore.DocumentData; prediction: PredictionPayloadV2 } {
+  const { uid, author } = input;
   const league: League = resolvePostLeagueFromGame(g, input.gameId);
   const isKnockout = isWcKnockoutGame({
     league,
@@ -215,19 +214,6 @@ export async function createPredictionPostV2(input: {
     ...(goalScorerPick ? { goalScorer: goalScorerPick } : {}),
   };
 
-  const dup = await adminDb
-    .collection("posts")
-    .where("authorUid", "==", uid)
-    .where("gameId", "==", input.gameId)
-    .where("schemaVersion", "==", 2)
-    .limit(1)
-    .get();
-  if (!dup.empty) {
-    return { ok: false, status: 409, error: "duplicate", existingId: dup.docs[0].id };
-  }
-
-  const postId = deterministicPostV2Id(uid, input.gameId);
-  const author = input.author;
   const data = {
     schemaVersion: 2,
     authorUid: uid,
@@ -264,28 +250,38 @@ export async function createPredictionPostV2(input: {
     updatedAt: FieldValue.serverTimestamp(),
   };
 
-  const ref = adminDb.collection("posts").doc(postId);
-  try {
-    await ref.create(data);
-  } catch (createErr: unknown) {
-    const code =
-      createErr && typeof createErr === "object" && "code" in createErr
-        ? Number((createErr as { code?: number }).code)
-        : null;
-    if (code === 6) {
-      return { ok: false, status: 409, error: "duplicate", existingId: postId };
-    }
-    console.error("[createPredictionPostV2]", createErr);
-    return { ok: false, status: 500, error: "write failed" };
-  }
+  return { ok: true, league, data, prediction };
+}
 
+export async function createPredictionPostV2(input: CreatePredictionInput): Promise<CreatePredictionPostResult> {
+  const { adminDb, uid, author } = input;
+  // 旧形式のIDも検索。並行投稿の重複は固定IDへの tx.create で防ぐ。
+  const dup = await adminDb
+    .collection("posts")
+    .where("authorUid", "==", uid)
+    .where("gameId", "==", input.gameId)
+    .where("schemaVersion", "==", 2)
+    .limit(1)
+    .get();
+  const postId = deterministicPostV2Id(uid, input.gameId);
+  const ref = adminDb.collection("posts").doc(postId);
+  const gameRef = adminDb.collection("games").doc(input.gameId);
+  const predictorsRef = adminDb.collection(GAME_PREDICTORS_COLLECTION).doc(input.gameId);
+  let outcome;
   try {
-    const gameRef = adminDb.doc(`games/${input.gameId}`);
-    const predictorsRef = adminDb.collection(GAME_PREDICTORS_COLLECTION).doc(input.gameId);
-    const side = parseMarketSide(prediction.winner);
-    await adminDb.runTransaction(async (tx) => {
+    outcome = await adminDb.runTransaction(async (tx) => {
       const fresh = await tx.get(gameRef);
-      const gameData = (fresh.data() ?? {}) as Record<string, unknown>;
+      if (!fresh.exists) return { ok: false as const, status: 404, error: "game not found" };
+      const gameData = fresh.data()!;
+      // 競合リトライのたびに試合開始・選手候補も再判定する。
+      const prepared = preparePrediction(input, gameData);
+      if (!prepared.ok) return prepared;
+      if (!dup.empty) {
+        return { ok: false as const, status: 409, error: "duplicate", existingId: dup.docs[0].id };
+      }
+      const { prediction, data } = prepared;
+      const side = parseMarketSide(prediction.winner);
+      tx.create(ref, data);
       const patch = side
         ? applyLiveMarketDelta(readLiveMarketCounts(gameData), side, 1)
         : null;
@@ -310,11 +306,25 @@ export async function createPredictionPostV2(input: {
         },
         { merge: true }
       );
+      return { ok: true as const, league: prepared.league };
     });
-  } catch (predErr) {
-    console.error("[createPredictionPostV2] predictorUids", predErr);
+  } catch (createErr: unknown) {
+    const code =
+      createErr && typeof createErr === "object" && "code" in createErr
+        ? Number((createErr as { code?: number }).code)
+        : null;
+    if (code === 6) {
+      return { ok: false, status: 409, error: "duplicate", existingId: postId };
+    }
+    logPredictionFailure(input.operation, "write", createErr);
+    return { ok: false, status: 500, error: "write failed" };
   }
 
+  if (!outcome.ok) {
+    if (outcome.status === 500) logPredictionFailure(input.operation, "kickoff");
+    return outcome;
+  }
+  const { league } = outcome;
   const leagueFlagPatch = resultLeagueFlagPatchForPost(league);
   const flagsAlreadySet =
     leagueFlagPatch != null &&
@@ -327,7 +337,7 @@ export async function createPredictionPostV2(input: {
         Object.assign(author.userFlags, leagueFlagPatch);
       }
     } catch (flagErr) {
-      console.error("[createPredictionPostV2] user league flags", flagErr);
+      logPredictionFailure(input.operation, "league_flags", flagErr);
     }
   }
 
@@ -335,21 +345,21 @@ export async function createPredictionPostV2(input: {
     try {
       const touch = await touchReferralPredictDay(adminDb, uid);
       if (!touch.ok) {
-        console.error("[createPredictionPostV2] referral day", touch.error);
+        logPredictionFailure(input.operation, "referral_day", touch.error);
       } else if (touch.needsSettle) {
         try {
           const settled = await settleReferralRelationWithRetries(adminDb, uid, 3);
           if (!settled.ok) {
-            console.error("[createPredictionPostV2] referral settle", settled.error);
+            logPredictionFailure(input.operation, "referral_settle", settled.error);
           } else {
             author.referralSettled = true;
           }
         } catch (settleErr) {
-          console.error("[createPredictionPostV2] referral settle", settleErr);
+          logPredictionFailure(input.operation, "referral_settle", settleErr);
         }
       }
     } catch (referralErr) {
-      console.error("[createPredictionPostV2] referral day", referralErr);
+      logPredictionFailure(input.operation, "referral_day", referralErr);
     }
   }
 

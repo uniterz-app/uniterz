@@ -1,3 +1,4 @@
+import { limitAdminWrite } from "@/lib/admin/limitAdminWrite";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
@@ -53,6 +54,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const actorUid = checkJobSecret(req) ? undefined : await requireAdminUid(req);
+    const limited = actorUid === undefined ? null : await limitAdminWrite(actorUid, "ledger");
+    if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as {
       seasonKey?: string;
       asOfJst?: string;

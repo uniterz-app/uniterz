@@ -152,9 +152,11 @@ function isRegionBlockedForRequest(
 async function sumSeasonUnitsUsed(
   db: Firestore,
   uid: string,
-  seasonKey: string
+  seasonKey: string,
+  tx?: Transaction
 ): Promise<number> {
-  const snap = await db.collection(COLLECTION).where("uid", "==", uid).get();
+  const query = db.collection(COLLECTION).where("uid", "==", uid);
+  const snap = tx ? await tx.get(query) : await query.get();
   let sum = 0;
   for (const doc of snap.docs) {
     const data = doc.data() as Record<string, unknown>;
@@ -262,7 +264,8 @@ async function reserveUnitsInTx(
   amount: number,
   redemptionId: string
 ): Promise<void> {
-  if (!isRedemptionUnitsLive() || amount <= 0) return;
+  if (!isRedemptionUnitsLive()) return;
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid_reserved");
   const userRef = db.collection("users").doc(uid);
   const userSnap = await tx.get(userRef);
   const balanceRaw = userSnap.data()?.unitBalance;
@@ -275,6 +278,9 @@ async function reserveUnitsInTx(
     typeof reservedField === "number" && Number.isFinite(reservedField)
       ? Math.floor(reservedField)
       : 0;
+  if (alreadyReserved < 0) {
+    throw new Error("invalid_reserved");
+  }
   const available = balance - alreadyReserved;
   if (available < amount) {
     throw new Error("insufficient_units");
@@ -297,7 +303,8 @@ async function releaseReservedInTx(
   uid: string,
   amount: number
 ): Promise<void> {
-  if (!isRedemptionUnitsLive() || amount <= 0) return;
+  if (!isRedemptionUnitsLive()) return;
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid_reserved");
   const userRef = db.collection("users").doc(uid);
   const userSnap = await tx.get(userRef);
   const reservedField = userSnap.data()?.unitReserved;
@@ -325,13 +332,20 @@ async function consumeUnitsInTx(
   amount: number,
   redemptionId: string
 ): Promise<void> {
-  if (!isRedemptionUnitsLive() || amount <= 0) return;
+  if (!isRedemptionUnitsLive()) return;
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid_reserved");
   const userRef = db.collection("users").doc(uid);
   const ledgerRef = db
     .collection("unit_ledger")
     .doc(`redemption:${redemptionId}:consume`);
   const ledgerSnap = await tx.get(ledgerRef);
-  if (ledgerSnap.exists) return;
+  if (ledgerSnap.exists) {
+    const entry = ledgerSnap.data();
+    if (entry?.uid !== uid || entry?.amount !== -amount || entry?.redemptionId !== redemptionId) {
+      throw new Error("invalid_reserved");
+    }
+    return;
+  }
 
   const userSnap = await tx.get(userRef);
   const balanceRaw = userSnap.data()?.unitBalance;
@@ -339,7 +353,9 @@ async function consumeUnitsInTx(
     typeof balanceRaw === "number" && Number.isFinite(balanceRaw)
       ? Math.floor(balanceRaw)
       : 0;
-  if (balance < amount) {
+  const reserved = userSnap.data()?.unitReserved;
+  if (!Number.isSafeInteger(reserved) || reserved < amount) throw new Error("invalid_reserved");
+  if (balance < reserved) {
     throw new Error("insufficient_units");
   }
 
@@ -377,10 +393,7 @@ export async function createRedemptionRequest(
   const kind = normalizeRedemptionProductKind(input.productKind)!;
   const catalog = redemptionCatalogItem(kind)!;
   const seasonKey = currentSeasonKey();
-  const seasonUsed = await sumSeasonUnitsUsed(db, uid, seasonKey);
-  if (seasonUsed + catalog.unitsRequired > REDEMPTION_SEASON_CAP_UNITS) {
-    return { ok: false, error: "season_cap_exceeded" };
-  }
+
 
   const asDraft = opts?.asDraft === true;
   const status: RedemptionRequestStatus = asDraft ? "draft" : "pending";
@@ -392,6 +405,10 @@ export async function createRedemptionRequest(
 
   try {
     await db.runTransaction(async (tx) => {
+      const used = await sumSeasonUnitsUsed(db, uid, seasonKey, tx);
+      if (used + catalog.unitsRequired > REDEMPTION_SEASON_CAP_UNITS) {
+        throw new Error("season_cap_exceeded");
+      }
       if (!asDraft && isRedemptionUnitsLive()) {
         await reserveUnitsInTx(tx, db, uid, catalog.unitsRequired, ref.id);
       }
@@ -427,8 +444,8 @@ export async function createRedemptionRequest(
       });
     });
   } catch (e) {
-    if (e instanceof Error && e.message === "insufficient_units") {
-      return { ok: false, error: "insufficient_units" };
+    if (e instanceof Error && ["insufficient_units", "season_cap_exceeded"].includes(e.message)) {
+      return { ok: false, error: e.message };
     }
     throw e;
   }
@@ -462,7 +479,8 @@ export async function submitDraftRedemption(
       if (!existing || existing.uid !== uid) throw new Error("not_found");
       if (existing.status !== "draft") throw new Error("not_draft");
 
-      const seasonUsed = await sumSeasonUnitsUsed(db, uid, existing.seasonKey);
+      const seasonKey = currentSeasonKey();
+      const seasonUsed = await sumSeasonUnitsUsed(db, uid, seasonKey, tx);
       if (seasonUsed + existing.unitsRequired > REDEMPTION_SEASON_CAP_UNITS) {
         throw new Error("season_cap_exceeded");
       }
@@ -478,6 +496,7 @@ export async function submitDraftRedemption(
         ref,
         {
           status: "pending",
+          seasonKey,
           unitsReserved: isRedemptionUnitsLive(),
           updatedAtMs: ts,
           timeline,
@@ -582,10 +601,19 @@ export async function adminUpdateRedemption(
     }
 
     const ts = nowMs();
-    const willConsume =
-      nextStatus === "ordered" &&
-      !existing.unitsConsumed &&
-      (existing.unitsReserved || isRedemptionUnitsLive());
+    const submitting = existing.status === "draft" && nextStatus === "pending";
+    const live = isRedemptionUnitsLive();
+    if (!Number.isSafeInteger(existing.unitsRequired) || existing.unitsRequired <= 0) return "invalid_units";
+    const seasonKey = submitting ? currentSeasonKey() : existing.seasonKey;
+    if (submitting) {
+      if (existing.unitsReserved || existing.unitsConsumed) return "invalid_reserved";
+      if (isRegionBlockedForRequest(existing, null)) return REDEMPTION_REGION_UNAVAILABLE_ERROR;
+      const used = await sumSeasonUnitsUsed(db, existing.uid, seasonKey, tx);
+      if (used + existing.unitsRequired > REDEMPTION_SEASON_CAP_UNITS) return "season_cap_exceeded";
+      if (live) await reserveUnitsInTx(tx, db, existing.uid, existing.unitsRequired, id);
+    }
+    const willConsume = nextStatus === "ordered" && !existing.unitsConsumed && live;
+    if (willConsume && !existing.unitsReserved) return "invalid_reserved";
     const willRelease =
       (nextStatus === "rejected" || nextStatus === "cancelled") &&
       existing.unitsReserved &&
@@ -634,11 +662,8 @@ export async function adminUpdateRedemption(
             : existing.orderReference,
         adminNote:
           patch.adminNote !== undefined ? patch.adminNote : existing.adminNote,
-        unitsReserved: willRelease
-          ? false
-          : willConsume
-            ? false
-            : existing.unitsReserved,
+        seasonKey,
+        unitsReserved: !willRelease && !willConsume && (existing.unitsReserved || (submitting && live)),
         unitsConsumed: willConsume ? true : existing.unitsConsumed,
         updatedAtMs: ts,
         timeline,
@@ -652,6 +677,9 @@ export async function adminUpdateRedemption(
       action: "redemption.update", from: existing.status, to: nextStatus, fields,
     });
     return null;
+  }).catch((err: unknown) => {
+    if (err instanceof Error && ["invalid_reserved", "insufficient_units"].includes(err.message)) return err.message;
+    throw err;
   });
   if (error) return { ok: false, error };
 

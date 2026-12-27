@@ -22,6 +22,8 @@ export type RateLimitRule = {
   limit: number;
   /** ウィンドウ幅（ミリ秒） */
   windowMs: number;
+  /** 管理操作ではカウンタ障害時に更新を保留する。 */
+  rejectOnFailure?: boolean;
 };
 
 export type RateLimitVerdict =
@@ -67,8 +69,19 @@ export async function consumeRateLimit(
   rule: RateLimitRule,
   subject: string
 ): Promise<RateLimitVerdict> {
+  return (await reserveRateLimit(db, rule, subject, 1)).verdict;
+}
+
+/** 一括処理では残り枠までを一度に確保し、先頭から granted 件を処理する。 */
+export async function reserveRateLimit(
+  db: Firestore,
+  rule: RateLimitRule,
+  subject: string,
+  requested: number
+): Promise<{ granted: number; verdict: RateLimitVerdict }> {
+  if (!Number.isSafeInteger(requested) || requested < 1) throw new RangeError("invalid requested count");
   const key = String(subject ?? "").trim();
-  if (!key) return { allowed: true, remaining: rule.limit };
+  if (!key) return { granted: requested, verdict: { allowed: true, remaining: rule.limit } };
 
   const now = Date.now();
   const windowStart = Math.floor(now / rule.windowMs) * rule.windowMs;
@@ -78,32 +91,37 @@ export async function consumeRateLimit(
     .doc(`${rule.scope}__${key}__${windowStart}`);
 
   try {
-    return await db.runTransaction<RateLimitVerdict>(async (tx) => {
+    return await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const count = Number(snap.data()?.count ?? 0);
       if (count >= rule.limit) {
         return {
-          allowed: false,
-          retryAfterSec: Math.max(1, Math.ceil((windowEnd - now) / 1000)),
+          granted: 0,
+          verdict: {
+            allowed: false as const,
+            retryAfterSec: Math.max(1, Math.ceil((windowEnd - now) / 1000)),
+          },
         };
       }
+      const granted = Math.min(requested, rule.limit - count);
       tx.set(
         ref,
         {
           scope: rule.scope,
           subject: key,
-          count: count + 1,
+          count: count + granted,
           windowStart: Timestamp.fromMillis(windowStart),
           // ウィンドウを跨いだ調査ができる程度に残す
           expiresAt: Timestamp.fromMillis(windowEnd + rule.windowMs),
         },
         { merge: true }
       );
-      return { allowed: true, remaining: rule.limit - count - 1 };
+      return { granted, verdict: { allowed: true as const, remaining: rule.limit - count - granted } };
     });
   } catch (err) {
+    if (rule.rejectOnFailure) throw err;
     console.warn(`[rateLimit] ${rule.scope} check failed (fail-open)`, err);
-    return { allowed: true, remaining: rule.limit };
+    return { granted: requested, verdict: { allowed: true, remaining: rule.limit } };
   }
 }
 

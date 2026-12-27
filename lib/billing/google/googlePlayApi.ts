@@ -20,6 +20,7 @@ export type GoogleSubscriptionState =
 
 /** purchases.subscriptionsv2.get の必要分 */
 export type GoogleSubscriptionPurchaseV2 = {
+  startTime?: string;
   subscriptionState?: GoogleSubscriptionState;
   linkedPurchaseToken?: string;
   testPurchase?: Record<string, never>;

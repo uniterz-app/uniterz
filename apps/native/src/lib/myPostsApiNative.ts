@@ -74,7 +74,9 @@ export async function fetchMyPostsForGameIdsNative(
     `/api/me/posts?view=mine&gameIds=${encodeURIComponent(gameIds.join(","))}`
   );
   const posts = json.posts;
-  if (!posts || typeof posts !== "object" || Array.isArray(posts)) return {};
+  if (!posts || typeof posts !== "object" || Array.isArray(posts)) {
+    throw new Error("invalid_schedule_posts");
+  }
   return posts as ScheduleMyPostsMap;
 }
 

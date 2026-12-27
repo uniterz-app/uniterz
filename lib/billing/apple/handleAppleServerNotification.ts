@@ -14,19 +14,8 @@ import {
   applyAppleTransactionEntitlement,
   applyAppleTransactionEntitlementByOriginalTxId,
 } from "@/lib/billing/apple/applyAppleTransactionEntitlement";
-import {
-  applyProEntitlement,
-  revokeProEntitlement,
-} from "@/lib/billing/applyProEntitlement";
-import {
-  proPlanTypeFromAppleProductId,
-  proUntilFromAppleTransaction,
-  trialEndAtFromAppleTransaction,
-} from "@/lib/billing/apple/proUntilFromAppleTransaction";
-import {
-  resolveUidByAppleOriginalTransactionId,
-  userBillingSecureRef,
-} from "@/lib/billing/userBillingSecure";
+import { revokeProEntitlement } from "@/lib/billing/applyProEntitlement";
+import { resolveUidByAppleOriginalTransactionId, patchCurrentBilling } from "@/lib/billing/userBillingSecure";
 
 async function decodeTxFromNotification(
   notification: ResponseBodyV2DecodedPayload
@@ -80,6 +69,7 @@ export async function handleAppleServerNotification(
       );
       if (!uid) return;
       await applyAppleTransactionEntitlement(db, uid, tx, {
+        notification: true,
         cancelAtPeriodEnd: false,
       });
       return;
@@ -92,28 +82,11 @@ export async function handleAppleServerNotification(
       );
       if (!uid) return;
       const autoRenew = await decodeRenewalAutoRenewStatus(notification);
-      if (autoRenew == null) {
-        const disabled =
-          subtype === Subtype.AUTO_RENEW_DISABLED ||
-          subtype === Subtype.VOLUNTARY;
-        const enabled = subtype === Subtype.AUTO_RENEW_ENABLED;
-        if (!disabled && !enabled) return;
-        await db.doc(`users/${uid}`).set(
-          {
-            cancelAtPeriodEnd: disabled,
-            updatedAt: new Date(),
-          },
-          { merge: true }
-        );
-        return;
-      }
-      await db.doc(`users/${uid}`).set(
-        {
-          cancelAtPeriodEnd: !autoRenew,
-          updatedAt: new Date(),
-        },
-        { merge: true }
-      );
+      const disabled = subtype === Subtype.AUTO_RENEW_DISABLED || subtype === Subtype.VOLUNTARY;
+      if (autoRenew == null && !disabled && subtype !== Subtype.AUTO_RENEW_ENABLED) return;
+      await patchCurrentBilling(db, uid, {
+        provider: "apple", id: originalTransactionId, maxPurchaseMs: tx?.purchaseDate,
+      }, { cancelAtPeriodEnd: autoRenew == null ? disabled : !autoRenew, updatedAt: new Date() });
       return;
     }
     case NotificationTypeV2.EXPIRED:
@@ -125,46 +98,27 @@ export async function handleAppleServerNotification(
         db,
         originalTransactionId
       );
-      if (!uid) return;
-      /** 解約後に Google / Stripe へ乗り換えた人の Pro を Apple の期限切れで外さない */
-      const secure = (await userBillingSecureRef(db, uid).get()).data() ?? {};
-      const provider = String(secure.billingProvider ?? "").trim();
-      if (provider && provider !== "apple") return;
-      const currentOid = String(secure.appleOriginalTransactionId ?? "").trim();
-      if (currentOid && currentOid !== originalTransactionId) return;
-      await revokeProEntitlement(db, uid);
+      if (!uid || !tx?.transactionId) return;
+      await revokeProEntitlement(db, uid, {
+        provider: "apple", id: originalTransactionId, transactionId: tx.transactionId,
+        maxPurchaseMs: tx.purchaseDate,
+      });
       return;
     }
     case NotificationTypeV2.DID_FAIL_TO_RENEW: {
-      if (subtype === Subtype.GRACE_PERIOD && tx && originalTransactionId) {
-        await applyAppleTransactionEntitlementByOriginalTxId(
-          db,
-          originalTransactionId,
-          tx
-        );
+      const signed = notification.data?.signedRenewalInfo;
+      if (subtype !== Subtype.GRACE_PERIOD || !tx || !originalTransactionId || !signed) return;
+      const { renewal } = await verifyAndDecodeAppleRenewalInfoJws(signed);
+      const graceUntil = renewal.gracePeriodExpiresDate;
+      if (graceUntil && graceUntil > Date.now()) {
+        await applyAppleTransactionEntitlementByOriginalTxId(db, originalTransactionId, tx, { graceUntil });
       }
       return;
     }
     case NotificationTypeV2.DID_CHANGE_RENEWAL_PREF: {
-      if (!tx || !originalTransactionId) return;
-      const uid = await resolveUidByAppleOriginalTransactionId(
-        db,
-        originalTransactionId
-      );
-      if (!uid) return;
-      const planType = proPlanTypeFromAppleProductId(tx.productId);
-      if (!planType) return;
-      const proUntil = proUntilFromAppleTransaction(tx, planType);
-      await applyProEntitlement(db, uid, {
-        planType,
-        proUntil,
-        trialEndAt: trialEndAtFromAppleTransaction(tx),
-        billing: {
-          billingProvider: "apple",
-          appleOriginalTransactionId: originalTransactionId,
-          nextPlanType: null,
-        },
-      });
+      if (tx && originalTransactionId) {
+        await applyAppleTransactionEntitlementByOriginalTxId(db, originalTransactionId, tx);
+      }
       return;
     }
     default:

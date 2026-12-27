@@ -17,7 +17,7 @@ async function getAllInChunks(
   for (let i = 0; i < refs.length; i += GET_ALL_CHUNK) {
     const chunk = refs.slice(i, i + GET_ALL_CHUNK);
     if (chunk.length === 0) continue;
-    const snaps = await db.getAll(...chunk);
+    const snaps = await db.getAll(...chunk, { fieldMask: ["photoURL"] });
     out.push(...snaps);
   }
   return out;
@@ -30,7 +30,7 @@ export async function fetchGroupMemberPreviews(
   ownerUid: string,
   limit = GROUP_MEMBER_PREVIEW_LIMIT
 ): Promise<GroupMemberPreview[]> {
-  const memSnap = await db.collection(`groups/${groupId}/members`).get();
+  const memSnap = await db.collection(`groups/${groupId}/members`).select("role", "joinedAt").get();
   if (memSnap.empty) return [];
 
   const sorted = [...memSnap.docs].sort((a, b) => {
