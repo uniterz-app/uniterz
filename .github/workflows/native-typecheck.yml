@@ -16,6 +16,10 @@ on:
       - "tests/admin-session.test.cjs"
       - "tests/request-limits.test.cjs"
       - "tests/firestore-cost.test.cjs"
+      - "tests/firestore-emulator.test.cjs"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "firebase.json"
       - "tests/game-api-cache.test.cjs"
       - "functions/src/**"
       - "functions/test/**"
@@ -46,6 +50,10 @@ on:
       - "tests/admin-session.test.cjs"
       - "tests/request-limits.test.cjs"
       - "tests/firestore-cost.test.cjs"
+      - "tests/firestore-emulator.test.cjs"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "firebase.json"
       - "tests/game-api-cache.test.cjs"
       - "functions/src/**"
       - "functions/test/**"
@@ -100,3 +108,24 @@ jobs:
       - run: npm run native:install
 
       - run: npm run native:typecheck
+
+  firestore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - name: Firestore rules and concurrent predictions (demo only)
+        run: |
+          npx --yes firebase-tools@15.37.0 emulators:exec --only firestore --project demo-uniterz-logs \
+            'test -n "$FIRESTORE_EMULATOR_HOST" && node --require tsx/cjs --test lib/admin/operationLog.emulator.test.cjs tests/firestore-emulator.test.cjs'
