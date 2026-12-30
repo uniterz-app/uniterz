@@ -65,8 +65,13 @@ async function fetchGameById(gameId: number): Promise<BdlGame | null> {
   }
 }
 
+/**
+ * `/stats` の `game` はチーム ID だけで略称が無い。`knownGames`（シーズンの試合一覧）を
+ * 渡すと、選手 × 試合ごとの `/games/{id}` を省ける。一覧に無い試合だけ個別に取る。
+ */
 async function enrichGames(
-  rows: BdlPlayerGameLogStatRow[]
+  rows: BdlPlayerGameLogStatRow[],
+  knownGames?: ReadonlyMap<number, BdlGame>
 ): Promise<Map<number, BdlGame>> {
   const out = new Map<number, BdlGame>();
   const need: number[] = [];
@@ -79,6 +84,11 @@ async function enrichGames(
       g.home_team_score != null && g.visitor_team_score != null;
     if (hasTeams && hasScores && (g.date || g.datetime)) {
       out.set(gid, g as BdlGame);
+      continue;
+    }
+    const known = knownGames?.get(gid);
+    if (known) {
+      out.set(gid, known);
     } else if (!out.has(gid)) {
       need.push(gid);
     }
@@ -166,13 +176,13 @@ export function mapBdlStatRowToPlayerGameLog(
 /** BDL stats 行をマップ（game 詳細は不足分のみ取得） */
 export async function mapBdlRowsToPlayerGameLogs(
   rows: BdlPlayerGameLogStatRow[],
-  opts: { limit?: number } = {}
+  opts: { limit?: number; knownGames?: ReadonlyMap<number, BdlGame> } = {}
 ): Promise<NbaPlayerGameLog[]> {
   const limit = opts.limit ?? GAME_LOG_LIMIT;
   const played = rows.filter((r) => parseBdlStatMinutes(r.min) > 0);
   played.sort((a, b) => gameSortKey(b.game) - gameSortKey(a.game));
   const slice = played.slice(0, limit);
-  const gamesById = await enrichGames(slice);
+  const gamesById = await enrichGames(slice, opts.knownGames);
 
   const out: NbaPlayerGameLog[] = [];
   for (const row of slice) {

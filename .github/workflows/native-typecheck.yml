@@ -16,6 +16,7 @@ on:
       - "tests/admin-session.test.cjs"
       - "tests/request-limits.test.cjs"
       - "tests/firestore-cost.test.cjs"
+      - "tests/nba-player-logs-requests.test.cjs"
       - "tests/firestore-emulator.test.cjs"
       - "firestore.rules"
       - "firestore.indexes.json"
@@ -50,6 +51,7 @@ on:
       - "tests/admin-session.test.cjs"
       - "tests/request-limits.test.cjs"
       - "tests/firestore-cost.test.cjs"
+      - "tests/nba-player-logs-requests.test.cjs"
       - "tests/firestore-emulator.test.cjs"
       - "firestore.rules"
       - "firestore.indexes.json"
@@ -89,7 +91,7 @@ jobs:
       - name: Admin sessions, request limits and data access (offline)
         run: |
           node --require tsx/cjs --test tests/admin-session.test.cjs tests/request-limits.test.cjs
-          node --require tsx/cjs --test tests/firestore-cost.test.cjs tests/game-api-cache.test.cjs
+          node --require tsx/cjs --test tests/firestore-cost.test.cjs tests/game-api-cache.test.cjs tests/nba-player-logs-requests.test.cjs
 
       - name: Prediction API and scoring (offline)
         run: node --require tsx/cjs --test tests/prediction-*.test.cjs
