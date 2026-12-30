@@ -10,6 +10,7 @@ import {
   bdlSeasonYearFromSeasonKey,
 } from "@/lib/nba/bdl/bdlNbaEnv";
 import { fetchBdlPlayerGameLogs } from "@/lib/nba/bdl/fetchBdlPlayerGameLogs";
+import { fetchBdlGames, type BdlGame } from "@/lib/nba/bdl/fetchBdlGames";
 import { mapBdlRowsToPlayerGameLogs } from "@/lib/nba/playerDetail/mapBdlToPlayerGameLogs";
 import { writePlayerGameLogsSnapshot } from "@/lib/nba/playerGameLogs/loadPlayerGameLogsSnapshot";
 import { rebuildPlayerLast10FromGameLogs } from "@/lib/nba/playerStatLeaders/loadPlayerStatLeadersSnapshot";
@@ -38,6 +39,33 @@ export type NbaPlayerGameLogsIngestResult = {
   last10Merged: boolean;
   last10PlayerCount: number;
 };
+
+/**
+ * シーズンの試合一覧を 1 回だけ取り、全選手で使い回す（選手ごとに取り直すと数千回になる）。
+ * 開始前・チーム名やスコアの欠けた試合は入れず、個別取得に任せる。
+ */
+async function loadSeasonGamesById(
+  seasonYear: number
+): Promise<Map<number, BdlGame>> {
+  const out = new Map<number, BdlGame>();
+  try {
+    for (const g of await fetchBdlGames({ seasonYears: [seasonYear] })) {
+      if (
+        g.home_team?.abbreviation &&
+        g.visitor_team?.abbreviation &&
+        g.home_team_score != null &&
+        g.visitor_team_score != null &&
+        (g.home_team_score > 0 || g.visitor_team_score > 0) &&
+        (g.date || g.datetime)
+      ) {
+        out.set(g.id, g);
+      }
+    }
+  } catch (e) {
+    console.error("[nba-player-game-logs-ingest] season games load failed", e);
+  }
+  return out;
+}
 
 export async function ingestNbaPlayerGameLogsFromBdl(
   db: Firestore,
@@ -68,6 +96,9 @@ export async function ingestNbaPlayerGameLogsFromBdl(
     targets = targets.slice(0, Math.trunc(input.maxPlayers));
   }
 
+  const knownGames =
+    targets.length > 0 ? await loadSeasonGamesById(seasonYear) : undefined;
+
   let written = 0;
   let skipped = 0;
   let failed = 0;
@@ -92,7 +123,7 @@ export async function ingestNbaPlayerGameLogsFromBdl(
           seasonYear,
           seasonType: "regular",
         });
-        const gameLogs = await mapBdlRowsToPlayerGameLogs(rows);
+        const gameLogs = await mapBdlRowsToPlayerGameLogs(rows, { knownGames });
         if (gameLogs.length === 0) {
           skipped += 1;
           return;
