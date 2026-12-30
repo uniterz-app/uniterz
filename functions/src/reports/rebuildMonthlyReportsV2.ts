@@ -12,7 +12,7 @@ export const rebuildMonthlyReportsCronV2 = onSchedule(
   {
     schedule: "0 8 1 * *",
     timeZone: "America/New_York",
-    memory: "1GiB",
+    memory: "2GiB",
     timeoutSeconds: 540,
   },
   async () => {
@@ -39,7 +39,7 @@ export const rebuildMonthlyReportsCronV2 = onSchedule(
 export const rebuildMonthlyReportsManualV2 = onRequest(
   {
     region: "asia-northeast1",
-    memory: "1GiB",
+    memory: "2GiB",
     timeoutSeconds: 540,
     secrets: [INTERNAL_JOB_SECRET],
   },
