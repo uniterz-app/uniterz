@@ -5,6 +5,9 @@ import type { GameMatchupCopyInput } from "./pushNotificationCopy";
 import { loadGamePredictorUids } from "./gamePredictors";
 import { loadUidsWhoPredictedOnDateFromDaily } from "./loadUidsWhoPredictedOnDateFromDaily";
 
+/** 1 日 1 回きりで後の回がないので、長めに送り直す（関数の上限は 300 秒） */
+const RETRY_BUDGET_MS = 60_000;
+
 const PUSH_LEAGUES = ["nba", "bj", "j1", "pl", "wc"] as const;
 
 /** lib/predict/seasonPredictDeadline.ts と同じ開幕ティップ（不一致は `node scripts/check-season-predict-deadlines.mjs` で検出） */
@@ -176,13 +179,14 @@ async function sendTomorrowSlateNudge(input: {
     });
     matchupByUid.set(uid, { ...row.lead, pendingCount: row.count });
   }
-  const { sent } = await sendExpoPushToUids({
+  const { sent, failed } = await sendExpoPushToUids({
     type: "prediction_slate_nudge",
     targets,
     matchupByUid,
+    retryBudgetMs: RETRY_BUDGET_MS,
   });
   console.log(
-    `[eveningPredictNudges] slate sent=${sent} users=${targets.length} tomorrow=${input.tomorrowKey}`
+    `[eveningPredictNudges] slate sent=${sent} undelivered=${failed} users=${targets.length} tomorrow=${input.tomorrowKey}`
   );
 }
 
@@ -240,10 +244,11 @@ async function sendSeasonDeadlineNudge(input: {
     });
     matchupByUid.set(uid, { seasonGap: gap });
   }
-  const { sent } = await sendExpoPushToUids({
+  const { sent, failed } = await sendExpoPushToUids({
     type: "season_predict_last_call",
     targets,
     matchupByUid,
+    retryBudgetMs: RETRY_BUDGET_MS,
   });
-  console.log(`[eveningPredictNudges] season sent=${sent} users=${targets.length}`);
+  console.log(`[eveningPredictNudges] season sent=${sent} undelivered=${failed} users=${targets.length}`);
 }
