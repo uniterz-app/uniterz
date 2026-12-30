@@ -96,10 +96,10 @@ jobs:
       - name: Prediction API and scoring (offline)
         run: node --require tsx/cjs --test tests/prediction-*.test.cjs
 
-      - name: Prediction ranking and settlement (offline)
+      - name: Prediction ranking, settlement and push sending (offline)
         run: |
           npm --prefix functions ci
-          node --require tsx/cjs --test functions/test/prediction-ranking.test.cjs
+          node --require tsx/cjs --test functions/test/prediction-ranking.test.cjs functions/test/push-send.test.cjs
 
       - name: Pro billing and Unit redemption (offline)
         run: node --require tsx/cjs --test tests/billing-units.test.cjs
