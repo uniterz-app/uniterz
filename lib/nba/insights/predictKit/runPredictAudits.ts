@@ -2,7 +2,7 @@
  * 終わった試合の「予想の材料」（predictKit・本番）・平均得失点差のままの版（predictKitRaw）・裏のシミュレーション（simShadow）を採点して
  * `gameProInsights/{gameId}.predictAudit` に書く。シミュの点差の残差は `nbaPredictShadowMeta/{season}` に溜め、
  * 次の試合のばらつき（simShockSd）を合わせ直す。本番の勝敗と得点王の 1 番手の当たり外れは同じ doc の `kitResults`
- * （試合 ID ごと・何度採点しても 1 件）に入れ、次の予想の材料の「今季の成績」になる。Firestore だけ（BDL・OpenAI なし）。日次 ingest の最後。
+ * （試合 ID ごと・何度採点しても 1 件）に入れ、次の予想の材料の「今季の成績」になる。Firestore だけ（BDL・OpenAI なし）。日次 ingest の試合結果更新の直後。
  */
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";

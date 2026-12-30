@@ -36,6 +36,9 @@ import {
   type NbaSeasonGameRow,
 } from "@/lib/nba/ingest/nbaSeasonGameRows";
 
+/** 日次が数日続けて落ちても後から拾える幅。採点済みの試合は書き直さない */
+const PREDICT_AUDIT_LOOKBACK_DAYS = 14;
+
 export type NbaStatsDailyIngestMode = "daily" | "heavy";
 
 export type NbaStatsDailyIngestInput = {
@@ -219,6 +222,15 @@ export async function runNbaStatsDailyIngest(
       })
     )
   );
+  // 後半が Next の 300 秒枠で切れても採点は残るよう、試合結果の更新直後に回す
+  steps.push(
+    await runStep("predict-audit", () =>
+      runPredictAudits(db, {
+        seasonKey,
+        lookbackDays: PREDICT_AUDIT_LOOKBACK_DAYS,
+      })
+    )
+  );
   steps.push(...(await runNbaStatsSnapshotSteps(db, seasonKey)));
 
   if (mode === "heavy") {
@@ -244,8 +256,6 @@ export async function runNbaStatsDailyIngest(
       ingestNbaQuizCareerKit(db, { seasonKey })
     )
   );
-  steps.push(await runStep("predict-audit", () => runPredictAudits(db, { seasonKey })));
-
   // Pro Insight フル生成は前日 19:00 JST の runNbaProBriefFullCron に分離
 
   const finishedAt = new Date().toISOString();
