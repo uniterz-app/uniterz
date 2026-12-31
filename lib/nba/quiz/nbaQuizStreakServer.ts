@@ -3,6 +3,8 @@
  * 板は 1 doc（league / team_*）。複合 index 不要。
  */
 import type { Firestore } from "firebase-admin/firestore";
+import { parseEquippedProSkinFromUserDoc } from "@/lib/profile/profilePlanProBgVariantField";
+import { userDataPlan } from "@/lib/pro/userPlanActive";
 import {
   NBA_QUIZ_STREAK_BOARD_COLLECTION,
   nbaQuizStreakBoardDocId,
@@ -53,6 +55,86 @@ function parseBoard(
   };
 }
 
+type RowChrome = Pick<
+  NbaQuizStreakRow,
+  "displayName" | "handle" | "photoURL" | "countryCode" | "plan" | "planProBgVariant"
+>;
+
+const CHROME_FIELDS = [
+  "displayName",
+  "handle",
+  "photoURL",
+  "countryCode",
+  "plan",
+  "proUntil",
+  "planProBgVariant",
+];
+/** 板の表示用プロフィールを使い回す時間（users の読み取りを抑える） */
+const CHROME_TTL_MS = 5 * 60_000;
+const CHROME_CACHE_MAX = 2000;
+const chromeCache = new Map<string, { at: number; chrome: RowChrome | null }>();
+
+function str(v: unknown): string | undefined {
+  return typeof v === "string" && v.trim() ? v.trim() : undefined;
+}
+
+function chromeFromUser(data: Record<string, unknown>): RowChrome {
+  const plan = userDataPlan(data);
+  const skin = plan === "pro" ? parseEquippedProSkinFromUserDoc(data) : undefined;
+  return {
+    displayName: str(data.displayName) ?? str(data.handle) ?? "",
+    handle: str(data.handle),
+    photoURL: str(data.photoURL) ?? null,
+    countryCode: str(data.countryCode)?.slice(0, 8) ?? null,
+    plan,
+    ...(skin ? { planProBgVariant: skin } : {}),
+  };
+}
+
+/**
+ * 板の行に、いまの Pro 状態・スキン・国旗・名前を載せる。返す値だけに足し、板には保存しない
+ * （保存すると Pro の期限切れ後も古い表示が残る）。失敗しても板はそのまま返す。
+ */
+export async function enrichNbaQuizStreakRows(
+  db: Firestore,
+  rows: NbaQuizStreakRow[]
+): Promise<NbaQuizStreakRow[]> {
+  if (rows.length === 0) return rows;
+  const now = Date.now();
+  const missing = rows.filter((r) => {
+    const hit = chromeCache.get(r.uid);
+    return !hit || now - hit.at >= CHROME_TTL_MS;
+  });
+  if (missing.length > 0) {
+    try {
+      const snaps = await db.getAll(
+        ...missing.map((r) => db.collection("users").doc(r.uid)),
+        { fieldMask: CHROME_FIELDS }
+      );
+      if (chromeCache.size > CHROME_CACHE_MAX) chromeCache.clear();
+      snaps.forEach((snap) => {
+        chromeCache.set(snap.id, {
+          at: now,
+          chrome: snap.exists ? chromeFromUser(snap.data() ?? {}) : null,
+        });
+      });
+    } catch (e) {
+      console.warn("[nba-quiz-streak] enrich failed", e);
+    }
+  }
+  return rows.map((row) => {
+    const chrome = chromeCache.get(row.uid)?.chrome;
+    if (!chrome) return row;
+    return {
+      ...row,
+      ...chrome,
+      displayName: chrome.displayName || row.displayName,
+      handle: chrome.handle ?? row.handle,
+      photoURL: chrome.photoURL ?? row.photoURL ?? null,
+    };
+  });
+}
+
 export async function loadNbaQuizStreakBoard(
   db: Firestore,
   scope: NbaQuizStreakScope,
@@ -67,7 +149,8 @@ export async function loadNbaQuizStreakBoard(
   if (!snap.exists) {
     return { scope, teamId: tid, rows: [], updatedAtMs: 0 };
   }
-  return parseBoard(snap.data(), scope, tid);
+  const board = parseBoard(snap.data(), scope, tid);
+  return { ...board, rows: await enrichNbaQuizStreakRows(db, board.rows) };
 }
 
 function sortRows(rows: NbaQuizStreakRow[]): NbaQuizStreakRow[] {
@@ -158,7 +241,13 @@ export async function upsertNbaQuizStreak(
     };
   });
 
-  return result;
+  return {
+    ...result,
+    board: {
+      ...result.board,
+      rows: await enrichNbaQuizStreakRows(db, result.board.rows),
+    },
+  };
 }
 
 export async function readUserPublicChrome(
