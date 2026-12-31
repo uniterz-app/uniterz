@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { DocumentData } from "firebase-admin/firestore";
 import { requireUidFromRequest } from "@/lib/communities/serverAuth";
 import { assertMember } from "@/lib/communities/groupAccess";
 import { adminDb } from "@/lib/firebaseAdmin";
@@ -128,7 +129,7 @@ export async function GET(req: Request, ctx: Ctx) {
     const groupSnap = await assertMember(adminDb, groupId, uid);
     const ensuredInvite = await ensureGroupInviteCode(groupSnap);
     const d: Record<string, unknown> = {
-      ...groupSnap.data()!,
+      ...(groupSnap.data() as Record<string, unknown>),
       ...(ensuredInvite ? { inviteCode: ensuredInvite } : {}),
     };
     const group = buildCommunityGroupSummaryPayload(groupId, d, uid);

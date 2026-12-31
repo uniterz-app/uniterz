@@ -1,4 +1,3 @@
-import { userDataIsPro } from "@/lib/pro/userPlanActive";
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import {
   writeUserBillingSecure,
@@ -8,6 +7,7 @@ import {
 } from "@/lib/billing/userBillingSecure";
 import type { ProIapPlan } from "@/lib/pro/iapProductIds";
 import { revalidateRankingUserFields } from "@/lib/rankings/rankingCommentCache";
+import { userDataIsPro } from "@/lib/pro/userPlanActive";
 
 export type ApplyProEntitlementInput = {
   planType: ProIapPlan | string;

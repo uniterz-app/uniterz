@@ -10,7 +10,7 @@ export type NbaPeriodRange = {
   endKey: string;
   /** weekly: 週初め月曜の dateKey / monthly: YYYY-MM / cup: YYYY-MM-ko */
   labelKey: string;
-  /** cup / christmas。対象の東部試合日だけ集計する */
+  /** cup のみ。間のレギュラー日を集計から外す */
   dateKeys?: readonly string[];
 };
 

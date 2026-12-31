@@ -11,7 +11,8 @@ import {
 import { loadGamePredictorUids } from "./gamePredictors";
 
 const PUSH_LEAGUES = ["nba", "bj", "j1", "pl", "wc"] as const;
-const LOOKAHEAD_MS = 12 * 60 * 60 * 1000;
+/** 予想の材料の作成窓（24h）と同じ。12h だと初回キットのあとに知らせられない */
+const LOOKAHEAD_MS = 24 * 60 * 60 * 1000;
 const LOOKAHEAD_LIMIT = 80;
 
 type PregameKind = "injury_status" | "pro_insight_update";
@@ -154,6 +155,16 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
         .where("startAtJst", ">=", Timestamp.fromMillis(now))
         .where("startAtJst", "<=", Timestamp.fromDate(until))
         .limit(LOOKAHEAD_LIMIT)
+        .select(
+          "final",
+          "injuryReport",
+          "proInsightNarrative",
+          "proBrief",
+          "pushPregame",
+          "predictorUids",
+          "home",
+          "away"
+        )
         .get()
     )
   );
@@ -164,9 +175,12 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
     if (gameData.final === true) continue;
 
     const injuryFp = fingerprint(gameData.injuryReport ?? null);
-    // Pro Insight は gameProInsights/{id}（移行前は games 上の旧フィールド）
-    const insightDoc =
-      (await firestore.collection("gameProInsights").doc(gameDoc.id).get()).data() ?? {};
+    // Pro Insight は gameProInsights/{id}（移行前は games 上の旧フィールド）。シミュ等の大きい項目は読まない
+    const [insightSnap] = await firestore.getAll(
+      firestore.collection("gameProInsights").doc(gameDoc.id),
+      { fieldMask: ["predictKit", "proInsightNarrative", "proBrief"] }
+    );
+    const insightDoc = insightSnap?.data() ?? {};
     const insightFp = fingerprint(
       insightConclusionMaterial({
         proInsightNarrative:

@@ -81,9 +81,10 @@ async function claimSettlementStep(
   });
 }
 
+/** 起動は `gameFinalTriggers/{gameId}`。`games/{id}` のライブ書き込みでは起こさない */
 export const onGameFinalV2 = onDocumentWritten(
   {
-    document: "games/{gameId}",
+    document: "gameFinalTriggers/{gameId}",
     region: "asia-northeast1",
     /** 投稿数が多い試合でヒープ不足（signal 6）になりやすいため明示 */
     memory: "1GiB",
@@ -91,14 +92,16 @@ export const onGameFinalV2 = onDocumentWritten(
   },
   async (event) => {
     const firestore = db();
-    const before = event.data?.before?.data();
-    const after = event.data?.after?.data();
-    if (!after) return;
+    if (!event.data?.after?.exists) return;
 
     const gameId = event.params.gameId;
+    const gameSnap = await firestore.doc(`games/${gameId}`).get();
+    if (!gameSnap.exists) return;
+    const after = gameSnap.data();
+    if (!after?.final) return;
 
-    const becameFinal = !before?.final && !!after?.final;
-    if (!becameFinal) return;
+    /** トリガーが来た = 精算してよい（posts の settledAt / claim で冪等） */
+    const becameFinal = true;
 
     /* ===== ① context 取得 ===== */
     const ctx = await fetchGameContext({
@@ -335,11 +338,6 @@ export const onGameFinalV2 = onDocumentWritten(
         updatedAtMillis: Date.now(),
       },
       ...(topScorerMarket ? { topScorerMarket } : {}),
-      "game.status": "final",
-      "game.finalScore": {
-        home: game.homeScore,
-        away: game.awayScore,
-      },
       resultComputedAtV2: FieldValue.serverTimestamp(),
     };
 
@@ -369,16 +367,20 @@ export const onGameFinalV2 = onDocumentWritten(
       String(game.league ?? "").toLowerCase() === "nba"
     ) {
       try {
-        const played =
+        const tipOff =
           game.playedAt && typeof game.playedAt.toDate === "function"
             ? game.playedAt.toDate()
-            : null;
-        if (played) {
+            : after?.startAt && typeof after.startAt.toDate === "function"
+              ? after.startAt.toDate()
+              : after?.startAtJst && typeof after.startAtJst.toDate === "function"
+                ? after.startAtJst.toDate()
+                : null;
+        if (tipOff) {
           const { dateKeyET } = await import("./rankings/nbaPeriod");
           const { isNbaChristmasEtDate, isNbaCupKnockoutEtDate } = await import(
             "./rankings/nbaCupPeriod"
           );
-          const day = dateKeyET(played);
+          const day = dateKeyET(tipOff);
           if (isNbaCupKnockoutEtDate(day) || isNbaChristmasEtDate(day)) {
             const { buildNbaCupPeriodRankingSnapshots } = await import(
               "./rankings/buildNbaPeriodRankingSnapshots"

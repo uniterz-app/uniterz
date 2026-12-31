@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     const limited = await limitAdminWrite(actorUid, "partners");
     if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const result = await createPartnerCodeAdmin(getAdminDb(), {
+    const result = await createPartnerCodeAdmin(getAdminDb(), actorUid, {
       code: typeof body.code === "string" ? body.code : "",
       label: typeof body.label === "string" ? body.label : "",
       inviteeUnits: typeof body.inviteeUnits === "number" ? body.inviteeUnits : undefined,
@@ -72,7 +72,7 @@ export async function PATCH(req: Request) {
     if (!code || typeof body.active !== "boolean") {
       return NextResponse.json({ ok: false, error: "code and active required" }, { status: 400 });
     }
-    const updated = await setPartnerCodeActiveAdmin(getAdminDb(), code, body.active);
+    const updated = await setPartnerCodeActiveAdmin(getAdminDb(), actorUid, code, body.active);
     if (!updated) {
       return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }

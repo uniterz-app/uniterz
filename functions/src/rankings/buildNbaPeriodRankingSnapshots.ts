@@ -19,7 +19,6 @@ import {
   type NbaPeriodRange,
   type NbaRankingPeriod,
 } from "./nbaPeriod";
-import { countNbaPickupGamesSoFar } from "./countNbaPickupGamesSoFar";
 import {
   christmasRangeForNow,
   cupRangeForNow,
@@ -27,11 +26,13 @@ import {
   shouldBuildNbaCupRanking,
 } from "./nbaCupPeriod";
 import { loadEventLocalRankingAggs } from "./loadEventLocalRankingAggs";
+import { countNbaPickupGamesSoFar } from "./countNbaPickupGamesSoFar";
 import {
   isPeriodUpsetEligible,
   winRateMinPostsFromPickupCount,
 } from "../units/periodRankingUnitRewards";
 import { userDataIsPro } from "../shared/userPlanActive";
+import { writeWeeklyScoreClimbWindows } from "./writeWeeklyScoreClimbWindows";
 
 function db() {
   return getFirestore();
@@ -219,7 +220,11 @@ function resolvePrevRankBasis(
   };
 }
 
-async function buildOne(range: NbaPeriodRange, todayKey: string): Promise<void> {
+async function buildOne(
+  range: NbaPeriodRange,
+  todayKey: string,
+  recordClimb = false
+): Promise<void> {
   const firestore = db();
   let minPosts = periodMinPosts(range.period);
   /** open は固定最低投稿。standard 勝率は週間・月間とも pickup 65%（パターン B） */
@@ -396,6 +401,7 @@ async function buildOne(range: NbaPeriodRange, todayKey: string): Promise<void> 
     winRateMin: winRateMinStandard,
     upsetWinRateGuard,
     participantCount: standardParticipantCount,
+    recordClimb,
   });
   await writePeriodDivisionSnapshots({
     firestore,
@@ -424,6 +430,8 @@ async function writePeriodDivisionSnapshots(opts: {
   upsetWinRateGuard: boolean;
   /** その期間・部門で 1 回以上投稿した人数（最低投稿数の足切り前） */
   participantCount: number;
+  /** 今週の PICK UP スコアだけ。前日比の通過列を書く */
+  recordClimb?: boolean;
 }): Promise<void> {
   const {
     firestore,
@@ -434,7 +442,17 @@ async function writePeriodDivisionSnapshots(opts: {
     winRateMin,
     upsetWinRateGuard,
     participantCount,
+    recordClimb = false,
   } = opts;
+
+  let climbPeople: Array<{
+    uid: string;
+    name: string;
+    photo: string | null;
+    points: number;
+    rank: number;
+  }> | null = null;
+  let climbPrev: Record<string, number> | null = null;
 
   const metricRefs = PERIOD_METRICS.map((metric) =>
     firestore
@@ -482,19 +500,19 @@ async function writePeriodDivisionSnapshots(opts: {
       prevDateKey: null,
     };
 
-    // 同値は同順位
+    // 同値は同順位（cup 総合は得点＋最多得点者的中）
     const ranks: Record<string, number> = {};
+    let lastKey: string | null = null;
     let lastRank = 0;
     const rankedRows: SnapshotRow[] = [];
     let rewardableMaxRank = 0;
-    let lastKey: string | null = null;
     sorted.forEach((row, i) => {
-      const v = metricValue(row, metric);
       const key = rankTieKey(row, metric, range.period);
       const rank = lastKey != null && key === lastKey ? lastRank : i + 1;
       lastKey = key;
       lastRank = rank;
       ranks[row.uid] = rank;
+      const v = metricValue(row, metric);
       if (v > 0) rewardableMaxRank = rank;
       if (rank <= RANKING_LIST_MAX_RANK) {
         const prevRank = basis.prevRanks?.[row.uid];
@@ -508,6 +526,17 @@ async function writePeriodDivisionSnapshots(opts: {
         });
       }
     });
+
+    if (recordClimb && division === "standard" && metric === "totalPoints") {
+      climbPrev = basis.prevRanks;
+      climbPeople = sorted.map((row) => ({
+        uid: row.uid,
+        name: row.displayName,
+        photo: row.photoURL,
+        points: row.totalPoints,
+        rank: ranks[row.uid] ?? 0,
+      }));
+    }
 
     batch.set(metricRefs[metricIndex], {
       league: "nba",
@@ -535,9 +564,22 @@ async function writePeriodDivisionSnapshots(opts: {
     });
   });
   await batch.commit();
+
+  if (recordClimb && division === "standard" && climbPeople) {
+    try {
+      await writeWeeklyScoreClimbWindows(firestore, {
+        slotKey: todayKey,
+        label: range.labelKey,
+        prevRanks: climbPrev,
+        people: climbPeople,
+      });
+    } catch (err) {
+      console.error("[writeWeeklyScoreClimbWindows] failed", err);
+    }
+  }
 }
 
-/** ノックアウト / クリスマス試合確定後用。週・月は触らない。 */
+/** ノックアウト試合確定後用。週・月は触らない。 */
 export async function buildNbaCupPeriodRankingSnapshots(
   now: Date = new Date()
 ): Promise<void> {
@@ -600,7 +642,11 @@ export async function buildNbaPeriodRankingSnapshots(
 
   for (const range of targets) {
     try {
-      await buildOne(range, todayKey);
+      await buildOne(
+        range,
+        todayKey,
+        range.period === "weekly" && range.labelKey === weekLabel
+      );
     } catch (err) {
       console.error(
         `[buildNbaPeriodRankingSnapshots] failed ${range.period} ${range.labelKey}`,

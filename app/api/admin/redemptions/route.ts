@@ -51,7 +51,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ ok: false, error: "id required" }, { status: 400 });
     }
     const db = getAdminDb();
-    const result = await adminUpdateRedemption(db, id, {
+    const result = await adminUpdateRedemption(db, actorUid, id, {
       status:
         typeof body.status === "string"
           ? (body.status as RedemptionRequestStatus)

@@ -1,6 +1,7 @@
 /**
  * パートナー招待コード（Admin SDK）。定数・型は `referralPartner.ts`。
  */
+import { recordOperation } from "@/lib/admin/operationLog";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { normalizeReferralInviteCode } from "./referralInviteCode";
 import {
@@ -105,6 +106,7 @@ export type CreatePartnerCodeResult =
 
 export async function createPartnerCodeAdmin(
   db: Firestore,
+  actorUid: string,
   input: { code: string; label: string; inviteeUnits?: number }
 ): Promise<CreatePartnerCodeResult> {
   const code = normalizeReferralInviteCode(input.code);
@@ -119,13 +121,16 @@ export async function createPartnerCodeAdmin(
       : PARTNER_INVITEE_UNITS;
   const label = input.label.trim() || code;
   try {
-    await db.collection(REFERRAL_PARTNER_CODES_COLLECTION).doc(code).create({
+    const batch = db.batch();
+    batch.create(db.collection(REFERRAL_PARTNER_CODES_COLLECTION).doc(code), {
       label,
       active: true,
       inviteeUnits: units,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
+    recordOperation(db, batch, actorUid, code, { action: "partner.create", units });
+    await batch.commit();
   } catch (e: unknown) {
     const codeNum =
       e && typeof e === "object" && "code" in e ? Number((e as { code?: number }).code) : null;
@@ -140,15 +145,22 @@ export async function createPartnerCodeAdmin(
 
 export async function setPartnerCodeActiveAdmin(
   db: Firestore,
+  actorUid: string,
   codeRaw: string,
   active: boolean
 ): Promise<boolean> {
   const code = normalizeReferralInviteCode(codeRaw);
+  if (!code) return false;
   const ref = db.collection(REFERRAL_PARTNER_CODES_COLLECTION).doc(code);
-  const snap = await ref.get();
-  if (!snap.exists) return false;
-  await ref.set({ active, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  return true;
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return false;
+    tx.update(ref, { active, updatedAt: FieldValue.serverTimestamp() });
+    recordOperation(db, tx, actorUid, code, {
+      action: "partner.active", from: snap.get("active") !== false, to: active,
+    });
+    return true;
+  });
 }
 
 async function loadPartnerStats(db: Firestore, code: string): Promise<ReferralPartnerStats> {

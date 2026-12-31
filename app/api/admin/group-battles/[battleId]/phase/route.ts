@@ -32,7 +32,7 @@ export async function POST(req: Request, ctx: Ctx) {
     if (!PHASES.includes(phase)) {
       return jsonErr("invalid_phase", 400);
     }
-    const result = await setGroupBattlePhase(adminDb, battleId, phase);
+    const result = await setGroupBattlePhase(adminDb, battleId, phase, actorUid);
     if (!result.ok) {
       return jsonErr(result.error, result.status ?? 400);
     }

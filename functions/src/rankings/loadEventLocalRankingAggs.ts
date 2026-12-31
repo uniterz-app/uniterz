@@ -70,6 +70,7 @@ function postFromDoc(
   data: Record<string, unknown>,
   game: GameRow
 ): EventLocalStreakPost | null {
+  if (data.schemaVersion !== 2 && data.schemaVersion !== "2") return null;
   if (data.status !== "final" && data.settledAt == null) return null;
   const uid = String(data.authorUid ?? "");
   if (!uid) return null;
@@ -106,11 +107,7 @@ export async function loadEventLocalRankingAggs(
   const posts: EventLocalStreakPost[] = [];
 
   for (const game of games) {
-    const snap = await db
-      .collection("posts")
-      .where("gameId", "==", game.id)
-      .where("schemaVersion", "==", 2)
-      .get();
+    const snap = await db.collection("posts").where("gameId", "==", game.id).get();
     for (const doc of snap.docs) {
       const post = postFromDoc(doc.data() as Record<string, unknown>, game);
       if (post) posts.push(post);

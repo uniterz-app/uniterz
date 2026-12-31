@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { userDataIsPro } from "../shared/userPlanActive";
 import { Expo, ExpoPushMessage, ExpoPushTicket } from "expo-server-sdk";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -16,6 +17,7 @@ import {
   parsePushNotificationPrefs,
   type PushNotificationPrefs,
 } from "./pushNotificationPrefs";
+import { sendPushChunks } from "./sendPushChunks";
 
 const expo = new Expo();
 
@@ -130,9 +132,11 @@ export async function sendExpoPushToUids(input: {
   /** uid ごとに文面が違うとき（`matchup` より優先） */
   matchupByUid?: Map<string, GameMatchupCopyInput>;
   predictionDeadlineMinutes?: 10 | 30 | 60;
-}): Promise<{ sent: number; skipped: number }> {
+  /** 送り直しの待ち時間の合計（ミリ秒）。時間に余裕のある cron だけ延ばす */
+  retryBudgetMs?: number;
+}): Promise<{ sent: number; skipped: number; failed: number }> {
   if (isRetiredPushType(input.type)) {
-    return { sent: 0, skipped: input.targets.length };
+    return { sent: 0, skipped: input.targets.length, failed: 0 };
   }
 
   const uids = input.targets.map((t) => t.uid);
@@ -156,14 +160,13 @@ export async function sendExpoPushToUids(input: {
 
   const tokens = await loadTokensForUids(eligibleUids);
   if (tokens.length === 0) {
-    return { sent: 0, skipped: input.targets.length };
+    return { sent: 0, skipped: input.targets.length, failed: 0 };
   }
 
   const dataByUid = new Map(input.targets.map((t) => [t.uid, t.data]));
 
   const messages: ExpoPushMessage[] = [];
-  /** messages と同じ並び（設定で飛ばしたトークンは含まない） */
-  const messageTokens: TokenRecord[] = [];
+  const tokenByMessage = new Map<ExpoPushMessage, TokenRecord>();
   for (const rec of tokens) {
     const ctx = userContexts.get(rec.uid);
     if (!ctx) continue;
@@ -183,45 +186,65 @@ export async function sendExpoPushToUids(input: {
       ctx.language,
       matchupForCopy
     );
-    messages.push({
+    // 受け付け済みなのに 5xx が返ると送り直しで 2 通になる。同じ ID なら端末で 1 通に置き換わる
+    const messageId = randomUUID();
+    const message: ExpoPushMessage = {
       to: rec.expoPushToken,
       sound: "default",
       title: copy.title,
       body: copy.body,
       ...(copy.subtitle ? { subtitle: copy.subtitle } : {}),
       data: data as Record<string, unknown>,
-    });
-    messageTokens.push(rec);
+      collapseId: messageId,
+      tag: messageId,
+    };
+    messages.push(message);
+    tokenByMessage.set(message, rec);
   }
 
-  const chunks = expo.chunkPushNotifications(messages);
+  const { delivered, failedMessages, lastError } = await sendPushChunks<
+    ExpoPushMessage,
+    ExpoPushTicket
+  >({
+    chunks: expo.chunkPushNotifications(messages),
+    send: (chunk) => expo.sendPushNotificationsAsync(chunk),
+    retryBudgetMs: input.retryBudgetMs,
+  });
   const invalid: TokenRecord[] = [];
   let sent = 0;
-  let offset = 0;
 
-  for (const chunk of chunks) {
-    const tickets: ExpoPushTicket[] = await expo.sendPushNotificationsAsync(chunk);
-    for (let i = 0; i < tickets.length; i++) {
-      const ticket = tickets[i];
-      const rec = messageTokens[offset + i];
-      if (!rec) continue;
+  for (const chunk of delivered) {
+    chunk.tickets.forEach((ticket, i) => {
       if (ticket.status === "ok") {
         sent++;
-        continue;
+        return;
       }
-      const detail = ticket.details?.error;
-      if (detail === "DeviceNotRegistered") {
+      const rec = tokenByMessage.get(chunk.messages[i]!);
+      if (rec && ticket.details?.error === "DeviceNotRegistered") {
         invalid.push(rec);
       }
-    }
-    offset += chunk.length;
+    });
   }
 
   if (invalid.length > 0) {
     await deleteInvalidTokens(invalid);
   }
 
-  return { sent, skipped: Math.max(0, input.targets.length - sent) };
+  if (failedMessages > 0) {
+    // 1 組も送れなければ従来どおり投げる（呼び出し元が「送信済み」にせず、次の回で送れる）
+    if (delivered.length === 0) throw lastError;
+    // 一部だけ失敗したときに投げると、次の回で送れた人にも重複する
+    console.error(
+      `[sendExpoPush] partly failed type=${input.type} failed=${failedMessages} of=${messages.length}`,
+      lastError
+    );
+  }
+
+  return {
+    sent,
+    skipped: Math.max(0, input.targets.length - sent),
+    failed: failedMessages,
+  };
 }
 
 export async function markGamePushNotified(

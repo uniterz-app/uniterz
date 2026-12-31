@@ -1,14 +1,18 @@
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import {
   applyProEntitlement,
   revokeProEntitlement,
 } from "@/lib/billing/applyProEntitlement";
 import {
+  acknowledgeGoogleProduct,
+  acknowledgeGoogleSubscription,
   fetchGoogleProductPurchase,
   fetchGoogleSubscriptionV2,
   type GoogleSubscriptionPurchaseV2,
 } from "@/lib/billing/google/googlePlayApi";
 import {
+  googlePurchaseTokenIndexRef,
+  isBillingOwnerDeleted,
   resolveUidByGooglePurchaseToken,
   PurchaseOwnerConflict,
 } from "@/lib/billing/userBillingSecure";
@@ -52,7 +56,8 @@ async function tokenOwnerConflict(
   purchaseToken: string
 ): Promise<boolean> {
   const owner = await resolveUidByGooglePurchaseToken(db, purchaseToken);
-  return owner != null && owner !== uid;
+  if (owner == null || owner === uid) return false;
+  return !(await isBillingOwnerDeleted(db, owner));
 }
 
 async function grantGooglePro(
@@ -129,6 +134,12 @@ async function applySubscription(
   const applied = await grantGooglePro(db, uid, planType, proUntil, purchaseToken, cancelAtPeriodEnd,
     expectedProductId === null ? (sub.linkedPurchaseToken ?? "") : undefined);
   if (!applied) return { ok: false, reason: "not_active" };
+  const ackProductId = productId || expectedProductId;
+  if (sub.acknowledgementState === "ACKNOWLEDGEMENT_STATE_PENDING" && ackProductId) {
+    await acknowledgeGoogleSubscription(ackProductId, purchaseToken).catch((e) => {
+      console.warn("[google-play] subscription acknowledge failed", e);
+    });
+  }
   return { ok: true, planType, proUntil };
 }
 
@@ -156,6 +167,11 @@ async function applyOneTime(
   if (proUntil.getTime() <= Date.now()) return { ok: false, reason: "not_active" };
   const applied = await grantGooglePro(db, uid, planType, proUntil, purchaseToken, false);
   if (!applied) return { ok: false, reason: "not_active" };
+  if (purchase.acknowledgementState === 0) {
+    await acknowledgeGoogleProduct(productId, purchaseToken).catch((e) => {
+      console.warn("[google-play] product acknowledge failed", e);
+    });
+  }
   return { ok: true, planType, proUntil };
 }
 
@@ -172,13 +188,38 @@ export async function verifyAndApplyGooglePurchase(
     if (await tokenOwnerConflict(db, uid, purchaseToken)) {
       return { ok: false, reason: "token_owned_by_other_user" };
     }
-    return isSubscriptionPlan(planType)
+    const result = isSubscriptionPlan(planType)
       ? await applySubscription(db, uid, purchaseToken, productId)
       : await applyOneTime(db, uid, productId, purchaseToken);
+    if (!result.ok && result.reason === "pending") {
+      /** 支払い完了の RTDN（アプリが閉じていても届く）で持ち主を引けるよう先に索引だけ置く */
+      const ref = googlePurchaseTokenIndexRef(db, purchaseToken);
+      await db.runTransaction(async tx => {
+        const index = await tx.get(ref);
+        const owner = index.get("uid");
+        if (owner && owner !== uid) {
+          const prior = await tx.get(db.doc(`users/${owner}`));
+          if (prior.exists && prior.get("deletedAt") == null) throw new PurchaseOwnerConflict();
+        }
+        tx.set(ref, { uid, pending: true, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      });
+    }
+    return result;
   } catch (err) {
     if (err instanceof PurchaseOwnerConflict) return { ok: false, reason: "token_owned_by_other_user" };
     throw err;
   }
+}
+
+/** RTDN から：保留だった一回払いの支払い完了などを反映 */
+export async function refreshGoogleOneTimeByToken(
+  db: Firestore,
+  productId: string,
+  purchaseToken: string
+): Promise<ApplyGooglePlayResult | { ok: false; reason: "uid_not_found" }> {
+  const uid = await resolveUidByGooglePurchaseToken(db, purchaseToken);
+  if (!uid) return { ok: false, reason: "uid_not_found" };
+  return applyOneTime(db, uid, productId, purchaseToken);
 }
 
 /** RTDN から：トークンの持ち主を引いて定期購入の最新状態を反映 */

@@ -2,7 +2,13 @@
 // 旧 user_stats_v2_monthly は読まない。
 // docs/pro-subscription-plan.md § 月次レポート集計スキーム
 
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import {
+  FieldPath,
+  FieldValue,
+  getFirestore,
+  type Query,
+  type QueryDocumentSnapshot,
+} from "firebase-admin/firestore";
 import { CURRENT_NBA_SEASON_KEY } from "../rankings/nbaSeason";
 import {
   addDaysToDateKey,
@@ -41,6 +47,39 @@ import {
 function db() {
   return getFirestore();
 }
+
+/**
+ * 1 か月分の全員のデータを一度に載せるとメモリ不足で落ちる（2026-12-01）。
+ * 必要な項目だけを 1 件ずつ読む。
+ */
+function streamDocs(query: Query): AsyncIterable<QueryDocumentSnapshot> {
+  return query.stream() as unknown as AsyncIterable<QueryDocumentSnapshot>;
+}
+
+/** posts から集計に使う項目。下の集計で読む項目を増やしたら、ここにも足す */
+const REPORT_POST_FIELDS = [
+  "authorUid",
+  "league",
+  "sportLeague",
+  "gameId",
+  "settledAt",
+  "prediction.winner",
+  "prediction.score",
+  "stats.isWin",
+  "stats.pointsV3",
+  "stats.upsetPoints",
+  "home.teamId",
+  "home.abbr",
+  "home.shortName",
+  "away.teamId",
+  "away.abbr",
+  "away.shortName",
+  "result.home",
+  "result.homeScore",
+  "result.away",
+  "result.awayScore",
+  "marketMeta.majoritySide",
+];
 
 type DailyInc = {
   posts?: number;
@@ -153,14 +192,18 @@ async function loadMonthAggByUid(
   const lastDay = new Date(Date.UTC(y!, m!, 0)).getUTCDate();
   const startKey = `${y}-${String(m).padStart(2, "0")}-01`;
   const endKey = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-  const statsSnap = await db()
+  const statsQuery = db()
     .collection("user_stats_v2_daily")
     .where("date", ">=", startKey)
     .where("date", "<=", endKey)
-    .get();
+    .select(
+      "date",
+      new FieldPath("rankingBySeason", CURRENT_NBA_SEASON_KEY),
+      "leagues.nba"
+    );
 
   const aggByUid = new Map<string, Agg>();
-  for (const doc of statsSnap.docs) {
+  for await (const doc of streamDocs(statsQuery)) {
     const data = doc.data() as Record<string, unknown>;
     const dateKey = String(data.date ?? "");
     const uid = uidFromDailyDocId(doc.id, dateKey);
@@ -356,14 +399,14 @@ export async function rebuildMonthlyReportsCore(opts?: {
     const settledEnd = new Date(
       rankingPeriodDayBoundsUtc(addDaysToDateKey(endKey, 1)).start.getTime() - 1
     );
-    const postSnap = await db()
+    const postsQuery = db()
       .collection("posts")
       .where("status", "==", "final")
       .where("settledAt", ">=", settledStart)
       .where("settledAt", "<=", settledEnd)
-      .get();
+      .select(...REPORT_POST_FIELDS);
 
-    for (const doc of postSnap.docs) {
+    for await (const doc of streamDocs(postsQuery)) {
       const p = doc.data();
       const uid = p.authorUid as string | undefined;
       if (!uid) continue;

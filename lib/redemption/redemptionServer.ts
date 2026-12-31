@@ -2,6 +2,7 @@
  * Admin — 商品交換申請の読取・作成・状態遷移
  */
 
+import { recordOperation } from "@/lib/admin/operationLog";
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import {
@@ -583,6 +584,7 @@ export type AdminRedemptionPatch = {
 
 export async function adminUpdateRedemption(
   db: Firestore,
+  actorUid: string,
   id: string,
   patch: AdminRedemptionPatch
 ): Promise<{ ok: true; request: RedemptionRequest } | { ok: false; error: string }> {
@@ -669,6 +671,11 @@ export async function adminUpdateRedemption(
       },
       { merge: true }
     );
+    const fields = (["status", "trackingNumber", "trackingCarrier", "orderReference", "adminNote"] as const)
+      .filter(key => patch[key] !== undefined && patch[key] !== existing[key]);
+    recordOperation(db, tx, actorUid, id, {
+      action: "redemption.update", from: existing.status, to: nextStatus, fields,
+    });
     return null;
   }).catch((err: unknown) => {
     if (err instanceof Error && ["invalid_reserved", "insufficient_units"].includes(err.message)) return err.message;
