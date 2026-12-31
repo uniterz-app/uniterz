@@ -74,8 +74,8 @@ export function rankingsTexts(language: string | null | undefined) {
       fr: "Pickup NBA Cup. Égalité : plus de meilleurs marqueurs.",
     }),
     christmasRankingHint: L(lang, {
-      ja: "クリスマスゲームのピックアップ。同点は最多得点者的中が多い人です。",
-      en: "Christmas pickup. Ties go to whoever hit more top scorers.",
+      ja: "クリスマスゲームのピックアップ。連勝は0から。同点は最多得点者的中が多い人です。",
+      en: "Christmas pickup. Streaks start at 0. Ties go to whoever hit more top scorers.",
       ko: "크리스마스 픽업. 동점은 최다득점자 적중이 많은 사람입니다.",
       zh: "圣诞大战 Pickup。同分看命中最多得分手次数。",
       es: "Pickup de Navidad. Empate: más máximos anotadores.",

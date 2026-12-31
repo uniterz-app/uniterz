@@ -1,3 +1,4 @@
+import { demo } from "../lib/networkTarget";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { InteractionManager } from "react-native";
 import { useFirebaseUser } from "../auth/FirebaseUserProvider";
@@ -23,7 +24,7 @@ function scheduleAfterPrimerDismissed(onReady: () => void) {
 export default function NativePushNotificationsHost() {
   const { fUser, status } = useFirebaseUser();
   const uid = fUser?.uid ?? null;
-  const authed = status === "ready" && !!uid;
+  const authed = !demo && status === "ready" && !!uid;
   const { language } = useNativeUserLanguage(uid);
   const [primerOpen, setPrimerOpen] = useState(false);
   const settledRef = useRef<(() => void) | null>(null);

@@ -2232,8 +2232,8 @@ export default function PredictModal({
                           | null
                           | undefined;
                         if (raw instanceof Date) return raw.getTime();
-                        if (typeof raw === "number" && Number.isFinite(raw))
-                          return raw;
+                        if (typeof raw === "number")
+                          return Number.isFinite(raw) ? raw : null;
                         if (raw && typeof raw.toMillis === "function") {
                           const ms = raw.toMillis();
                           return Number.isFinite(ms) ? ms : null;

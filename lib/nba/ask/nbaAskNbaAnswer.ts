@@ -1785,8 +1785,6 @@ export async function answerNbaAskQuery(ctx: NbaAskNbaContext, intent: NbaAskInt
         return disciplineAnswer(ctx, intent, { team: abbr(t.teamId) }, abbr(t.teamId));
       case "team_payroll":
         return teamPayroll(ctx, t.teamId);
-      case "team_draft_picks":
-        return withView(teamDraftPicks(ctx, t.teamId), tv("draft_picks"));
       case "team_splits":
         return teamSplits(ctx, t.teamId, intent);
       case "team_position_defense":

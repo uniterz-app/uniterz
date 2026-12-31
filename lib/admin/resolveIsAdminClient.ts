@@ -1,47 +1,38 @@
-/**
- * クライアント共通: Custom Claim + /api/admin/session で管理者判定（UID リスト非公開）
- */
-import { ADMIN_CLAIM } from "@/lib/admin/adminClaim";
-
 type TokenUser = {
+  uid: string;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
-  getIdTokenResult: (forceRefresh?: boolean) => Promise<{
-    claims: Record<string, unknown>;
-  }>;
 };
 
-export async function resolveIsAdminClient(
+// 同時に開始した確認だけ共有し、完了済みの許可は次の画面に持ち越さない。
+const pending = new WeakMap<TokenUser, Map<string, Promise<boolean>>>();
+
+export function resolveIsAdminClient(
   user: TokenUser,
   apiBaseUrl?: string | null
 ): Promise<boolean> {
   const base = (apiBaseUrl ?? "").replace(/\/$/, "");
-  const path = `${base}/api/admin/session`;
+  const requests = pending.get(user) ?? new Map<string, Promise<boolean>>();
+  const previous = requests.get(base);
+  if (previous) return previous;
+  const request = checkSession(user, base).finally(() => requests.delete(base));
+  requests.set(base, request);
+  pending.set(user, requests);
+  return request;
+}
 
+async function checkSession(user: TokenUser, base: string): Promise<boolean> {
   try {
     const token = await user.getIdToken();
-    const res = await fetch(path, {
+    const res = await fetch(`${base}/api/admin/session`, {
       method: "GET",
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
-    if (res.ok) {
-      const json = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        admin?: boolean;
-      } | null;
-      if (json?.ok === true && json.admin === true) {
-        await user.getIdToken(true);
-        return true;
-      }
-      return false;
-    }
-  } catch {
-    // オフライン時は既存 claim にフォールバック
-  }
-
-  try {
-    const result = await user.getIdTokenResult();
-    return result.claims?.[ADMIN_CLAIM] === true;
+    if (!res.ok) return false;
+    const body = await res.json();
+    if (body?.ok !== true || body.admin !== true) return false;
+    await user.getIdToken(true);
+    return true;
   } catch {
     return false;
   }

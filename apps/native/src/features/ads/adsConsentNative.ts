@@ -1,3 +1,4 @@
+import { demo } from "../../lib/networkTarget";
 /**
  * 広告の同意（EU / イギリス / スイス の UMP）と、広告 SDK の初期化の入口。
  *
@@ -28,7 +29,7 @@ function hasGoogleMobileAdsNative(): boolean {
 
 /** 広告 SDK を読み込む。ネイティブ部分が無いビルドでは null（例外で起動を止めない） */
 export function loadAdsModuleNative(): AdsModuleNative | null {
-  if (!hasGoogleMobileAdsNative()) return null;
+  if (demo || !hasGoogleMobileAdsNative()) return null;
   try {
     return require("react-native-google-mobile-ads") as AdsModuleNative;
   } catch {

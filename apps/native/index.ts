@@ -1,3 +1,4 @@
+import "./src/lib/installLocalGuard";
 import "./src/theme/themeColorRuntime";
 import "react-native-gesture-handler";
 import "react-native-reanimated";

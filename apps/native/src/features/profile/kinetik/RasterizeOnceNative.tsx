@@ -278,12 +278,9 @@ export default function RasterizeOnceNative({
 
   if (uri) {
     return (
-      <Image
-        source={{ uri }}
-        style={{ position: "absolute", top: 0, left: 0, width, height }}
-        resizeMode="stretch"
-        pointerEvents="none"
-      />
+      <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0 }}>
+        <Image source={{ uri }} style={{ width, height }} resizeMode="stretch" />
+      </View>
     );
   }
 

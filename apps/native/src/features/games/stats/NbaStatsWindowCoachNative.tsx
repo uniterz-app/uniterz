@@ -254,7 +254,7 @@ export default function NbaStatsWindowCoachNative({
         ) : (
           <View pointerEvents="none" style={[styles.dim, StyleSheet.absoluteFillObject]} />
         )}
-        {centerCard ? (
+        {centerCard || !rect ? (
           <View pointerEvents="box-none" style={styles.centerHost}>
             <View style={[styles.cardShell, { width: screenW - 56 }]}>
               <Animated.View

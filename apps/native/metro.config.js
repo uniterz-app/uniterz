@@ -92,6 +92,18 @@ const RN_SCROLL_VIEW_SUFFIX = path.join(
 );
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // 共有コードの Web 用 Firebase 初期化を、開発時のみ Native の接続に揃える。
+  if (
+    /(^|\/)firebase(?:\.ts)?$/.test(moduleName) &&
+    (platform === "ios" || platform === "android") &&
+    (context.dev || process.env.APP_VARIANT === "preview" || process.env.EXPO_PUBLIC_LOCAL_ONLY === "1")
+  ) {
+    const name = moduleName.replace(/\.ts$/, "");
+    const shared = ["@/lib/firebase", "./lib/firebase", "lib/firebase"].includes(name) ||
+      path.resolve(path.dirname(context.originModulePath), name) === path.join(workspaceRoot, "lib/firebase");
+    if (shared) return { type: "sourceFile", filePath: path.join(projectRoot, "src/lib/firebase.ts") };
+  }
+
   // アプリ側の Text / TextInput だけ文字拡大なしに差し替える（node_modules とシム自身は本物）
   if (
     moduleName === "react-native" &&

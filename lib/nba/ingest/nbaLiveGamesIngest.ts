@@ -2,6 +2,7 @@
  * BDL ライブ/当日試合 → Firestore `games` のスコア + liveStats。
  * 公開 API は Firestore のみ読む（都度 BDL 禁止）。
  */
+import { isDeepStrictEqual } from "node:util";
 import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { fetchBdlGames, type BdlGame } from "@/lib/nba/bdl/fetchBdlGames";
@@ -37,7 +38,28 @@ const DISCIPLINE_CHECK_EVERY_MIN = 2;
 /** 開始からこの時間を過ぎても box の得点者が取れなければ、得点者なしで確定させる */
 const FINAL_WITHOUT_LEADERS_AFTER_MS = 3.5 * 60 * 60 * 1000;
 
+// 大きな liveStats を再取得せず、確定判定と試合前の差分確認に必要な項目だけ読む。
+const PREVIOUS_GAME_FIELDS = [
+  "final", "finalAt", "leadingScorers", "liveStarterIds", "liveSyncedAt",
+  "league", "season", "seasonPhase", "status", "startAt", "startAtJst",
+  "startAtJstIso", "roundLabel", "home", "away", "homeTeamId", "awayTeamId",
+  "homeTeamName", "awayTeamName", "homeScore", "awayScore", "score",
+  "countsForRanking", "bdlGameId", "bdlSeasonYear", "postponed", "istStage", "source",
+];
+
+function unchangedSchedule(previous: Record<string, unknown>, next: Record<string, unknown>) {
+  if (previous.liveSyncedAt == null) return false;
+  return Object.entries(next).every(([key, value]) => {
+    if (key === "updatedAt" || key === "liveSyncedAt") return true;
+    const old = previous[key];
+    return value instanceof Timestamp
+      ? old instanceof Timestamp && old.isEqual(value)
+      : isDeepStrictEqual(old, value);
+  });
+}
+
 type PrevGameState = {
+  data: Record<string, unknown>;
   final: boolean;
   finalAt: boolean;
   hasLeadingScorers: boolean;
@@ -220,11 +242,14 @@ export async function ingestNbaLiveGamesFromBdl(
       ]),
     ];
     const snaps = docIds.length
-      ? await db.getAll(...docIds.map((id) => db.collection("games").doc(id)))
+      ? await db.getAll(...docIds.map((id) => db.collection("games").doc(id)), {
+          fieldMask: PREVIOUS_GAME_FIELDS,
+        })
       : [];
     for (const snap of snaps) {
       const d = (snap.data() ?? {}) as Record<string, unknown>;
       prevByDocId.set(snap.id, {
+        data: d,
         final: d.final === true,
         finalAt: d.finalAt != null,
         hasLeadingScorers:
@@ -345,7 +370,6 @@ export async function ingestNbaLiveGamesFromBdl(
         box,
       });
     }
-    if (sampleGameIds.length < 8) sampleGameIds.push(docId);
     if (settleNow) {
       finalizedGameIds.add(docId);
       patch.finalAt = FieldValue.serverTimestamp();
@@ -361,17 +385,21 @@ export async function ingestNbaLiveGamesFromBdl(
     if (!dryRun) {
       const { id: _id, startAtMs, startAtJstIso, ...rest } = mappedGame;
       const ref = db.collection("games").doc(docId);
-      await ref.set(
-        {
-          ...rest,
-          startAt: Timestamp.fromMillis(startAtMs),
-          startAtJst: Timestamp.fromMillis(startAtMs),
-          startAtJstIso,
-          ...patch,
-        },
-        { merge: true }
-      );
+      const next = {
+        ...rest,
+        startAt: Timestamp.fromMillis(startAtMs),
+        startAtJst: Timestamp.fromMillis(startAtMs),
+        startAtJstIso,
+        ...patch,
+      };
+      // 初回同期、ボックス取得時、試合中・確定時は従来どおり保存する。
+      if (status === "scheduled" && !box && prev && unchangedSchedule(prev.data, next)) {
+        skipped += 1;
+        continue;
+      }
+      await ref.set(next, { merge: true });
     }
+    if (sampleGameIds.length < 8) sampleGameIds.push(docId);
     gamesUpdated += 1;
     if (liveStats) liveStatsWritten += 1;
   }

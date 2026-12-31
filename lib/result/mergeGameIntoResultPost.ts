@@ -1,11 +1,11 @@
-import type { MatchCardProps } from "@/app/component/games/MatchCard";
+import type { MatchCardData } from "@/lib/games/matchCardData";
 import type { PkScore } from "@/lib/games/pkScore";
 import type { PredictionPostV2 } from "@/types/prediction-post-v2";
 
 /** 試合カードの最新状態をリザルト投稿に反映（オーバーレイ用 MatchCard） */
 export function mergeGameIntoResultPost(
   post: PredictionPostV2,
-  game: MatchCardProps
+  game: MatchCardData
 ): PredictionPostV2 {
   const homeTeamId =
     (game.home?.teamId?.trim() || post.home?.teamId?.trim()) || "";

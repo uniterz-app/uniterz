@@ -1,0 +1,80 @@
+{
+  "identifier": "BB683A95",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "5000",
+      "familyShareable": false,
+      "internalID": "8000000003",
+      "localizations": [
+        {
+          "description": "Uniterz Pro シーズンパス",
+          "displayName": "シーズンパス",
+          "locale": "ja"
+        }
+      ],
+      "productID": "uniterz_pro_season",
+      "referenceName": "シーズンパス",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "ja",
+    "_storefront": "JPN",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "7000000001",
+      "localizations": [],
+      "name": "Uniterz Pro",
+      "subscriptions": [
+        {
+          "displayPrice": "280",
+          "familyShareable": false,
+          "internalID": "8000000001",
+          "localizations": [
+            {
+              "description": "Uniterz Pro 週額",
+              "displayName": "週額",
+              "locale": "ja"
+            }
+          ],
+          "productID": "uniterz_pro_weekly",
+          "referenceName": "週額",
+          "type": "RecurringSubscription",
+          "adHocOffers": [],
+          "codeOffers": [],
+          "groupNumber": 1,
+          "recurringSubscriptionPeriod": "P1W",
+          "subscriptionGroupID": "7000000001"
+        },
+        {
+          "displayPrice": "780",
+          "familyShareable": false,
+          "internalID": "8000000002",
+          "localizations": [
+            {
+              "description": "Uniterz Pro 月額",
+              "displayName": "月額",
+              "locale": "ja"
+            }
+          ],
+          "productID": "uniterz_pro_monthly",
+          "referenceName": "月額",
+          "type": "RecurringSubscription",
+          "adHocOffers": [],
+          "codeOffers": [],
+          "groupNumber": 1,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "7000000001"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

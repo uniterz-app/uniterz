@@ -71,14 +71,6 @@ export async function POST(req: Request) {
 
   const sub = event.data.object as Stripe.Subscription;
 
-  console.log("[CANCEL PLAN] Subscription:", {
-    id: sub.id,
-    cancel_at: sub.cancel_at,
-    cancel_at_period_end: sub.cancel_at_period_end,
-    cancellation_details: sub.cancellation_details,
-    current_period_end: (sub as any).current_period_end,
-    metadata: sub.metadata,
-  });
 
   const uid = sub.metadata?.uid;
   if (!uid) {
@@ -96,12 +88,12 @@ export async function POST(req: Request) {
 
   console.log("[CANCEL PLAN] hasCancelReservation:", hasCancelReservation);
 
-  if (!hasCancelReservation) {
+  if (!hasCancelReservation || (sub.status !== "active" && sub.status !== "trialing")) {
     console.log("[CANCEL PLAN] No cancel reservation → skip");
     return NextResponse.json({ received: true });
   }
 
-  const periodEndSec = (sub as any).current_period_end;
+  const periodEndSec = (sub as any).current_period_end ?? sub.items.data[0]?.current_period_end;
   if (typeof periodEndSec !== "number") {
     console.error("[CANCEL PLAN] current_period_end missing");
     return NextResponse.json({ received: true });
@@ -112,19 +104,11 @@ export async function POST(req: Request) {
   /* =====================
      Firestore 更新（解約予約）
   ===================== */
-  await db.collection("users").doc(uid).set(
-    {
-      cancelAtPeriodEnd: true,
-      proUntil: Timestamp.fromMillis(periodEndSec * 1000),
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
-
-  console.log("[CANCEL PLAN] Firestore updated:", {
-    uid,
+  const { patchCurrentBilling } = await import("@/lib/billing/userBillingSecure");
+  await patchCurrentBilling(db, uid, { provider: "stripe", id: sub.id }, {
     cancelAtPeriodEnd: true,
-    proUntil: periodEndSec,
+    proUntil: Timestamp.fromMillis(periodEndSec * 1000),
+    updatedAt: FieldValue.serverTimestamp(),
   });
 
   return NextResponse.json({ received: true });

@@ -1,3 +1,4 @@
+import { configuredApi } from "../../lib/networkTarget";
 import type { CommunityLeague, CommunityMetric, CommunityPeriodType } from "../../../../../lib/communities/types";
 import type { GroupMemberPreview } from "../../../../../lib/communities/memberPreviews";
 import {
@@ -8,7 +9,7 @@ import { getUniterzApiBaseUrl } from "../games/submitPredictionApi";
 
 /** @deprecated Prefer communityApiUrl — 生の env は実機で 127.0.0.1 のまま不通になる */
 export const COMMUNITY_API_BASE =
-  process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? "";
+  configuredApi?.replace(/\/$/, "") ?? "";
 
 export type CommunityListGroup = {
   id: string;

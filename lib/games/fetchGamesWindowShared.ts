@@ -4,6 +4,7 @@
  * TTL + inflight で同一窓の二重 fetch を抑える。
  */
 
+import { abortError, waitForPublicRequest } from "./sharedPublicRequest";
 import type { League } from "@/lib/leagues";
 import { reviveGameDocs } from "@/lib/games/gameDocJson";
 import { GAMES_WINDOW_PLUS_MINUS_DEFAULT } from "@/lib/games/gamesWindowConstants";
@@ -47,12 +48,6 @@ type CacheEntry = {
 
 const resultCache = new Map<string, CacheEntry>();
 const resultInflight = new Map<string, Promise<FetchGamesWindowResult>>();
-
-function abortError(): Error {
-  const err = new Error("Aborted");
-  err.name = "AbortError";
-  return err;
-}
 
 function buildGamesWindowCacheKey(params: FetchGamesWindowParams): string {
   const base = (params.apiBaseUrl ?? "").replace(/\/$/, "");
@@ -98,28 +93,22 @@ async function fetchGamesWindowNetwork(
   const controller = new AbortController();
   const timeoutMs = 8_000;
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  // 共有 inflight 中に片方が abort しても他方を殺さない（timeout のみ）
-  const callerSignal = params.signal;
-
   let res: Response;
+  let text: string;
   try {
-    if (callerSignal?.aborted) {
-      throw abortError();
-    }
     res = await fetch(url, {
       method: "GET",
       cache: "default",
       signal: controller.signal,
     });
+    text = await res.text();
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("games_window_timeout");
+    throw error;
   } finally {
     clearTimeout(timeoutId);
   }
 
-  if (callerSignal?.aborted) {
-    throw abortError();
-  }
-
-  const text = await res.text().catch(() => "");
   type GamesWindowJson = {
     ok?: boolean;
     rows?: Record<string, unknown>[];
@@ -162,35 +151,31 @@ async function fetchGamesWindowNetwork(
 export async function fetchGamesWindowShared(
   params: FetchGamesWindowParams
 ): Promise<FetchGamesWindowResult> {
+  if (params.signal?.aborted) throw abortError();
   const key = buildGamesWindowCacheKey(params);
-  const force = params.force === true;
-
-  if (!force) {
-    const hit = resultCache.get(key);
-    if (hit && Date.now() - hit.at < GAMES_WINDOW_FETCH_TTL_MS) {
-      if (params.signal?.aborted) {
-        throw abortError();
-      }
-      return hit.value;
-    }
+  if (!params.force) {
     const pending = resultInflight.get(key);
-    if (pending) {
-      if (params.signal?.aborted) {
-        throw abortError();
-      }
-      return pending;
-    }
+    if (pending) return waitForPublicRequest(pending, params.signal);
+    const hit = resultCache.get(key);
+    if (hit && Date.now() - hit.at < GAMES_WINDOW_FETCH_TTL_MS) return hit.value;
   }
 
   const promise = fetchGamesWindowNetwork(params)
     .then((value) => {
-      resultCache.set(key, { at: Date.now(), value });
+      // 手動更新より遅れて届いた古い結果を保存しない。
+      if (resultInflight.get(key) === promise) {
+        const now = Date.now();
+        for (const [id, entry] of resultCache) {
+          if (now - entry.at >= GAMES_WINDOW_FETCH_TTL_MS) resultCache.delete(id);
+        }
+        resultCache.set(key, { at: now, value });
+      }
       return value;
     })
     .finally(() => {
-      resultInflight.delete(key);
+      if (resultInflight.get(key) === promise) resultInflight.delete(key);
     });
 
   resultInflight.set(key, promise);
-  return promise;
+  return waitForPublicRequest(promise, params.signal);
 }

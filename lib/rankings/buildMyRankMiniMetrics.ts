@@ -1,9 +1,16 @@
-import type { MyRankMiniMetric } from "@/app/component/rankings/MyRankCard";
 import {
   dayDeltaLabelForMetric,
   type MyRankMetricValueDeltas,
 } from "@/lib/rankings/myRankMetricValueDeltas";
 import type { RankingLeagueSource } from "@/lib/rankings/rankingLeagueSource";
+
+export type MyRankMiniMetric = {
+  key: string;
+  label: string;
+  value: string;
+  pct: number;
+  dayDelta?: string | null;
+};
 
 type StatsRow = {
   totalPoints?: number;

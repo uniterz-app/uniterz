@@ -5,7 +5,7 @@
  *
  * 全経路で identity を同期 prime してから遷移する（コールドオープン防止）。
  */
-import type { NavigationProp, ParamListBase } from "@react-navigation/native";
+import { CommonActions, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 import type { PublicProfileParams } from "./types";
 import { warmPublicProfileNative } from "../features/profile/warmPublicProfileNative";
 import { peekPublicProfileIdentity } from "../../../../lib/profile/publicProfileIdentityCache";
@@ -71,7 +71,7 @@ function openOnCurrentStack(
     nav.push("PublicProfile", screenParams);
     return;
   }
-  navigation.navigate("PublicProfile" as never, screenParams as never);
+  navigation.dispatch(CommonActions.navigate("PublicProfile", screenParams));
 }
 
 export function navigateToPublicProfileNative(
@@ -114,15 +114,9 @@ export function navigateToPublicProfileNative(
     currentTab === "RankingsTab" ||
     currentTab === "ResultTab"
   ) {
-    navigation.navigate(
-      currentTab as never,
-      { screen: "PublicProfile", params: screenParams } as never
-    );
+    navigation.dispatch(CommonActions.navigate(currentTab, { screen: "PublicProfile", params: screenParams }));
     return;
   }
 
-  navigation.navigate(
-    "ProfileTab" as never,
-    { screen: "PublicProfile", params: screenParams } as never
-  );
+  navigation.dispatch(CommonActions.navigate("ProfileTab", { screen: "PublicProfile", params: screenParams }));
 }

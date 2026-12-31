@@ -42,9 +42,8 @@ import {
   parseDateKeyInTimeZone,
   shiftCalendarMonthStart,
 } from "../../../../../lib/time/zonedTime";
-import { fetchMonthHasGames } from "../../../../../lib/games/fetchMonthHasGames";
 import {
-  adjacentMonthsHaveGameDays,
+  gameDaysFromKeys,
   firstGameDayKeyInMonth,
 } from "../../../../../lib/games/gameDayIndex";
 import { useGameDayIndex } from "../../../../../lib/games/useGameDayIndex";
@@ -60,7 +59,8 @@ import {
 } from "../../../../../lib/games/fetchNextGameDayAfter";
 import {
   mergeScheduleMyPostsCache,
-  missingScheduleMyPostGameIds,
+  loadScheduleMyPosts,
+  recheckScheduleMyPosts,
   peekScheduleMyPosts,
   unknownScheduleMyPostGameIds,
   type ScheduleMyPostsMap,
@@ -742,6 +742,25 @@ export default function GamesHomeScreen({
     }
   }, [tutorialPhase]);
 
+  useEffect(() => {
+    const uid = fUser?.uid;
+    if (authStatus !== "ready" || !uid) {
+      setStatsMovedCoachSeen(false);
+      return;
+    }
+    let cancelled = false;
+    void AsyncStorage.getItem(`nba-stats-moved-to-nav:${uid}`)
+      .then((seen) => {
+        if (!cancelled) setStatsMovedCoachSeen(Boolean(seen));
+      })
+      .catch(() => {
+        if (!cancelled) setStatsMovedCoachSeen(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authStatus, fUser?.uid]);
+
   useLayoutEffect(() => {
     const inWorld = tutorialPhase === "welcome" && welcomeHandoff !== "profile";
     /** 飛行中もナビは出さない。着地（welcome 終了）でフェードイン */
@@ -887,6 +906,8 @@ export default function GamesHomeScreen({
   const [countdownNowMs, setCountdownNowMs] = useState(() => Date.now());
   const [userDisplayName, setUserDisplayName] = useState("");
   const { language, timeZone: dayTimeZone } = useNativeUserLanguageFromAuth();
+  /** STATS 移動の案内を閉じたあとだけ、連勝クイズの案内を出す */
+  const [statsMovedCoachSeen, setStatsMovedCoachSeen] = useState(false);
   const gamesLanguage = useMemo(() => toNativeGamesLanguage(language), [language]);
   /** ロード完了直後の日付チップのみ入場アニメ（窓移動での再マウント連打を防ぐ） */
   const [dayStripEntranceEnabled, setDayStripEntranceEnabled] = useState(true);
@@ -1097,6 +1118,7 @@ export default function GamesHomeScreen({
         for (const id of result.okIds) next.add(id);
         return next;
       });
+      if (fUser?.uid) recheckScheduleMyPosts(fUser.uid, result.okIds);
       setMyPredictionsReloadNonce((n) => n + 1);
       setBatchScores((prev) => {
         const next = { ...prev };
@@ -1548,72 +1570,15 @@ export default function GamesHomeScreen({
     []
   );
   /** Web `gameDaysForStrip` 相当: 取得窓の試合日をそのまま出す（月で切らない） */
-  const dayStripDates = useMemo(() => {
-    const parsed = dateKeysForDayStrip
-      .map((key) => parseDateKeyInTimeZone(key, dayTimeZone))
-      .filter((d): d is Date => d != null);
-    if (parsed.length === 0) {
-      return [startOfLocalDay(selectedDate)];
-    }
-    return parsed;
-  }, [dateKeysForDayStrip, selectedDate]);
+  const seasonDates = useMemo(
+    () => gameDaysFromKeys(dateKeysForDayStrip, dayTimeZone),
+    [dateKeysForDayStrip, dayTimeZone]
+  );
+  const dayStripDates = useMemo(
+    () => seasonDates.length ? seasonDates : [startOfLocalDay(selectedDate)],
+    [seasonDates, selectedDate]
+  );
 
-  const [adjacentMonthHasGames, setAdjacentMonthHasGames] = useState({
-    prev: true,
-    next: true,
-    loading: true,
-  });
-
-  useEffect(() => {
-    if (seasonGameDayKeys) {
-      const adj = adjacentMonthsHaveGameDays(
-        seasonGameDayKeys,
-        selectedDate,
-        dayTimeZone
-      );
-      setAdjacentMonthHasGames((s) =>
-        !s.loading && s.prev === adj.prev && s.next === adj.next
-          ? s
-          : { ...adj, loading: false }
-      );
-      return;
-    }
-    let cancelled = false;
-    setAdjacentMonthHasGames((s) => ({ ...s, loading: true }));
-    const prevAnchor = shiftCalendarMonthStart(selectedDate, -1, dayTimeZone);
-    const nextAnchor = shiftCalendarMonthStart(selectedDate, 1, dayTimeZone);
-    void Promise.all([
-      fetchMonthHasGames({
-        league: selectedLeague,
-        monthAnchor: prevAnchor,
-        timeZone: dayTimeZone,
-        apiBaseUrl: getUniterzApiBaseUrl(),
-      }),
-      fetchMonthHasGames({
-        league: selectedLeague,
-        monthAnchor: nextAnchor,
-        timeZone: dayTimeZone,
-        apiBaseUrl: getUniterzApiBaseUrl(),
-      }),
-    ])
-      .then(([hasPrev, hasNext]) => {
-        if (!cancelled) {
-          setAdjacentMonthHasGames({
-            prev: hasPrev,
-            next: hasNext,
-            loading: false,
-          });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAdjacentMonthHasGames({ prev: true, next: true, loading: false });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedDate, selectedLeague, seasonGameDayKeys, dayTimeZone]);
   const selectedLeagueOption = useMemo(
     () => LEAGUE_OPTIONS.find((option) => option.id === selectedLeague) ?? LEAGUE_OPTIONS[0],
     [selectedLeague]
@@ -1646,13 +1611,13 @@ export default function GamesHomeScreen({
     }, [])
   );
 
-  const gameIdSet = useMemo(
-    () => new Set(games.map((g) => String(g.id ?? "")).filter(Boolean)),
+  const gameIdsKey = useMemo(
+    () => games.map(g => String(g.id ?? "")).filter(Boolean).sort().join(","),
     [games]
   );
-  const gameIdsKey = useMemo(
-    () => [...gameIdSet].sort().join(","),
-    [gameIdSet]
+  const gameIdSet = useMemo(
+    () => new Set(gameIdsKey ? gameIdsKey.split(",") : []),
+    [gameIdsKey]
   );
   const isSoccerPredict =
     String(selectedGame?.league ?? "").toLowerCase() === "pl" ||
@@ -1861,53 +1826,45 @@ export default function GamesHomeScreen({
     async function fetchPostsForGameIds(need: string[]): Promise<ScheduleMyPostsMap> {
       const found: ScheduleMyPostsMap = {};
       if (need.length === 0) return found;
-      const snaps = [];
-      const IN_LIMIT = 30;
-      for (let i = 0; i < need.length; i += IN_LIMIT) {
-        const chunk = need.slice(i, i + IN_LIMIT);
-        snaps.push(
-          getDocs(
-            query(
-              collection(db, "posts"),
-              where("authorUid", "==", fUser!.uid),
-              where("gameId", "in", chunk),
-              where("schemaVersion", "==", 2)
-            )
-          )
-        );
-      }
-      const settled = await Promise.all(snaps);
-      for (const snap of settled) {
-        snap.docs.forEach((row) => {
-          const rowData = row.data();
-          const gameId = String(rowData?.gameId ?? "");
-          if (!gameId) return;
-          const winnerRaw = rowData?.prediction?.winner;
-          const homeRaw = rowData?.prediction?.score?.home;
-          const awayRaw = rowData?.prediction?.score?.away;
-          found[gameId] = {
-            postId: row.id,
-            winner:
-              winnerRaw === "home" ||
-              winnerRaw === "away" ||
-              winnerRaw === "draw"
-                ? winnerRaw
-                : undefined,
-            score:
-              typeof homeRaw === "number" && typeof awayRaw === "number"
-                ? { home: homeRaw, away: awayRaw }
-                : undefined,
-            comment:
-              typeof rowData?.comment === "string" ? rowData.comment : "",
-            updatedAt: rowData?.updatedAt ?? null,
-            goalScorer: rowData?.prediction?.goalScorer ?? null,
-            postStats:
-              rowData?.stats && typeof rowData.stats === "object"
-                ? (rowData.stats as Record<string, unknown>)
-                : null,
-          };
-        });
-      }
+      const snap = await getDocs(
+        query(
+          collection(db, "posts"),
+          where("authorUid", "==", fUser!.uid),
+          where("gameId", "in", need),
+          where("schemaVersion", "==", 2)
+        )
+      );
+      // オフラインの部分的な結果では、欠けている試合を未投稿と断定できない。
+      if (snap.metadata.fromCache) throw new Error("schedule_posts_offline");
+      snap.docs.forEach((row) => {
+        const rowData = row.data();
+        const gameId = String(rowData?.gameId ?? "");
+        if (!gameId) return;
+        const winnerRaw = rowData?.prediction?.winner;
+        const homeRaw = rowData?.prediction?.score?.home;
+        const awayRaw = rowData?.prediction?.score?.away;
+        found[gameId] = {
+          postId: row.id,
+          winner:
+            winnerRaw === "home" ||
+            winnerRaw === "away" ||
+            winnerRaw === "draw"
+              ? winnerRaw
+              : undefined,
+          score:
+            typeof homeRaw === "number" && typeof awayRaw === "number"
+              ? { home: homeRaw, away: awayRaw }
+              : undefined,
+          comment:
+            typeof rowData?.comment === "string" ? rowData.comment : "",
+          updatedAt: rowData?.updatedAt ?? null,
+          goalScorer: rowData?.prediction?.goalScorer ?? null,
+          postStats:
+            rowData?.stats && typeof rowData.stats === "object"
+              ? (rowData.stats as Record<string, unknown>)
+              : null,
+        };
+      });
       return found;
     }
     async function loadMyPredictions() {
@@ -1967,34 +1924,11 @@ export default function GamesHomeScreen({
 
         applyMap(peekScheduleMyPosts(fUser.uid, gameIds));
 
-        const needDay = missingScheduleMyPostGameIds(fUser.uid, gameIds).filter(
-          (id) => !isLocalOnlyScheduleGameId(id)
-        );
-        if (needDay.length > 0) {
-          const foundDay = await fetchPostsForGameIds(needDay);
-          if (!alive) return;
-          mergeScheduleMyPostsCache(fUser.uid, needDay, foundDay);
-          applyMap(peekScheduleMyPosts(fUser.uid, gameIds));
-        }
-
-        const needWindow = missingScheduleMyPostGameIds(
-          fUser.uid,
-          windowGameIds
-        ).filter((id) => !isLocalOnlyScheduleGameId(id));
-        if (needWindow.length === 0) return;
-        const foundWindow = await fetchPostsForGameIds(needWindow);
-        if (!alive) return;
-        mergeScheduleMyPostsCache(fUser.uid, needWindow, foundWindow);
-        applyMap(peekScheduleMyPosts(fUser.uid, gameIds));
+        const targets = [...gameIds, ...windowGameIds].filter(id => !isLocalOnlyScheduleGameId(id));
+        const loaded = await loadScheduleMyPosts(fUser.uid, targets, fetchPostsForGameIds);
+        if (alive && loaded) applyMap(peekScheduleMyPosts(fUser.uid, gameIds));
       } catch {
-        if (!alive) return;
-        const remoteIds = gameIds.filter((id) => !isLocalOnlyScheduleGameId(id));
-        if (remoteIds.length > 0) {
-          mergeScheduleMyPostsCache(fUser.uid, remoteIds, {});
-        }
-        setPredictedGameIds(new Set());
-        setMyPostIdByGameId({});
-        setMyPredictionByGameId({});
+        // 通信失敗を「未投稿」として保存せず、復元済みの表示を維持する。
       }
     }
     if (myPostsHydrated) void loadMyPredictions();
@@ -2222,7 +2156,6 @@ export default function GamesHomeScreen({
   function moveToAdjacentMonth(delta: -1 | 1) {
     skipAutoAdvanceRef.current = true;
     suppressAutoAdvanceForTodayRef.current = true;
-    if (adjacentMonthHasGames.loading) return;
     const monthStart = shiftCalendarMonthStart(selectedDate, delta, dayTimeZone);
     const firstKey = seasonGameDayKeys
       ? firstGameDayKeyInMonth(seasonGameDayKeys, monthStart, dayTimeZone)
@@ -3379,9 +3312,9 @@ export default function GamesHomeScreen({
           onPrevMonth={goPrevMonth}
           onNextMonth={goNextMonth}
           onMoveToToday={moveToTodayGameDay}
-          canPrevMonth={!adjacentMonthHasGames.loading}
-          canNextMonth={!adjacentMonthHasGames.loading}
-          monthNavBusy={adjacentMonthHasGames.loading}
+          canPrevMonth
+          canNextMonth
+          monthNavBusy={false}
           entranceEnabled={dayStripEntranceEnabled}
           reduceMotion={reduceMotion}
           motionKey={headerMotionKey}
@@ -3839,6 +3772,7 @@ export default function GamesHomeScreen({
         onOpenToday={() => navigation.navigate("DailyLeaders")}
         onOpenBuzz={() => navigation.navigate("TradeBuzz")}
         onOpenQuiz={() => navigation.navigate("NbaQuiz")}
+        quizTutorialTargetId="games-quiz-edge"
         todayUnread={todayUniterzUnread}
         buzzUnread={tradeBuzzUnread}
         statsTutorialTargetId="games-stats-edge"
@@ -3856,6 +3790,28 @@ export default function GamesHomeScreen({
           language === "ja"
             ? "試合一覧の右端からは開けなくなりました。下のナビから開きます。"
             : "It no longer opens from the edge of the games list. Use the tab below."
+        }
+        onDismiss={() => setStatsMovedCoachSeen(true)}
+      />
+      <NbaStatsWindowCoachNative
+        measureTargetId="games-quiz-edge"
+        active={
+          statsMovedCoachSeen &&
+          isFocused &&
+          !tutorialActive &&
+          tutorialPhase !== "welcome" &&
+          !(batchMode && isProUser)
+        }
+        language={String(language ?? "en")}
+        seenId="nba-streak-quiz-added"
+        centerCard
+        title={
+          language === "ja" ? "連勝クイズを追加しました" : "Streak quiz is here"
+        }
+        body={
+          language === "ja"
+            ? "右端の QUIZ から開けます。"
+            : "Open it from QUIZ on the right edge."
         }
       />
       {batchMode && isProUser ? (

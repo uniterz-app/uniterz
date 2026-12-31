@@ -1,3 +1,4 @@
+import { configuredApi } from "../../lib/networkTarget";
 import { useEffect, useMemo, useState } from "react";
 import { cyberAlert } from "../../components/cyberAlert";
 import {
@@ -56,7 +57,7 @@ import { rankingFlagImageUri } from "../rankings/rankingFlagUri";
 import { COUNTRY_OPTIONS } from "../../../../../lib/rankings/country";
 import ProfileBackEdgeHandleNative from "../profile/ProfileBackEdgeHandleNative";
 
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? "";
+const API_BASE = configuredApi?.replace(/\/$/, "") ?? "";
 
 type PendingAvatar = {
   uri: string;

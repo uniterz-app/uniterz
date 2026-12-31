@@ -1,3 +1,4 @@
+import { demo } from "../lib/networkTarget";
 /** expo-notifications のネイティブ有無を確認してから遅延ロード */
 import { requireOptionalNativeModule } from "expo-modules-core";
 
@@ -7,7 +8,7 @@ let cached: ExpoNotificationsModule | null | undefined;
 
 /** dev-client に ExpoPushTokenManager が含まれるか（prebuild / run:ios 後に true） */
 export function isExpoPushNotificationsNativeAvailable(): boolean {
-  return requireOptionalNativeModule("ExpoPushTokenManager") != null;
+  return !demo && requireOptionalNativeModule("ExpoPushTokenManager") != null;
 }
 
 export async function loadExpoNotificationsModule(): Promise<ExpoNotificationsModule | null> {

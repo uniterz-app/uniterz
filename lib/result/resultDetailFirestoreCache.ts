@@ -18,28 +18,15 @@ import {
 } from "@/lib/nbaRegularSeasonRecord";
 
 const GAME_DOC_TTL_MS = 3 * 60 * 1000;
-const GAME_DOC_SETTLED_TTL_MS = 24 * 60 * 60 * 1000;
-
-function gameDocIsLive(data: Record<string, unknown> | null): boolean {
-  const status = String(data?.status ?? "").toLowerCase();
-  return status.includes("progress") || status === "live";
-}
 const TEAM_RECORD_TTL_MS = 5 * 60 * 1000;
 
 type GameCacheEntry = {
   at: number;
   exists: boolean;
-  /** 一覧の market 用は pointsSummary が n だけ。詳細には使わない */
-  full: boolean;
   data: Record<string, unknown> | null;
 };
 
 const gameDocCache = new Map<string, GameCacheEntry>();
-const gameDocInflight = new Map<
-  string,
-  Promise<{ exists: boolean; data: Record<string, unknown> | null }>
->();
-
 /** 一覧の market/PK バッチ取得結果を詳細用キャッシュへ載せる */
 export function primeGameDocCacheForResult(
   gameId: string,
@@ -48,7 +35,7 @@ export function primeGameDocCacheForResult(
 ): void {
   const safeId = gameId.trim();
   if (!safeId) return;
-  gameDocCache.set(safeId, { at: Date.now(), exists, full: false, data });
+  gameDocCache.set(safeId, { at: Date.now(), exists, data });
   primePublicGameDocCache(safeId, data, exists);
 }
 
@@ -66,39 +53,21 @@ export function peekGameDocCacheForResult(
 
 export async function getCachedGameDocForResult(
   gameId: string,
-  firestore: Firestore
+  _firestore: Firestore
 ): Promise<{ exists: boolean; data: Record<string, unknown> | null }> {
   const safeId = gameId.trim();
   if (!safeId) return { exists: false, data: null };
 
-  const hit = gameDocCache.get(safeId);
-  const now = Date.now();
-  const fullTtl =
-    hit?.full && !gameDocIsLive(hit.data)
-      ? GAME_DOC_SETTLED_TTL_MS
-      : GAME_DOC_TTL_MS;
-  if (hit?.full && now - hit.at < fullTtl) {
-    return { exists: hit.exists, data: hit.data };
-  }
-
-  const pending = gameDocInflight.get(safeId);
-  if (pending) return pending;
-
-  const promise = fetchPublicGameDoc({
+  // 詳細の有効期限と通信共有は公開APIクライアントで一元管理する。
+  const { exists, game } = await fetchPublicGameDoc({
     gameId: safeId,
     view: "full",
     includePeers: false,
-  })
-    .then(({ exists, game }) => {
-      gameDocCache.set(safeId, { at: Date.now(), exists, full: true, data: game });
-      return { exists, data: game };
-    })
-    .finally(() => {
-      gameDocInflight.delete(safeId);
-    });
-
-  gameDocInflight.set(safeId, promise);
-  return promise;
+  });
+  if (exists) {
+    gameDocCache.set(safeId, { at: Date.now(), exists, data: game });
+  }
+  return { exists, data: game };
 }
 
 export type TeamRecordSnapshot = {

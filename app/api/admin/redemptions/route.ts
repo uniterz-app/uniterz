@@ -1,3 +1,4 @@
+import { limitAdminWrite } from "@/lib/admin/limitAdminWrite";
 import { NextResponse } from "next/server";
 import { requireAdminUid } from "@/lib/admin/requireAdminUid";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -41,7 +42,9 @@ export async function GET(req: Request) {
 /** Admin: ステータス / 追跡番号更新 */
 export async function PATCH(req: Request) {
   try {
-    await requireAdminUid(req);
+    const actorUid = await requireAdminUid(req);
+    const limited = await limitAdminWrite(actorUid, "redemptions");
+    if (limited) return limited;
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id.trim() : "";
     if (!id) {

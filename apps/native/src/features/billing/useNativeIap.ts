@@ -1,3 +1,4 @@
+import { configuredApi, demo } from "../../lib/networkTarget";
 import { useCallback, useEffect, useState } from "react";
 import { cyberAlert } from "../../components/cyberAlert";
 import { AppState, Platform } from "react-native";
@@ -32,7 +33,7 @@ import { invalidateProfileUserDocNative } from "../profile/profileUserDocCacheNa
 import { trackProPurchaseNative } from "./proFunnelNative";
 import { L, resolveLocalizedLang, type LocalizedLang } from "../../../../../lib/i18n/localize";
 
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? "";
+const API_BASE = configuredApi?.replace(/\/$/, "") ?? "";
 
 type CatalogItem = Subscription | Product;
 
@@ -491,7 +492,7 @@ async function retryUnverifiedPurchases(): Promise<void> {
 /** ログイン中は常駐し、購入画面の外で届く購入（後払いの完了・確認に失敗した取引）を処理する */
 export function useNativeIapBackgroundPurchases(enabled: boolean) {
   useEffect(() => {
-    if (!enabled) return;
+    if (demo || !enabled) return;
     let alive = true;
     const store = openStore();
     const sweep = () => {
@@ -520,6 +521,7 @@ export function useNativeIap(language?: string | null) {
   const [purchasing, setPurchasing] = useState(false);
 
   useEffect(() => {
+    if (demo) return;
     let alive = true;
     const store = openStore();
     void (async () => {

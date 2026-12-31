@@ -10,8 +10,10 @@ import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";
 import { loadTeamRostersSnapshot } from "@/lib/nba/teamRosters/loadTeamRostersSnapshot";
 import { normalizeKanaName } from "./nbaAskKana";
 import { nbaAskTeamJaWords } from "./nbaAskTeamNames";
+import { NBA_PLAYER_KANA_EXTRA } from "./nbaPlayerKanaExtra";
 
 export { normalizeKanaName } from "./nbaAskKana";
+export { NBA_PLAYER_KANA_EXTRA } from "./nbaPlayerKanaExtra";
 
 export const NBA_PLAYER_KANA_NAMES_COLLECTION = "nbaPlayerKanaNames";
 const DOC_ID = "all";
@@ -41,51 +43,6 @@ export function pickPlayerDisplayKana(
   pool.sort((a, b) => b.length - a.length);
   return pool[0] ?? null;
 }
-
-/**
- * AI の書き方に足す・日本でよく使う呼び方（英語のフルネーム → カタカナ）。
- * Firestore の辞書にその選手がいなくても index に載せる（初歩的な取り違え防止）。
- * 3 文字未満は文中検索では拾わない（`findNbaKanaPlayersInText`）。lookup（player_written）では使える。
- */
-export const NBA_PLAYER_KANA_EXTRA: Record<string, readonly string[]> = {
-  "Nikola Jokic": ["ヨキッチ", "ジョキッチ", "ニコラヨキッチ", "ジョーカー"],
-  "Alexandre Sarr": ["アレックスサー", "サー", "アレクサンドルサー"],
-  "Shai Gilgeous-Alexander": ["シャイ", "シェイ", "ギルジャスアレクサンダー", "シェイギルジャスアレクサンダー"],
-  "Rui Hachimura": ["八村", "八村塁", "ハチムラ", "ルイ", "ルイハチムラ"],
-  "Yuki Kawamura": ["河村", "河村勇輝", "カワムラ", "ユウキカワムラ", "カワムラユウキ"],
-  "LeBron James": ["レブロン", "レブロンジェームズ"],
-  "Bronny James": ["ブロニー", "ブロンニー", "ブロニージェームズ"],
-  "Stephen Curry": ["ステフ", "ステフカリー", "ステフィンカリー", "ステフェンカリー"],
-  "Jared McCain": ["マッケイン"],
-  "Chet Holmgren": ["ホームグレン", "チェットホームグレン"],
-  "Luka Doncic": ["ルカ", "ドンチッチ", "ルカドンチッチ"],
-  "Joel Embiid": ["エンビード", "ジョエルエンビード"],
-  "Jayson Tatum": ["テイタム", "ジェイソンテイタム"],
-  "Devin Booker": ["ブッカー", "デビンブッカー"],
-  "Kevin Durant": ["デュラント", "ケビンデュラント"],
-  "Anthony Edwards": ["アント", "アントマン", "アンソニーエドワーズ"],
-  "Giannis Antetokounmpo": ["ヤニス", "ヤニスアデトクンボ", "ギリシャの怪人"],
-  "Victor Wembanyama": ["ウェンビー", "ウェンバンヤマ", "ビクターウェンバンヤマ"],
-  "Kawhi Leonard": ["カワイ", "カワイレナード"],
-  "Anthony Davis": ["アンソニーデイビス"],
-  "Chris Paul": ["クリスポール", "シーピースリー"],
-  "Zion Williamson": ["ザイオン", "ザイオンウィリアムソン"],
-  "Ja Morant": ["ジャモラント", "モラント"],
-  "Kyrie Irving": ["カイリー", "カイリーアービング"],
-  "LaMelo Ball": ["ラメロ", "ラメロボール"],
-  "Cade Cunningham": ["ケイディ", "ケイド", "ケイドカニングハム", "ケイディカニングハム"],
-  "Jalen Brunson": ["ブランソン", "ジェイレンブランソン"],
-  "Tyrese Haliburton": ["ハリバートン", "タイリースハリバートン"],
-  "Paolo Banchero": ["バンケロ", "パオロバンケロ"],
-  "Alperen Sengun": ["シェングン", "アルペレンシェングン"],
-  "Donovan Mitchell": ["ドノバンミッチェル"],
-  "Trae Young": ["トレイヤング"],
-  "Jimmy Butler": ["ジミーバトラー"],
-  "De'Aaron Fox": ["ディアーロンフォックス"],
-  "Jaylen Brown": ["ジェイレンブラウン"],
-  "Jalen Green": ["ジェイレングリーン"],
-  "Cooper Flagg": ["フラッグ", "クーパーフラッグ"],
-};
 
 /** 公開 API / クイズサジェスト用に EXTRA を含む完全なかな一覧を返す */
 export function mergeNbaPlayerKanaForPublic(

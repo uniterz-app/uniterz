@@ -400,10 +400,12 @@ export default function ProfileHomeScreen({
     }
     if (fromLeaderboards) {
       const groupId = leaderboardsGroupId?.trim();
-      tabNavigation.navigate("LeaderboardsTab", {
-        screen: groupId ? "CommunityDetail" : "LeaderboardsHome",
-        params: groupId ? { groupId } : undefined,
-      });
+      tabNavigation.navigate(
+        "LeaderboardsTab",
+        groupId
+          ? { screen: "CommunityDetail", params: { groupId } }
+          : { screen: "LeaderboardsHome" }
+      );
       return;
     }
     tabNavigation.navigate("RankingsTab", { screen: "RankingsHome" });
@@ -2021,6 +2023,8 @@ export default function ProfileHomeScreen({
           navigation.navigate("TeamAbbrBadgePreview");
         else if (page === "resultPickupPreview" && __DEV__)
           navigation.navigate("ResultPickupPreview");
+        else if (page === "proSubscribePreview" && __DEV__)
+          navigation.navigate("ProSubscribePreview");
         else if (page === "proInsightGatePreview" && __DEV__)
           navigation.navigate("ProInsightGatePreview");
         else if (page === "proInsightNarrativePreview" && __DEV__)

@@ -17,7 +17,7 @@ import { AUTH_LANDING } from "./authLandingPalette";
 import {
   SocialAuthCancelledError,
   isAppleSignInAvailable,
-  isGoogleSignInConfigured,
+  googleNativeConfig,
   signInWithAppleNative,
 } from "./socialAuthNative";
 import type SocialAuthGoogleNative from "./SocialAuthGoogleNative";
@@ -56,8 +56,8 @@ export default function SocialAuthButtonsNative({
 }: Props) {
   const [appleOk, setAppleOk] = useState(false);
   const [busy, setBusy] = useState(false);
-  const googleNative = hasExpoWebBrowser();
-  const googleOk = googleNative && isGoogleSignInConfigured();
+  const config = googleNativeConfig();
+  const googleConfig = config?.platform === "ios" && !hasExpoWebBrowser() ? null : config;
 
   useEffect(() => {
     let alive = true;
@@ -92,7 +92,7 @@ export default function SocialAuthButtonsNative({
     }
   }
 
-  if (!appleOk && !googleOk) return null;
+  if (!appleOk && !googleConfig) return null;
 
   return (
     <View style={styles.root}>
@@ -120,8 +120,9 @@ export default function SocialAuthButtonsNative({
         </Pressable>
       ) : null}
 
-      {googleOk ? (
+      {googleConfig ? (
         <GoogleSignIn
+          config={googleConfig}
           copy={copy}
           locked={locked}
           onBusy={(next) => {

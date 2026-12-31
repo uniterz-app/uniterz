@@ -11,8 +11,7 @@ function gamesStackIsHomeOnly(
 
 type ResetNavigation = {
   getState(): NavigationState;
-  navigate: (...args: never[]) => void;
-  dispatch: (action: ReturnType<typeof CommonActions.reset>) => void;
+  dispatch: (action: ReturnType<typeof CommonActions.reset | typeof CommonActions.navigate>) => void;
 };
 
 /**
@@ -40,7 +39,7 @@ export function resetGamesStackInBackgroundNative(
 
   navigation.dispatch(
     CommonActions.reset({
-      index: state.index,
+      ...state,
       routes: state.routes.map((route) =>
         route.name === "GamesTab"
           ? {
@@ -59,11 +58,13 @@ export function resetGamesStackInBackgroundNative(
 /** Games タブを開き、試合一覧へ（Games タブボタン向け）。 */
 export function openGamesTabHomeNative(navigation: ResetNavigation): void {
   /** v7 の navigate は既存画面へ戻らず push する。詳細を重ねた上に GamesHome を積まないよう戻す */
-  navigation.navigate("GamesTab", {
-    screen: "GamesHome",
-    params: {},
-    pop: true,
-  } as never);
+  navigation.dispatch(
+    CommonActions.navigate("GamesTab", {
+      screen: "GamesHome",
+      params: {},
+      pop: true,
+    })
+  );
 }
 
 /** @deprecated 背景 reset とタブ遷移を区別するため非推奨 */

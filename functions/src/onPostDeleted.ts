@@ -15,13 +15,8 @@ import {
   readLiveMarketCounts,
 } from "./liveGameMarket";
 
-function normalizeLeague(raw?: string | null): string | null {
-  if (!raw) return null;
-  const v = String(raw).trim().toLowerCase();
-  if (v === "wc" || v === "fifa") return "wc";
-  if (v === "nba") return "nba";
-  return v || null;
-}
+import { normalizeLeague, toStatsDateKey } from "./updateUserStatsV2";
+import { GAME_PREDICTORS_COLLECTION } from "./notifications/gamePredictors";
 
 function nbaBucketKeysForDelete(
   leagueKey: string | null,
@@ -103,15 +98,26 @@ function uniqueGameTeamIds(
 }
 
 function teamDecrementFields(
-  teamId: string,
+  teamIds: string[],
   dec: Record<string, unknown>
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(dec)) {
-    if (k === "updatedAt") continue;
-    out[`teams.${teamId}.${k}`] = v;
-  }
-  return out;
+  const { updatedAt: _omit, ...rest } = dec;
+  return {
+    teams: Object.fromEntries(teamIds.map((teamId) => [teamId, rest])),
+  };
+}
+
+// 直接削除用。lib/predict/marginPickCounts.ts の境界と同じ点差票を1件戻す。
+function removedMarginVote(game: FirebaseFirestore.DocumentData, prediction: any) {
+  const side = prediction?.winner;
+  if (side !== "home" && side !== "away") return {};
+  const margin = Math.abs(prediction?.score?.home - prediction?.score?.away);
+  if (!Number.isSafeInteger(margin) || margin < 1) return {};
+  const bucket = margin <= 2 ? 1 : margin <= 4 ? 3 : margin <= 8 ? 6 :
+    margin <= 12 ? 10 : margin <= 17 ? 15 : 20;
+  const count = game.marginPickCounts?.[side]?.[bucket];
+  if (!Number.isSafeInteger(count) || count < 1) return {};
+  return { marginPickCounts: { [side]: { [bucket]: count - 1 } } };
 }
 
 export const onPostDeletedV2 = onDocumentDeleted(
@@ -129,7 +135,7 @@ export const onPostDeletedV2 = onDocumentDeleted(
     const uid = before.authorUid;
     const stats = before.stats;
     const startAt: Timestamp =
-      before.startAtJst ?? before.startAt ?? before.createdAt;
+      stats?.statsStartAt ?? before.startAtJst ?? before.startAt ?? before.createdAt;
     const gameId =
       typeof before.gameId === "string" ? before.gameId.trim() : "";
 
@@ -137,8 +143,19 @@ export const onPostDeletedV2 = onDocumentDeleted(
       try {
         const side = parseMarketSide(before?.prediction?.winner);
         const gameRef = getFirestore().doc(`games/${gameId}`);
+        const membersRef = getFirestore().doc(`${GAME_PREDICTORS_COLLECTION}/${gameId}`);
         await getFirestore().runTransaction(async (tx) => {
-          const gameSnap = await tx.get(gameRef);
+          // API は投稿と同時に両方の名簿から削除済み。直接削除だけを補完する。
+          const [gameSnap, members, current] = await Promise.all([
+            tx.get(gameRef), tx.get(membersRef), tx.get(snap.ref),
+          ]);
+          if (!gameSnap.exists || current.exists) return;
+          const uids = members.get("uids");
+          const legacy = gameSnap.get("predictorUids");
+          const inMembers = Array.isArray(uids) && uids.includes(uid);
+          const inLegacy = Array.isArray(legacy) && legacy.includes(uid);
+          if (!inMembers && !inLegacy) return;
+          if (inMembers) tx.update(membersRef, { uids: FieldValue.arrayRemove(uid) });
           const gameData = (gameSnap.data() ?? {}) as Record<string, unknown>;
           const patch = side
             ? applyLiveMarketDelta(readLiveMarketCounts(gameData), side, -1)
@@ -146,8 +163,9 @@ export const onPostDeletedV2 = onDocumentDeleted(
           tx.set(
             gameRef,
             {
-              predictorUids: FieldValue.arrayRemove(uid),
-              predictorCount: FieldValue.increment(-1),
+              ...removedMarginVote(gameData, before.prediction),
+              ...(inLegacy ? { predictorUids: FieldValue.arrayRemove(uid) } : {}),
+              predictorCount: Math.max(0, (Number(gameData.predictorCount) || 0) - 1),
               ...(patch
                 ? {
                     marketPickCounts: patch.marketPickCounts,
@@ -165,15 +183,15 @@ export const onPostDeletedV2 = onDocumentDeleted(
     }
 
     if (!uid || !startAt) return;
+    // V2 は未確定時に日次へ加算しない。再投稿後に届いた古い削除も無視する。
+    if (before.schemaVersion === 2 && !stats) return;
 
     const db = getFirestore();
 
-    const d = startAt.toDate();
-    const j = new Date(d.getTime() + 9 * 60 * 60 * 1000);
-    const yyyy = j.getUTCFullYear();
-    const mm = String(j.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(j.getUTCDate()).padStart(2, "0");
-    const dateKey = `${yyyy}-${mm}-${dd}`;
+    const dateKey = toStatsDateKey(
+      startAt,
+      normalizeLeague(typeof before.league === "string" ? before.league : null)
+    );
 
     const dailyRef = db.doc(`user_stats_v2_daily/${uid}_${dateKey}`);
     const markerRef = dailyRef.collection("applied_posts").doc(snap.id);
@@ -188,6 +206,9 @@ export const onPostDeletedV2 = onDocumentDeleted(
         const markerSnap = await tx.get(markerRef);
         if (!markerSnap.exists) return;
 
+        const userSnap = await tx.get(userRef);
+        const user = userSnap.exists ? userSnap.data()! : {};
+
         const dec = {
           posts: FieldValue.increment(-1),
           updatedAt: FieldValue.serverTimestamp(),
@@ -200,8 +221,6 @@ export const onPostDeletedV2 = onDocumentDeleted(
           tx.set(dailyRef, { leagues: { [leagueKey]: dec } }, { merge: true });
         }
 
-        const userSnap = await tx.get(userRef);
-        const user = userSnap.exists ? userSnap.data()! : {};
         applyCumulativeIncrementInTransaction(
           tx,
           cumulativeRef,
@@ -252,16 +271,22 @@ export const onPostDeletedV2 = onDocumentDeleted(
     const upsetHit = stats.upsetHit === true;
     const upsetPoints = stats.upsetPoints ?? 0;
     const pointsV3 = stats.pointsV3 ?? 0;
-    const leagueKey = before.league ?? null;
     const exactMatch = stats.exactMatch === true;
     const goalScorerHit = (stats.goalScorerBonus ?? 0) > 0;
+    const upsetBonus = Number(stats.upsetBonus ?? 0);
+    const streakBonus = Number(stats.streakBonus ?? 0);
+    const goalScorerBonus = Number(stats.goalScorerBonus ?? 0);
 
     await db.runTransaction(async (tx) => {
+      if ((await tx.get(snap.ref)).exists) return;
       const dailySnap = await tx.get(dailyRef);
       if (!dailySnap.exists) return;
 
       const markerSnap = await tx.get(markerRef);
       if (!markerSnap.exists) return;
+
+      const userSnap = await tx.get(userRef);
+      const user = userSnap.exists ? userSnap.data()! : {};
 
       const marker = markerSnap.data() as
         | {
@@ -280,9 +305,12 @@ export const onPostDeletedV2 = onDocumentDeleted(
         upsetHitCount: FieldValue.increment(upsetHit ? -1 : 0),
         upsetPickCount: FieldValue.increment(hadUpsetGame ? -1 : 0),
         upsetPointsSum: FieldValue.increment(-upsetPoints),
-        exactHitCount: FieldValue.increment(0),
+        exactHitCount: FieldValue.increment(exactMatch ? -1 : 0),
         goalScorerHitCount: FieldValue.increment(goalScorerHit ? -1 : 0),
         pointsSumV3: FieldValue.increment(-pointsV3),
+        upsetBonusSum: FieldValue.increment(-upsetBonus),
+        streakBonusSum: FieldValue.increment(-streakBonus),
+        goalScorerBonusSum: FieldValue.increment(-goalScorerBonus),
         updatedAt: FieldValue.serverTimestamp(),
       };
 
@@ -323,7 +351,7 @@ export const onPostDeletedV2 = onDocumentDeleted(
         );
       }
 
-      const leagueKeyInner = before.league ?? null;
+      const leagueKeyInner = leagueKeyNorm;
       if (leagueKeyInner) {
         tx.set(dailyRef, { leagues: { [leagueKeyInner]: dec } }, { merge: true });
       }
@@ -342,13 +370,9 @@ export const onPostDeletedV2 = onDocumentDeleted(
             marker?.countedForRanking !== false)) &&
         forPickupRanking;
       if (countTeams && gameTeamIds.length > 0) {
-        for (const teamId of gameTeamIds) {
-          tx.set(dailyRef, teamDecrementFields(teamId, dec), { merge: true });
-        }
+        tx.set(dailyRef, teamDecrementFields(gameTeamIds, dec), { merge: true });
       }
 
-      const userSnap = await tx.get(userRef);
-      const user = userSnap.exists ? userSnap.data()! : {};
       applyCumulativeIncrementInTransaction(
         tx,
         cumulativeRef,

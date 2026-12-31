@@ -12,7 +12,7 @@
     "ios": "expo run:ios",
     "ios:dev": "expo run:ios",
     "ios:pod": "pod install --project-directory=ios",
-    "postinstall": "node scripts/patch-rniap-podspec.mjs && node scripts/patch-expo-simulator-prerequisite.mjs && node scripts/patch-expo-dev-launcher-uiscene.mjs && node scripts/patch-bottom-tabs-settle.mjs && node scripts/patch-expo-image-picker-permission.mjs",
+    "postinstall": "node scripts/patch-rniap-podspec.mjs && node scripts/patch-expo-simulator-prerequisite.mjs && node scripts/patch-expo-dev-launcher-uiscene.mjs && node scripts/patch-bottom-tabs-settle.mjs && node scripts/patch-expo-image-picker-permission.mjs && node scripts/patch-google-mobile-ads-banner-leak.mjs",
     "eas-build-post-prebuild": "node scripts/bump-android-gradle-memory.mjs",
     "web": "expo start --web",
     "ota:production": "node scripts/ota-production.mjs"
@@ -57,6 +57,7 @@
     "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "~3.0.9",
     "expo-store-review": "~9.0.9",
+    "expo-tracking-transparency": "~6.0.8",
     "expo-updates": "~29.0.20",
     "expo-video": "~3.0.16",
     "expo-web-browser": "~15.0.11",
@@ -80,5 +81,10 @@
     "@types/react": "~19.1.0",
     "typescript": "~5.9.2"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@expo/metro-config": {
+      "postcss": "8.5.34"
+    }
+  }
 }

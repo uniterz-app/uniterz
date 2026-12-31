@@ -1,3 +1,4 @@
+import { configuredApi } from "../../lib/networkTarget";
 import { useEffect, useState } from "react";
 import { cyberAlert } from "../../components/cyberAlert";
 import {
@@ -23,7 +24,7 @@ import {
 } from "../../../../../lib/support/contactDevice";
 import { CONTACT_SCREENSHOT_MAX_BYTES } from "../../../../../lib/support/contactScreenshot";
 
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? "";
+const API_BASE = configuredApi?.replace(/\/$/, "") ?? "";
 
 export type ContactType = "bug" | "feature" | "report" | "other";
 

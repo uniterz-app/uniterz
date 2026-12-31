@@ -189,7 +189,12 @@ export async function updateUserStreak({
         const markerSnap = await tx.get(markerRef);
         if (markerSnap.exists) {
           const snap = await tx.get(userRef);
-          return streakResultFromUserSnap(uid, didWin, snap, sportKey);
+          const current = streakResultFromUserSnap(uid, didWin, snap, sportKey);
+          // 採点は当時の連勝。プロフィールに写す denorm は最新のままにする。
+          const saved = markerSnap.get("activeWinStreak");
+          return Number.isSafeInteger(saved) && saved >= 0
+            ? { ...current, activeWinStreak: saved }
+            : current;
         }
 
         const snap = await tx.get(userRef);
@@ -265,6 +270,7 @@ export async function updateUserStreak({
         );
 
         tx.set(markerRef, {
+          activeWinStreak,
           appliedAt: FieldValue.serverTimestamp(),
         });
 
@@ -303,7 +309,7 @@ export async function updateUserStreak({
     await Promise.all(
       chunk.map(([uid, didWin]) =>
         applyForUser(uid, didWin).catch((err) => {
-          /** 1 人の失敗で試合全体の精算を止めない（その人は連勝ボーナスなしで精算される） */
+          /** 失敗した投稿は呼び出し側で未確定のまま残す */
           console.error(
             `[updateUserStreak] STREAK_UPDATE_FAILED game=${gameId} uid=${uid}`,
             err

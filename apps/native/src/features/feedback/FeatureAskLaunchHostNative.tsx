@@ -1,3 +1,4 @@
+import { configuredApi } from "../../lib/networkTarget";
 /**
  * 起動時に 1 回だけ、機能の要望を聞く。
  * 送ったあとも「今はしない」のあとも、同じアカウントには出さない。
@@ -33,7 +34,7 @@ import { UNIT_EARN_LAUNCH_DELAY_MS } from "../../../../../lib/units/unitEarnLaun
 const SLOT_ID = "feature-ask-launch";
 const SEEN_PREFIX = "uniterz.featureAsk.v1";
 const SHOW_AFTER_MS = UNIT_EARN_LAUNCH_DELAY_MS + 1600;
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? "";
+const API_BASE = configuredApi?.replace(/\/$/, "") ?? "";
 
 function seenKey(uid: string): string {
   return `${SEEN_PREFIX}.${uid}`;

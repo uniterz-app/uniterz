@@ -50,6 +50,8 @@ type Props = {
   onOpenBuzz?: () => void;
   /** QUIZ（BUZZ の下） */
   onOpenQuiz?: () => void;
+  /** QUIZ ハンドルの測位 id。初回案内がここを光らせる */
+  quizTutorialTargetId?: string;
   /** TODAY UNITERZ に未読の更新あり（黄色の点） */
   todayUnread?: boolean;
   /** トレード Buzz に未読の更新あり（黄色の点） */
@@ -66,6 +68,7 @@ export default function GamesRightEdgeTabsNative({
   onOpenToday,
   onOpenBuzz,
   onOpenQuiz,
+  quizTutorialTargetId,
   todayUnread = false,
   buzzUnread = false,
   hidden = false,
@@ -75,6 +78,7 @@ export default function GamesRightEdgeTabsNative({
   const op = useSharedValue(hidden ? 0 : 1);
   const standingWrapRef = useRef<View>(null);
   const statsWrapRef = useRef<View>(null);
+  const quizWrapRef = useRef<View>(null);
 
   useEffect(() => {
     if (hidden) {
@@ -106,6 +110,13 @@ export default function GamesRightEdgeTabsNative({
       return standing ?? stats;
     });
   }, [statsTutorialTargetId, hidden]);
+
+  useEffect(() => {
+    if (!quizTutorialTargetId || hidden) return;
+    return registerTutorialTarget(quizTutorialTargetId, () =>
+      measureNode(quizWrapRef.current)
+    );
+  }, [quizTutorialTargetId, hidden]);
 
   const onOpenStatsRef = useRef(onOpenStats);
   onOpenStatsRef.current = onOpenStats;
@@ -181,7 +192,12 @@ export default function GamesRightEdgeTabsNative({
                   dotColor={buzzUnread ? TODAY_UNITERZ_DOT_COLOR : null}
                 />
                 {onOpenQuiz ? (
-                  <View style={styles.buzz} pointerEvents="box-none">
+                  <View
+                    ref={quizWrapRef}
+                    collapsable={false}
+                    style={styles.buzz}
+                    pointerEvents="box-none"
+                  >
                     <ProfileMenuEdgeHandleNative
                       inline
                       label="QUIZ"

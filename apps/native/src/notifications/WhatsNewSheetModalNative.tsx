@@ -1,3 +1,4 @@
+import { configuredApi } from "../lib/networkTarget";
 /**
  * 起動時のお知らせシート。閉じるは右上の × のみ。
  * layout: 開発で見比べる案。本番は後で1つに決める。
@@ -62,7 +63,7 @@ const LOGO_W = 112;
 const LOGO_H = LOGO_W / UNITERZ_LOGO_FLAT_VIEWBOX.aspectRatio;
 /** 横長寄りにしてヒーローの縦を抑える（元画像 1344×768） */
 const HERO_ASPECT = 2.15;
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL ?? null;
+const API_BASE = configuredApi ?? null;
 
 export type WhatsNewLayoutVariant =
   | "a"

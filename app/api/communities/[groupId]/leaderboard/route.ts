@@ -127,7 +127,7 @@ export async function GET(req: Request, ctx: Ctx) {
     const { groupId } = await ctx.params;
     const groupSnap = await assertMember(adminDb, groupId, uid);
     const ensuredInvite = await ensureGroupInviteCode(groupSnap);
-    const d = {
+    const d: Record<string, unknown> = {
       ...groupSnap.data()!,
       ...(ensuredInvite ? { inviteCode: ensuredInvite } : {}),
     };
@@ -136,9 +136,7 @@ export async function GET(req: Request, ctx: Ctx) {
     const periodType = parseCommunityPeriod(d.periodType);
     const rankingLeague = parseCommunityLeague(d.rankingLeague);
     const rankingTeamIds = readRankingTeamIds(d);
-    const defaultGamesScope = readCommunityGamesScope(
-      d as Record<string, unknown>
-    );
+    const defaultGamesScope = readCommunityGamesScope(d);
     const rankingGamesScope = readGamesScopeOverride(req, defaultGamesScope);
     const isDefaultGamesScope = rankingGamesScope === defaultGamesScope;
     const rankingStartDateKey = resolveRankingStartDateKey(d);

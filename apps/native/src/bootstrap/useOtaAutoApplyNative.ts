@@ -1,3 +1,4 @@
+import { demo } from "../lib/networkTarget";
 import { useEffect, useRef } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import type * as UpdatesModule from "expo-updates";
@@ -11,7 +12,7 @@ const jsStartedAt = Date.now();
 
 /** 開発クライアントには ExpoUpdates ネイティブモジュールが無いので、本番バンドルでだけ読み込む */
 function loadUpdates(): typeof UpdatesModule | null {
-  if (__DEV__) return null;
+  if (demo) return null;
   try {
     const mod = require("expo-updates") as typeof UpdatesModule;
     return mod.isEnabled ? mod : null;

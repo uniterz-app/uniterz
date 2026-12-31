@@ -12,6 +12,8 @@ export type UserBillingSecureFields = {
   stripeSubscriptionId?: string | null;
   googlePurchaseToken?: string | null;
   appleOriginalTransactionId?: string | null;
+  appleTransactionId?: string | null;
+  applePurchaseMs?: number | null;
   billingProvider?: string | null;
   nextPlanType?: string | null;
 };
@@ -177,73 +179,89 @@ export async function resolveUidByStripeSubscriptionId(
   return uid;
 }
 
-/** secure に書き、公開 users からは課金フィールドを削除 */
+export type BillingMatch =
+  | { provider: "apple"; id: string; transactionId?: string; maxPurchaseMs?: number }
+  | { provider: "google"; id: string; linked?: string }
+  | { provider: "stripe"; id: string };
+
+export function matchesBilling(data: FirebaseFirestore.DocumentData, match: BillingMatch): boolean {
+  if (!match.id || (data.billingProvider && data.billingProvider !== match.provider)) return false;
+  if (match.provider === "apple") {
+    if (data.appleOriginalTransactionId !== match.id) return false;
+    if (match.maxPurchaseMs && data.applePurchaseMs > match.maxPurchaseMs) return false;
+    return !match.transactionId || !data.appleTransactionId || data.appleTransactionId === match.transactionId;
+  }
+  if (match.provider === "google") {
+    return data.googlePurchaseToken === match.id ||
+      (!!match.linked && data.googlePurchaseToken === match.linked);
+  }
+  return data.stripeSubscriptionId === match.id;
+}
+
+/** 通知の対象と現在の契約を同一トランザクションで照合する。 */
+export async function patchCurrentBilling(
+  db: Firestore, uid: string, match: BillingMatch, patch: FirebaseFirestore.DocumentData
+): Promise<boolean> {
+  return db.runTransaction(async tx => {
+    const userRef = db.doc(`users/${uid}`);
+    const [secure, user] = await Promise.all([tx.get(userBillingSecureRef(db, uid)), tx.get(userRef)]);
+    if (!user.exists || user.get("deletedAt") != null ||
+        !matchesBilling({ ...user.data(), ...secure.data() }, match)) return false;
+    tx.set(userRef, patch, { merge: true });
+    return true;
+  });
+}
+
+export class PurchaseOwnerConflict extends Error {}
+
+/** 購入索引・非公開契約情報・公開プランを一括で反映する。 */
 export async function writeUserBillingSecure(
   db: Firestore,
   uid: string,
-  fields: UserBillingSecureFields
-): Promise<void> {
-  const secureUpdate: Record<string, unknown> = {
-    updatedAt: FieldValue.serverTimestamp(),
-  };
-  const rootDelete: Record<string, unknown> = {
-    updatedAt: FieldValue.serverTimestamp(),
-  };
-
-  if ("stripeCustomerId" in fields) {
-    secureUpdate.stripeCustomerId = fields.stripeCustomerId ?? null;
-    rootDelete.stripeCustomerId = FieldValue.delete();
-    const cid = String(fields.stripeCustomerId ?? "").trim();
-    if (cid) {
-      await stripeCustomerIndexRef(db, cid).set(
-        { uid, updatedAt: FieldValue.serverTimestamp() },
-        { merge: true }
-      );
+  fields: UserBillingSecureFields,
+  userPatch: FirebaseFirestore.DocumentData = {},
+  match?: BillingMatch
+): Promise<{ applied: boolean; before?: FirebaseFirestore.DocumentData }> {
+  const refs: FirebaseFirestore.DocumentReference[] = [];
+  if (fields.stripeCustomerId) refs.push(stripeCustomerIndexRef(db, fields.stripeCustomerId.trim()));
+  if (fields.stripeSubscriptionId) refs.push(stripeSubscriptionIndexRef(db, fields.stripeSubscriptionId.trim()));
+  if (fields.googlePurchaseToken) refs.push(googlePurchaseTokenIndexRef(db, fields.googlePurchaseToken.trim()));
+  if (fields.appleOriginalTransactionId) refs.push(appleOriginalTransactionIndexRef(db, fields.appleOriginalTransactionId.trim()));
+  const userRef = db.doc(`users/${uid}`);
+  const secureRef = userBillingSecureRef(db, uid);
+  return db.runTransaction(async tx => {
+    const [user, secure, ...indexes] = await Promise.all(
+      [userRef, secureRef, ...refs].map(ref => tx.get(ref))
+    );
+    const before = user.data();
+    if (before?.deletedAt != null) return { applied: false };
+    const current = { ...before, ...secure.data() };
+    // 保留購入の初回完了通知だけは、まだsecureにトークンがない。
+    const completingPending = match?.provider === "google" &&
+      indexes.some(index => index.get("pending") === true && index.get("uid") === uid);
+    if (match && !completingPending && !matchesBilling(current, match)) return { applied: false };
+    if (fields.appleOriginalTransactionId && current.appleOriginalTransactionId === fields.appleOriginalTransactionId &&
+        fields.applePurchaseMs && current.applePurchaseMs > fields.applePurchaseMs) return { applied: false };
+    for (const index of indexes) {
+      const owner = index.get("uid");
+      if (owner && owner !== uid) {
+        const prior = await tx.get(db.doc(`users/${owner}`));
+        if (prior.exists && prior.get("deletedAt") == null) throw new PurchaseOwnerConflict();
+      }
     }
-  }
-  if ("stripeSubscriptionId" in fields) {
-    secureUpdate.stripeSubscriptionId = fields.stripeSubscriptionId ?? null;
-    rootDelete.stripeSubscriptionId = FieldValue.delete();
-    const sid = String(fields.stripeSubscriptionId ?? "").trim();
-    if (sid) {
-      await stripeSubscriptionIndexRef(db, sid).set(
-        { uid, updatedAt: FieldValue.serverTimestamp() },
-        { merge: true }
-      );
+    const updatedAt = FieldValue.serverTimestamp();
+    const root: FirebaseFirestore.DocumentData = { ...userPatch, updatedAt };
+    const privateFields: FirebaseFirestore.DocumentData = { updatedAt };
+    for (const [key, value] of Object.entries(fields)) {
+      privateFields[key] = value ?? null;
+      root[key] = FieldValue.delete();
     }
-  }
-  if ("googlePurchaseToken" in fields) {
-    secureUpdate.googlePurchaseToken = fields.googlePurchaseToken ?? null;
-    rootDelete.googlePurchaseToken = FieldValue.delete();
-    const token = String(fields.googlePurchaseToken ?? "").trim();
-    if (token) {
-      await googlePurchaseTokenIndexRef(db, token).set(
-        { uid, updatedAt: FieldValue.serverTimestamp() },
-        { merge: true }
-      );
+    for (const ref of refs) {
+      const clearPending = fields.googlePurchaseToken ? { pending: false } : {};
+      tx.set(ref, { uid, updatedAt, ...clearPending }, { merge: true });
     }
-  }
-  if ("appleOriginalTransactionId" in fields) {
-    secureUpdate.appleOriginalTransactionId =
-      fields.appleOriginalTransactionId ?? null;
-    rootDelete.appleOriginalTransactionId = FieldValue.delete();
-    const oid = String(fields.appleOriginalTransactionId ?? "").trim();
-    if (oid) {
-      await appleOriginalTransactionIndexRef(db, oid).set(
-        { uid, updatedAt: FieldValue.serverTimestamp() },
-        { merge: true }
-      );
-    }
-  }
-  if ("billingProvider" in fields) {
-    secureUpdate.billingProvider = fields.billingProvider ?? null;
-    rootDelete.billingProvider = FieldValue.delete();
-  }
-  if ("nextPlanType" in fields) {
-    secureUpdate.nextPlanType = fields.nextPlanType ?? null;
-    rootDelete.nextPlanType = FieldValue.delete();
-  }
-
-  await userBillingSecureRef(db, uid).set(secureUpdate, { merge: true });
-  await db.collection("users").doc(uid).set(rootDelete, { merge: true });
+    tx.set(secureRef, privateFields, { merge: true });
+    tx.set(userRef, root, { merge: true });
+    return { applied: true, before };
+  });
 }

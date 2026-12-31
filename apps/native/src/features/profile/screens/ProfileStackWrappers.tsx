@@ -1,3 +1,4 @@
+import { configuredApi } from "../../../lib/networkTarget";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { openProSubscribeNative } from "../../../navigation/navigationRef";
@@ -50,7 +51,7 @@ import type {
 } from "../../../navigation/types";
 import { resolveLocalizedLang } from "@/lib/i18n/localize";
 
-const apiBase = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL ?? null;
+const apiBase = configuredApi ?? null;
 
 export function BadgesScreenWrapper() {
   const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();

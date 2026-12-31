@@ -6,8 +6,8 @@ import { normalizeLeague } from "@/lib/leagues";
 import type {
   Status,
   TeamSide,
-  MatchCardProps,
-} from "@/app/component/games/MatchCard";
+  MatchCardData,
+} from "@/lib/games/matchCardData";
 import {
   parseSeriesStandingFromRaw,
   isPlayoffStyleGameCard,
@@ -194,7 +194,7 @@ export const toFinalMeta = (_m: any) => null;
 
 function normalizeSeasonPhase(
   raw: unknown
-): MatchCardProps["seasonPhase"] {
+): MatchCardData["seasonPhase"] {
   if (
     raw === "preseason" ||
     raw === "regular" ||
@@ -387,7 +387,7 @@ export type GameDoc = {
   pickupWeekKey?: unknown;
 };
 
-/** MatchCardProps へ整形 */
+/** MatchCardData へ整形 */
 export function toMatchCardProps(
   raw: GameDoc,
   opts?: {
@@ -401,7 +401,7 @@ export function toMatchCardProps(
       GameDoc | Record<string, unknown>
     >;
   }
-): Omit<MatchCardProps, "hideLine" | "hideActions"> {
+): MatchCardData {
   const id = String(raw?.id ?? "");
   const league = normalizeLeague(raw?.league);
   const startAtJst = normalizeStartAtJst(raw);

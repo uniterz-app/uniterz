@@ -4,7 +4,7 @@ import { db } from "../../lib/firebase";
 import { fetchPlayoffSeriesPeerGames } from "../../../../../lib/games/fetchPlayoffSeriesPeerGames";
 import type { NativeGameRow } from "./useTodayGames";
 
-export function useNativeGameDocument(gameId: string | undefined) {
+export function useNativeGameDocument(gameId: string | undefined, includePeers = true) {
   const [game, setGame] = useState<NativeGameRow | null>(null);
   const [peerGames, setPeerGames] = useState<NativeGameRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +34,9 @@ export function useNativeGameDocument(gameId: string | undefined) {
           return;
         }
         const raw = { id: snap.id, ...snap.data() } as NativeGameRow;
-        const peers = await fetchPlayoffSeriesPeerGames(raw as Record<string, unknown>);
+        const peers = includePeers
+          ? await fetchPlayoffSeriesPeerGames(raw as Record<string, unknown>)
+          : [];
         if (cancelled) return;
         setGame(raw);
         setPeerGames(peers as NativeGameRow[]);
@@ -51,7 +53,7 @@ export function useNativeGameDocument(gameId: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [gameId]);
+  }, [gameId, includePeers]);
 
   return { game, peerGames, loading, notFound };
 }

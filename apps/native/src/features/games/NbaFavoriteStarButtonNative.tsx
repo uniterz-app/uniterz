@@ -1,3 +1,4 @@
+import { configuredApi } from "../../lib/networkTarget";
 /**
  * Web `NbaFavoriteStarButton` 相当 — 詳細ヒーロー用星トグル。
  * チーム追加時はファン歴シーズンを選ぶ。選手上限時は入れ替えモーダル。
@@ -57,7 +58,7 @@ type PlayerProps = {
 
 export type NbaFavoriteStarButtonNativeProps = TeamProps | PlayerProps;
 
-const apiBase = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL ?? null;
+const apiBase = configuredApi ?? null;
 
 export default function NbaFavoriteStarButtonNative(
   props: NbaFavoriteStarButtonNativeProps

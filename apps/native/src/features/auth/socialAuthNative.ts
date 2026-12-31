@@ -1,7 +1,10 @@
+import { demo } from "../../lib/networkTarget";
 /**
  * Sign in with Apple / Google → Firebase Auth。
  * 新規なら users/{uid} を init。キャンセルは SocialAuthCancelledError。
  */
+import Constants from "expo-constants";
+import { androidGoogleAccount } from "../../auth/googleAccountNative";
 import { Platform } from "react-native";
 import {
   GoogleAuthProvider,
@@ -25,23 +28,24 @@ export class SocialAuthCancelledError extends Error {
   }
 }
 
-export function googleWebClientId(): string {
-  return (
-    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ||
-    "993533705061-d4545lfbb3q76kbc3bpbje40jr541l6e.apps.googleusercontent.com"
-  );
-}
+export type GoogleNativeConfig =
+  | { platform: "ios"; clientId: string; redirectUri: string }
+  | { platform: "android"; serverClientId: string };
 
-export function googleIosClientId(): string {
-  return process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || "";
-}
-
-export function googleAndroidClientId(): string {
-  return process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() || "";
-}
-
-export function isGoogleSignInConfigured(): boolean {
-  return googleWebClientId().length > 0;
+export function googleNativeConfig(): GoogleNativeConfig | null {
+  if (demo) return null;
+  if (Platform.OS === "android") {
+    // Android では署名とパッケージ名でアプリを識別し、ID トークンの宛先に Web 用 ID を指定する。
+    if (!androidGoogleAccount()) return null;
+    const serverClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ||
+      "993533705061-d4545lfbb3q76kbc3bpbje40jr541l6e.apps.googleusercontent.com";
+    return { platform: "android", serverClientId };
+  }
+  if (Platform.OS !== "ios") return null;
+  const clientId: unknown = Constants.expoConfig?.extra?.googleIosClientId;
+  if (typeof clientId !== "string" || !/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clientId)) return null;
+  const scheme = clientId.split(".").reverse().join(".");
+  return { platform: "ios", clientId, redirectUri: scheme + ":/oauthredirect" };
 }
 
 function loadAppleAuthentication(): typeof import("expo-apple-authentication") | null {
@@ -61,7 +65,7 @@ function loadCrypto(): typeof import("expo-crypto") | null {
 }
 
 export async function isAppleSignInAvailable(): Promise<boolean> {
-  if (Platform.OS !== "ios") return false;
+  if (demo || Platform.OS !== "ios") return false;
   try {
     const apple = loadAppleAuthentication();
     if (!apple) return false;

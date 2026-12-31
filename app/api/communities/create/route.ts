@@ -120,6 +120,12 @@ export async function POST(req: Request) {
       );
     }
 
+    // 作成直後のメンバーは本人だけ。作成バッチに顔写真も含め、再集計を省く。
+    const ownerPhoto = await adminDb
+      .getAll(adminDb.doc(`cumulative_stats/${uid}`), { fieldMask: ["photoURL"] })
+      .then(([snap]) => snap.data()?.photoURL)
+      .catch(() => null);
+
     for (let attempt = 0; attempt < 8; attempt++) {
       const invitePlain = generateInviteCode();
       const hash = hashInviteCode(invitePlain);
@@ -152,10 +158,11 @@ export async function POST(req: Request) {
         /** オーナー向け表示用（summary API で owner のみ返却） */
         inviteCode: invitePlain,
         memberCount: 1,
+        memberPreviewsUpdatedAt: FieldValue.serverTimestamp(),
         memberPreviews: [
           {
             uid,
-            photoURL: null,
+            photoURL: typeof ownerPhoto === "string" && ownerPhoto ? ownerPhoto : null,
             role: "owner" as const,
           },
         ],
@@ -185,12 +192,6 @@ export async function POST(req: Request) {
         joinedAt: FieldValue.serverTimestamp(),
       });
       await batch.commit();
-
-      void import("@/lib/communities/refreshGroupMemberPreviews")
-        .then(({ refreshGroupMemberPreviews }) =>
-          refreshGroupMemberPreviews(adminDb, groupRef.id, uid)
-        )
-        .catch(() => {});
 
       return NextResponse.json({
         ok: true,

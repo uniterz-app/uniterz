@@ -1,3 +1,4 @@
+import { configuredApi } from "../../lib/networkTarget";
 /**
  * Web `lib/groupBattles/clientApi` 相当（Native）。
  */
@@ -19,7 +20,7 @@ import {
 export { invalidateGroupBattleBootstrapCache };
 
 const API_BASE =
-  process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? null;
+  configuredApi?.replace(/\/$/, "") ?? null;
 
 export type GroupBattleApiOptions = {
   idToken?: string | null;

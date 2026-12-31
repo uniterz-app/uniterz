@@ -19,7 +19,7 @@ import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardAvoidingBehavior } from "../../ui/keyboardAvoidingBehaviorNative";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import type { NavigationProp, ParamListBase } from "@react-navigation/native";
+import { CommonActions, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 import { BlocksPulseLoader } from "../../components/BlocksPulseLoader";
 import { useFirebaseUser } from "../../auth/FirebaseUserProvider";
 import { navigateToPublicProfileNative } from "../../navigation/navigateToPublicProfileNative";
@@ -138,10 +138,7 @@ export default function ResultDetailScreen({
         nav.push("TeamDetailPreview", { teamId: id });
         return;
       }
-      navigation.navigate(
-        "TeamDetailPreview" as never,
-        { teamId: id } as never
-      );
+      navigation.dispatch(CommonActions.navigate("TeamDetailPreview", { teamId: id }));
     },
     [navigation]
   );
@@ -157,10 +154,7 @@ export default function ResultDetailScreen({
         nav.push("PlayerDetailPreview", { playerId: id });
         return;
       }
-      navigation.navigate(
-        "PlayerDetailPreview" as never,
-        { playerId: id } as never
-      );
+      navigation.dispatch(CommonActions.navigate("PlayerDetailPreview", { playerId: id }));
     },
     [navigation]
   );

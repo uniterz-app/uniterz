@@ -8,12 +8,18 @@ const variant = process.env.APP_VARIANT ?? "production";
 const isPreview = variant === "preview";
 
 const base = appJson.expo;
+// Google Cloud に登録した com.uniterz.app 用の公開 OAuth クライアント。
+const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() ||
+  "993533705061-o985ec6s674m6f93b3g1ptjju8rb3kr5.apps.googleusercontent.com";
+const googleIosScheme = googleIosClientId.split(".").reverse().join(".");
 
 module.exports = {
   ...base,
+  ...(isPreview ? { updates: { enabled: false } } : {}),
   name: isPreview ? "UNITERZ (Dev)" : base.name,
   ios: {
     ...base.ios,
+    ...(isPreview ? {} : { scheme: googleIosScheme }),
     bundleIdentifier: isPreview
       ? "com.uniterz.app.dev"
       : "com.uniterz.app",
@@ -33,6 +39,8 @@ module.exports = {
   },
   extra: {
     ...base.extra,
+    ...(isPreview ? {} : { googleIosClientId }),
+    ...(isPreview ? { localOnly: true } : {}),
     eas: {
       ...(base.extra?.eas ?? {}),
       projectId: "f5595b90-9704-42b0-8578-bc3585e9de14",

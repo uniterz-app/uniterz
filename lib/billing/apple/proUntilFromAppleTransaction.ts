@@ -20,14 +20,18 @@ export function proUntilFromAppleTransaction(
   planType: ProIapPlan,
   now = new Date()
 ): Date {
+  const purchased = Number(tx.purchaseDate);
+  const validPurchase = Number.isFinite(purchased) && purchased > 0 && purchased <= now.getTime();
   if (typeof tx.expiresDate === "number" && tx.expiresDate > 0) {
-    const d = new Date(tx.expiresDate);
-    if (planType === "weekly" || planType === "monthly") {
-      return ensureProUntilCoversFirstWeeklyReport(d, now);
-    }
-    return d;
+    const expiry = new Date(tx.expiresDate);
+    return validPurchase && tx.offerDiscountType === OfferDiscountType.FREE_TRIAL
+      ? ensureProUntilCoversFirstWeeklyReport(expiry, new Date(purchased))
+      : expiry;
   }
-  return stubProUntilForPlan(planType, now);
+  // 買い切りの復元は購入時のシーズンに固定する。
+  return planType === "season" && validPurchase
+    ? stubProUntilForPlan(planType, new Date(purchased))
+    : new Date(0);
 }
 
 export function trialEndAtFromAppleTransaction(

@@ -71,10 +71,10 @@ function CourtMarkings() {
 
   return (
     <group>
-      <line geometry={geos.rect}>{lineMat(0.42)}</line>
-      <line geometry={geos.mid}>{lineMat(0.28)}</line>
-      <line geometry={geos.center}>{lineMat(0.38)}</line>
-      <line geometry={geos.spot}>{lineMat(0.55)}</line>
+      <threeLine geometry={geos.rect}>{lineMat(0.42)}</threeLine>
+      <threeLine geometry={geos.mid}>{lineMat(0.28)}</threeLine>
+      <threeLine geometry={geos.center}>{lineMat(0.38)}</threeLine>
+      <threeLine geometry={geos.spot}>{lineMat(0.55)}</threeLine>
     </group>
   );
 }

@@ -5,7 +5,7 @@
  * が読む settle 埋め込み形（marketMeta・scoreRel・pointsV3Detail 等）を返す。
  */
 
-import type { MatchCardProps } from "@/app/component/games/MatchCard";
+import type { MatchCardData } from "@/lib/games/matchCardData";
 import type { Profile } from "@/app/component/profile/useProfile";
 import type { RankingRowWithCountry } from "@/lib/rankings/rankingMetrics";
 import type { ResultCardFaceMarketInput } from "@/lib/result/buildResultCardFace";
@@ -42,7 +42,7 @@ export function buildTutorialDemoPick(): TutorialPredictPick {
 /** 予想前の試合カード（scheduled） */
 export function buildTutorialMatchCardProps(_opts?: {
   language?: string | null;
-}): MatchCardProps {
+}): MatchCardData {
   return {
     id: game.id,
     league: "nba",
@@ -105,7 +105,7 @@ export function buildTutorialMatchCardProps(_opts?: {
 /** リザルト詳細用（final）— 本番詳細オーバーレイと同じ MatchCard */
 export function buildTutorialFinalMatchCardProps(opts?: {
   language?: string | null;
-}): MatchCardProps {
+}): MatchCardData {
   const base = buildTutorialMatchCardProps(opts);
   const tip = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return {

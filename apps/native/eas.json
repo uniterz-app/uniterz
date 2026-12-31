@@ -13,15 +13,13 @@
       },
       "env": {
         "APP_VARIANT": "preview",
-        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCnXM5tHrMhqOHTfqWGH2cobYb95x91kzY",
-        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "matchpik-7dbb1.firebaseapp.com",
-        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "matchpik-7dbb1",
-        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "matchpik-7dbb1.firebasestorage.app",
-        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "993533705061",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:993533705061:web:378b74b68db05441b77f8c",
-        "EXPO_PUBLIC_APP_URL": "https://uniterz.app",
-        "EXPO_PUBLIC_UNITERZ_API_BASE_URL": "https://www.uniterz.app",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "993533705061-d4545lfbb3q76kbc3bpbje40jr541l6e.apps.googleusercontent.com"
+        "EXPO_PUBLIC_LOCAL_ONLY": "1",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "demo-uniterz",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "demo-only",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "127.0.0.1",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "demo-uniterz.appspot.com",
+        "EXPO_PUBLIC_UNITERZ_API_BASE_URL": "http://127.0.0.1:13000",
+        "EXPO_PUBLIC_APP_URL": "http://127.0.0.1:13000"
       }
     },
     "preview": {
@@ -32,15 +30,13 @@
       },
       "env": {
         "APP_VARIANT": "preview",
-        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCnXM5tHrMhqOHTfqWGH2cobYb95x91kzY",
-        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "matchpik-7dbb1.firebaseapp.com",
-        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "matchpik-7dbb1",
-        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "matchpik-7dbb1.firebasestorage.app",
-        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "993533705061",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:993533705061:web:378b74b68db05441b77f8c",
-        "EXPO_PUBLIC_APP_URL": "https://uniterz.app",
-        "EXPO_PUBLIC_UNITERZ_API_BASE_URL": "https://www.uniterz.app",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "993533705061-d4545lfbb3q76kbc3bpbje40jr541l6e.apps.googleusercontent.com"
+        "EXPO_PUBLIC_LOCAL_ONLY": "1",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "demo-uniterz",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "demo-only",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "127.0.0.1",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "demo-uniterz.appspot.com",
+        "EXPO_PUBLIC_UNITERZ_API_BASE_URL": "http://127.0.0.1:13000",
+        "EXPO_PUBLIC_APP_URL": "http://127.0.0.1:13000"
       }
     },
     "production": {

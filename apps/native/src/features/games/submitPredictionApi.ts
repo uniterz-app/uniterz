@@ -1,3 +1,4 @@
+import { configuredApi, demo } from "../../lib/networkTarget";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { auth } from "../../lib/firebase";
@@ -39,8 +40,9 @@ function isLocalDevHostname(hostname: string): boolean {
  * __DEV__ では Metro ホストを優先し、古い LAN IP のまま API 不通→NO DATA になるのを防ぐ。
  */
 export function getUniterzApiBaseUrl(): string | null {
+  if (demo) return demo.api;
   const raw =
-    process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.trim() ??
+    configuredApi?.trim() ??
     process.env.EXPO_PUBLIC_API_BASE_URL?.trim() ??
     process.env.EXPO_PUBLIC_APP_URL?.trim() ??
     "";

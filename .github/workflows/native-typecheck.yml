@@ -1,21 +1,29 @@
 name: Native Typecheck
 
+permissions:
+  contents: read
+
 on:
   pull_request:
-    paths:
+    paths: &sources
       - "apps/native/**"
       - "packages/**"
       - "lib/**"
+      - "app/**"
+      - "functions/**"
+      - "hooks/**"
+      - "messages/**"
+      - "types/**"
+      - "tests/**"
+      - "scripts/sync-*.mjs"
+      - "*.ts"
+      - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/native-typecheck.yml"
   push:
-    branches:
-      - main
-      - develop
-    paths:
-      - "apps/native/**"
-      - "packages/**"
-      - "lib/**"
+    branches: [main, develop]
+    paths: *sources
 
 jobs:
   typecheck:
@@ -25,11 +33,21 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       - run: npm ci
 
+      - name: Admin and job authentication (offline)
+        run: node --require tsx/cjs --test lib/admin/auth.test.cjs
+
       - run: npm run native:install
+      - run: npm run test:regression
+      - run: npx --no-install next typegen
+      - run: npm run typecheck:api
+
+      - run: npm --prefix functions ci
+      - run: npm --prefix functions run prebuild
+      - run: npm run typecheck:functions
 
       - run: npm run native:typecheck

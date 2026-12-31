@@ -1,8 +1,9 @@
+import { configuredApi } from "../../lib/networkTarget";
 import { View, StyleSheet, Text } from "react-native";
 import MobileLegalWebViewScreenNative from "./MobileLegalWebViewScreenNative";
 import LegalPageLayoutNative from "./LegalPageLayoutNative";
 
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? "";
+const API_BASE = configuredApi?.replace(/\/$/, "") ?? "";
 
 type LegalWebProps = {
   path: string;

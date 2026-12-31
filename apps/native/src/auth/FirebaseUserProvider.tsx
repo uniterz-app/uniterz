@@ -8,6 +8,7 @@ import {
 } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "../lib/firebase";
+import { clearGoogleSession } from "./googleAccountNative";
 import type { AuthStatus } from "@uniterz/shared";
 
 type FirebaseUserContextValue = {
@@ -22,7 +23,12 @@ export function FirebaseUserProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
 
   useEffect(() => {
+    let previous = auth.currentUser;
     const unsub = onAuthStateChanged(auth, (user) => {
+      if (!user && previous?.providerData.some(p => p.providerId === "google.com")) {
+        void clearGoogleSession();
+      }
+      previous = user;
       setFUser(user);
       setStatus(user ? "ready" : "guest");
     });

@@ -1,23 +1,12 @@
-/**
- * Google ログイン。expo-web-browser が開発ビルドに入っているときだけ読み込む。
- */
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import * as Google from "expo-auth-session/providers/google";
-import * as WebBrowser from "expo-web-browser";
+import { androidGoogleAccount } from "../../auth/googleAccountNative";
 import type { AuthFormCopy } from "@/lib/auth/authFormCopy";
-import {
-  SocialAuthCancelledError,
-  googleAndroidClientId,
-  googleIosClientId,
-  googleWebClientId,
-  signInWithGoogleIdTokenNative,
-} from "./socialAuthNative";
-
-WebBrowser.maybeCompleteAuthSession();
+import { signInWithGoogleIdTokenNative, type GoogleNativeConfig } from "./socialAuthNative";
 
 type Props = {
+  config: GoogleNativeConfig;
   copy: AuthFormCopy;
   locked: boolean;
   onBusy: (busy: boolean) => void;
@@ -26,6 +15,7 @@ type Props = {
 };
 
 export default function SocialAuthGoogleNative({
+  config,
   copy,
   locked,
   onBusy,
@@ -33,62 +23,67 @@ export default function SocialAuthGoogleNative({
   onSignedIn,
 }: Props) {
   const [busy, setBusy] = useState(false);
-  const [request, response, promptGoogle] = Google.useIdTokenAuthRequest({
-    clientId: googleWebClientId(),
-    iosClientId: googleIosClientId() || undefined,
-    androidClientId: googleAndroidClientId() || undefined,
-    webClientId: googleWebClientId(),
-  });
+  const inFlight = useRef(false);
 
-  useEffect(() => {
-    if (response?.type !== "success") {
-      if (response?.type === "error") {
-        setBusy(false);
-        onBusy(false);
-        onError(copy.socialFailed);
-      }
-      return;
-    }
-    const idToken = response.params.id_token;
-    if (typeof idToken !== "string" || !idToken) {
-      setBusy(false);
-      onBusy(false);
-      onError(copy.socialFailed);
-      return;
-    }
-    void (async () => {
-      try {
-        await signInWithGoogleIdTokenNative(idToken);
-        await onSignedIn?.();
-      } catch (e) {
-        if (!(e instanceof SocialAuthCancelledError)) {
-          onError(copy.socialFailed);
-        }
-      } finally {
-        setBusy(false);
-        onBusy(false);
-      }
-    })();
-  }, [copy.socialFailed, onBusy, onError, onSignedIn, response]);
-
+  // 1回のタップで開始した認証だけを処理し、再描画時に結果を再送しない。
   async function onGoogle() {
-    if (locked || busy || !request) return;
+    if (locked || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     onBusy(true);
+    let stage = "G1";
     try {
-      const result = await promptGoogle();
-      if (result.type !== "success") {
-        setBusy(false);
-        onBusy(false);
+      let idToken: string | null | undefined;
+      if (config.platform === "android") {
+        const account = androidGoogleAccount();
+        if (!account) throw new Error("google_unavailable");
+        idToken = await account.signIn(config.serverClientId);
+        if (idToken === null) return;
+      } else {
+        const { AuthRequest, exchangeCodeAsync, ResponseType } =
+          require("expo-auth-session") as typeof import("expo-auth-session");
+        const { discovery } =
+          require("expo-auth-session/providers/google") as typeof import("expo-auth-session/providers/google");
+        const { clientId, redirectUri } = config;
+        const request = new AuthRequest({
+          clientId, redirectUri,
+          responseType: ResponseType.Code,
+          scopes: ["openid", "profile", "email"],
+          usePKCE: true,
+        });
+        const result = await request.promptAsync(discovery);
+        if (result.type === "cancel" || result.type === "dismiss") return;
+        if (result.type !== "success" || !result.params.code || !request.codeVerifier) {
+          onError(copy.socialFailed + " (G1)");
+          return;
+        }
+        stage = "G2";
+        const exchanged = await exchangeCodeAsync({
+          clientId, redirectUri,
+          code: result.params.code,
+          extraParams: { code_verifier: request.codeVerifier },
+        }, discovery);
+        idToken = exchanged.idToken;
       }
+      if (!idToken) {
+        onError(copy.socialFailed + " (G2)");
+        return;
+      }
+      stage = "G3";
+      await signInWithGoogleIdTokenNative(idToken);
+      stage = "G4";
+      await onSignedIn?.();
     } catch {
+      // 問い合わせ用に失敗した段階だけ伝え、認証情報やメールは出さない。
+      onError(copy.socialFailed + " (" + stage + ")");
+    } finally {
+      inFlight.current = false;
       setBusy(false);
       onBusy(false);
-      onError(copy.socialFailed);
     }
   }
 
-  const dim = locked || busy || !request;
+  const dim = locked || busy;
 
   return (
     <Pressable

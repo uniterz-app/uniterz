@@ -103,9 +103,9 @@ function HexMark({ def }: { def: HexDef }) {
       )}
       {(def.mode === "wire" || def.mode === "both") &&
         geos.map((geo, i) => (
-          <line key={i} geometry={geo}>
+          <threeLine key={i} geometry={geo}>
             {lineMat(def.color, def.opacity * (i === 0 ? 1 : 0.72))}
-          </line>
+          </threeLine>
         ))}
     </group>
   );
@@ -125,7 +125,7 @@ function Links() {
     return new THREE.BufferGeometry().setFromPoints(pts);
   }, []);
 
-  return <line geometry={geo}>{lineMat(CYAN, 0.1)}</line>;
+  return <threeLine geometry={geo}>{lineMat(CYAN, 0.1)}</threeLine>;
 }
 
 function DriftGroup({ children }: { children: ReactNode }) {

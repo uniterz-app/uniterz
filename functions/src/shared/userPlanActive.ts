@@ -13,7 +13,7 @@ export function userDataIsPro(
     | string
     | null
     | undefined;
-  if (until == null || until === "") return true;
+  if (until == null) return true; // 期限未設定の旧Proのみ従来互換
   let ms = 0;
   if (until instanceof Date) {
     ms = until.getTime();
@@ -29,7 +29,7 @@ export function userDataIsPro(
   } else if (typeof until._seconds === "number") {
     ms = until._seconds * 1000;
   }
-  if (!Number.isFinite(ms) || ms <= 0) return true;
+  if (!Number.isFinite(ms) || ms <= 0) return false;
   return ms > Date.now();
 }
 

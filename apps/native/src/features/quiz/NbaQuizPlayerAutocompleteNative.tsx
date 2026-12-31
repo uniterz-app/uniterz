@@ -64,6 +64,14 @@ export default function NbaQuizPlayerAutocompleteNative({
     [query, bundles, kanaByPlayerId]
   );
 
+  const pickTop = () => {
+    const top = suggestions[0];
+    if (!top || disabled) return;
+    Keyboard.dismiss();
+    onSelect(top);
+    setQuery("");
+  };
+
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>NAME</Text>
@@ -71,12 +79,14 @@ export default function NbaQuizPlayerAutocompleteNative({
         value={query}
         onChangeText={setQuery}
         editable={!disabled}
-        placeholder="名前を入力（例: L / ルカ）"
+        placeholder="例: シェイ / SGA / ニキール / ウェンビー"
         placeholderTextColor="rgba(255,255,255,0.35)"
         autoCorrect={false}
         autoCapitalize="none"
         autoComplete="off"
         returnKeyType="done"
+        blurOnSubmit
+        onSubmitEditing={pickTop}
         style={styles.input}
       />
       {query.trim() ? (

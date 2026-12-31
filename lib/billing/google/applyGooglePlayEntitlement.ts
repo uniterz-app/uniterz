@@ -10,7 +10,7 @@ import {
 } from "@/lib/billing/google/googlePlayApi";
 import {
   resolveUidByGooglePurchaseToken,
-  userBillingSecureRef,
+  PurchaseOwnerConflict,
 } from "@/lib/billing/userBillingSecure";
 import {
   isSubscriptionPlan,
@@ -61,9 +61,11 @@ async function grantGooglePro(
   planType: ProIapPlan,
   proUntil: Date,
   purchaseToken: string,
-  cancelAtPeriodEnd: boolean
-): Promise<void> {
-  await applyProEntitlement(db, uid, {
+  cancelAtPeriodEnd: boolean,
+  linked?: string
+): Promise<boolean> {
+  return applyProEntitlement(db, uid, {
+    match: linked === undefined ? undefined : { provider: "google", id: purchaseToken, linked },
     planType,
     proUntil,
     cancelAtPeriodEnd,
@@ -81,11 +83,7 @@ export async function revokeGoogleProIfCurrent(
   uid: string,
   purchaseToken: string
 ): Promise<boolean> {
-  const secure = (await userBillingSecureRef(db, uid).get()).data() ?? {};
-  if (secure.billingProvider !== "google") return false;
-  if (String(secure.googlePurchaseToken ?? "") !== purchaseToken) return false;
-  await revokeProEntitlement(db, uid);
-  return true;
+  return revokeProEntitlement(db, uid, { provider: "google", id: purchaseToken });
 }
 
 async function applySubscription(
@@ -99,8 +97,8 @@ async function applySubscription(
   if (expectedProductId && productId && productId !== expectedProductId) {
     return { ok: false, reason: "product_mismatch" };
   }
-  const planType = planForProductId(productId || expectedProductId || "");
-  if (!planType) return { ok: false, reason: "unknown_product" };
+  const planType = planForProductId(productId);
+  if (!planType || !isSubscriptionPlan(planType)) return { ok: false, reason: "unknown_product" };
 
   const state = sub.subscriptionState;
   const expiry = subscriptionExpiry(sub);
@@ -115,7 +113,7 @@ async function applySubscription(
     state === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ||
     (state === "SUBSCRIPTION_STATE_CANCELED" && expiry != null && expiry > now);
 
-  if (!stillEntitled || !expiry) {
+  if (!stillEntitled || !expiry || expiry <= now) {
     await revokeGoogleProIfCurrent(db, uid, purchaseToken);
     return { ok: false, reason: "not_active" };
   }
@@ -123,9 +121,14 @@ async function applySubscription(
   const autoRenew = sub.lineItems?.[0]?.autoRenewingPlan?.autoRenewEnabled;
   const cancelAtPeriodEnd =
     state === "SUBSCRIPTION_STATE_CANCELED" || autoRenew === false;
-  const proUntil = ensureProUntilCoversFirstWeeklyReport(expiry, now);
+  const started = Date.parse(sub.startTime ?? "");
+  const proUntil = Number.isFinite(started) && started <= now.getTime()
+    ? ensureProUntilCoversFirstWeeklyReport(expiry, new Date(started))
+    : expiry;
 
-  await grantGooglePro(db, uid, planType, proUntil, purchaseToken, cancelAtPeriodEnd);
+  const applied = await grantGooglePro(db, uid, planType, proUntil, purchaseToken, cancelAtPeriodEnd,
+    expectedProductId === null ? (sub.linkedPurchaseToken ?? "") : undefined);
+  if (!applied) return { ok: false, reason: "not_active" };
   return { ok: true, planType, proUntil };
 }
 
@@ -136,7 +139,7 @@ async function applyOneTime(
   purchaseToken: string
 ): Promise<ApplyGooglePlayResult> {
   const planType = planForProductId(productId);
-  if (!planType) return { ok: false, reason: "unknown_product" };
+  if (planType !== "season") return { ok: false, reason: "unknown_product" };
 
   const purchase = await fetchGoogleProductPurchase(productId, purchaseToken);
   if (purchase.purchaseState === 2) return { ok: false, reason: "pending" };
@@ -145,12 +148,14 @@ async function applyOneTime(
     return { ok: false, reason: "revoked" };
   }
 
-  const purchasedAt = purchase.purchaseTimeMillis
-    ? new Date(Number(purchase.purchaseTimeMillis))
-    : new Date();
+  const purchasedAt = new Date(Number(purchase.purchaseTimeMillis));
+  if (!(purchasedAt.getTime() > 0 && purchasedAt.getTime() <= Date.now())) {
+    return { ok: false, reason: "not_active" };
+  }
   const proUntil = stubProUntilForPlan(planType, purchasedAt);
-
-  await grantGooglePro(db, uid, planType, proUntil, purchaseToken, false);
+  if (proUntil.getTime() <= Date.now()) return { ok: false, reason: "not_active" };
+  const applied = await grantGooglePro(db, uid, planType, proUntil, purchaseToken, false);
+  if (!applied) return { ok: false, reason: "not_active" };
   return { ok: true, planType, proUntil };
 }
 
@@ -161,14 +166,19 @@ export async function verifyAndApplyGooglePurchase(
   productId: string,
   purchaseToken: string
 ): Promise<ApplyGooglePlayResult> {
-  const planType = planForProductId(productId);
-  if (!planType) return { ok: false, reason: "unknown_product" };
-  if (await tokenOwnerConflict(db, uid, purchaseToken)) {
-    return { ok: false, reason: "token_owned_by_other_user" };
+  try {
+    const planType = planForProductId(productId);
+    if (!planType) return { ok: false, reason: "unknown_product" };
+    if (await tokenOwnerConflict(db, uid, purchaseToken)) {
+      return { ok: false, reason: "token_owned_by_other_user" };
+    }
+    return isSubscriptionPlan(planType)
+      ? await applySubscription(db, uid, purchaseToken, productId)
+      : await applyOneTime(db, uid, productId, purchaseToken);
+  } catch (err) {
+    if (err instanceof PurchaseOwnerConflict) return { ok: false, reason: "token_owned_by_other_user" };
+    throw err;
   }
-  return isSubscriptionPlan(planType)
-    ? applySubscription(db, uid, purchaseToken, productId)
-    : applyOneTime(db, uid, productId, purchaseToken);
 }
 
 /** RTDN から：トークンの持ち主を引いて定期購入の最新状態を反映 */

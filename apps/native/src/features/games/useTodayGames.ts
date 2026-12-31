@@ -26,6 +26,7 @@ import {
   writeGamesWindowRowsCache,
 } from "../../../../../lib/games/gamesWindowRowsMemoryCache";
 import { toDateOrNull } from "../../../../../lib/games/transform";
+import { scheduleNearbyGameIds } from "../../../../../lib/games/scheduleNearbyGameIds";
 import { sortGamesByKickoffAsc } from "../../../../../lib/games/sortGamesByKickoff";
 import {
   nbaGamesDefaultDateKey,
@@ -272,15 +273,24 @@ export function useTodayGames(options: UseTodayGamesOptions = {}) {
     [displayRows, selectedDate, timeZone]
   );
 
-  /** 日付切替前に自分の予想キャッシュを温める用（表示中の日以外も含む） */
+  // スコア更新だけなら同じID列を再利用し、予想の再読込を起こさない。
+  const scheduleKey = useMemo(() => {
+    const days = new Map<string, string[]>();
+    for (const row of displayRows) {
+      const start = toDateOrNull(row.startAtJst);
+      if (!start || !row.id) continue;
+      const key = toDateKeyInTimeZone(start, timeZone);
+      const ids = days.get(key) ?? [];
+      ids.push(String(row.id));
+      days.set(key, ids);
+    }
+    return JSON.stringify([...days]);
+  }, [displayRows, timeZone]);
+  const idsByDay = useMemo(() => new Map<string, string[]>(JSON.parse(scheduleKey)), [scheduleKey]);
+  const dateKeysWithGames = useMemo(() => [...idsByDay.keys()].sort(), [idsByDay]);
   const windowGameIds = useMemo(
-    () => displayRows.map((g) => String(g.id ?? "")).filter(Boolean),
-    [displayRows]
-  );
-
-  const dateKeysWithGames = useMemo(
-    () => sortedUniqueDateKeysFromRows(displayRows, timeZone),
-    [displayRows, timeZone]
+    () => scheduleNearbyGameIds(idsByDay, dateKeysWithGames, dateKey),
+    [idsByDay, dateKeysWithGames, dateKey]
   );
 
   const hasWindowData = displayRows.length > 0;

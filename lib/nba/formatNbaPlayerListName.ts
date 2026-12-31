@@ -84,6 +84,23 @@ export function formatNbaPlayerListName(
   return `${initial}.${last}`;
 }
 
+/**
+ * 打ち込み照合用の英字略称（SGA / NAW / WEMBY など）。
+ * 表示が略称でも、フルネーム入力と略称入力の両方を拾う。
+ */
+export function nbaPlayerListAliasTokens(
+  fullName: string,
+  playerId?: string | null
+): readonly string[] {
+  const out: string[] = [];
+  if (playerId && NBA_PLAYER_LIST_ALIAS_BY_ID[playerId]) {
+    out.push(NBA_PLAYER_LIST_ALIAS_BY_ID[playerId]!);
+  }
+  const byName = NBA_PLAYER_LIST_ALIAS_BY_NAME[normalizeNameKey(fullName)];
+  if (byName && !out.includes(byName)) out.push(byName);
+  return out;
+}
+
 /** プレイヤー詳細ヒーロー用。通称は使わずフルネーム。 */
 export function formatNbaPlayerDisplayName(
   firstName: string,

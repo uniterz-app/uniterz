@@ -1486,7 +1486,7 @@ function DraftPicksSection({
     let cancelled = false;
     setDraftCapital(getNbaTeamDraftCapital(teamId));
     setSelectedPick(null);
-    const base = getUniterzApiBaseUrl().replace(/\/$/, "");
+    const base = getUniterzApiBaseUrl();
     if (!base) return;
     void fetch(`${base}/api/nba/draft-capital?team=${encodeURIComponent(teamId)}`)
       .then((res) => (res.ok ? res.json() : null))

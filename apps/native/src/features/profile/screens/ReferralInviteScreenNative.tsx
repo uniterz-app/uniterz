@@ -1,3 +1,4 @@
+import { configuredApi } from "../../../lib/networkTarget";
 /**
  * Web `ReferralInvitePage` 相当
  */
@@ -37,7 +38,7 @@ import {
 
 const OX = "Oxanium_700Bold";
 const WEB_ORIGIN =
-  process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ||
+  configuredApi?.replace(/\/$/, "") ||
   "https://uniterz.app";
 
 function qrImageUrl(data: string): string {

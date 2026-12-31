@@ -1,3 +1,4 @@
+import { configuredApi } from "../../../lib/networkTarget";
 /**
  * Web `app/mobile/announcements/[id]/page.tsx` 相当
  */
@@ -32,7 +33,7 @@ type AnnouncementRow = {
   postedAt?: Timestamp | Date | null;
 };
 
-const API_BASE = process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL?.replace(/\/$/, "") ?? null;
+const API_BASE = configuredApi?.replace(/\/$/, "") ?? null;
 
 const TYPE_META: Record<string, { label: UiStrings; colors: [string, string] }> = {
   event: {

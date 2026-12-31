@@ -71,6 +71,11 @@ export type StatsV2Bucket = {
 };
 
 type ApplyOptsV2 = {
+  settlement: {
+    ref: FirebaseFirestore.DocumentReference;
+    version: Timestamp;
+    patch: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>;
+  };
   uid: string;
   postId: string;
   createdAt: Timestamp;
@@ -199,11 +204,11 @@ function toDateKeyET(ts: Timestamp) {
 }
 
 /** NBA は ET、その他リーグは JST のまま */
-function toStatsDateKey(ts: Timestamp, leagueKey: string | null) {
+export function toStatsDateKey(ts: Timestamp, leagueKey: string | null) {
   return leagueKey === "nba" ? toDateKeyET(ts) : toDateKeyJST(ts);
 }
 
-function normalizeLeague(raw?: string | null): string | null {
+export function normalizeLeague(raw?: string | null): string | null {
   if (!raw) return null;
   const v = String(raw).trim().toLowerCase();
 
@@ -339,6 +344,7 @@ export async function applyPostToUserStatsV2(opts: ApplyOptsV2) {
   let newlyUnlockedIds: string[] = [];
 
   await db().runTransaction(async (tx) => {
+    newlyUnlockedIds = [];
     const markerPromise = tx.get(markerRef);
     const userPromise = tx.get(userRef);
     const careerPromise = careerRef ? tx.get(careerRef) : Promise.resolve(null);
@@ -348,9 +354,19 @@ export async function applyPostToUserStatsV2(opts: ApplyOptsV2) {
       careerPromise,
     ]);
     const user = (userSnap.exists ? userSnap.data() : {}) as Record<string, unknown>;
-    const statsAlready = marker.exists;
+    // 旧処理で集計だけ成功した投稿は、未確定なら投稿だけを補完する。
+    const { ref, version, patch } = opts.settlement;
+    if (marker.exists) {
+      const existing = await tx.get(ref);
+      if (existing.exists && !existing.get("settledAt") && existing.updateTime?.isEqual(version)) {
+        tx.update(ref, patch, { lastUpdateTime: version });
+      }
+      return;
+    }
+    // 読み込み時から投稿が変わった場合は集計も含めて全て取り消す。
+    tx.update(ref, patch, { lastUpdateTime: version });
 
-    if (!statsAlready) {
+    {
       const inc: any = {
         posts: FieldValue.increment(1),
         wins: FieldValue.increment(isWin ? 1 : 0),
@@ -426,7 +442,7 @@ export async function applyPostToUserStatsV2(opts: ApplyOptsV2) {
         posts: 1,
         wins: isWin ? 1 : 0,
         scoreErrorSum: scoreError,
-        exactHitCount: 0,
+        exactHitCount: exactHit ? 1 : 0,
         pointsSumV3: points,
         upsetPointsSum: upsetPoints,
         upsetHitCount: upsetHit ? 1 : 0,
@@ -491,7 +507,7 @@ export async function applyPostToUserStatsV2(opts: ApplyOptsV2) {
     }
 
     const usersPatch: Record<string, unknown> = {};
-    if (!statsAlready && streakDenorm) {
+    if (streakDenorm) {
       Object.assign(usersPatch, streakUsersPatch(streakDenorm));
     }
     const skin = skinSeasonKey
@@ -583,15 +599,17 @@ export async function getStatsForDateRangeV2(
 
   let b = emptyBucket();
 
-  for (let t = start.getTime(); t <= end.getTime(); t += ONE) {
-    const d = new Date(t);
-    const key = `${uid}_${toDateKeyJST(Timestamp.fromDate(d))}`;
+  const leagueKey = normalizeLeague(league);
+  const day = (date: Date) => Date.parse(toStatsDateKey(Timestamp.fromDate(date), leagueKey) + "T00:00:00Z");
+  const endDay = day(end);
+  for (let t = day(start); t <= endDay; t += ONE) {
+    const key = `${uid}_${new Date(t).toISOString().slice(0, 10)}`;
 
     const snap = await coll.doc(key).get();
     if (!snap.exists) continue;
 
     const v = snap.data()!;
-    const src = league ? v.leagues?.[league] : v.all;
+    const src = league ? v.leagues?.[leagueKey ?? league] : v.all;
     if (!src) continue;
 
     b.posts += src.posts || 0;

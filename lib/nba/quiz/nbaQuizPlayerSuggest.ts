@@ -1,12 +1,19 @@
 /**
  * クイズ用の選手名サジェスト（予測変換）。
  * 「検索」ではなく、入力先頭に続く名前を出す。
- * 英字 + カタカナ／ひらがな（公開かな辞書）。
+ * 英字（SGA / WEMBY 含む）+ カタカナ／ひらがな（公開かな辞書 + EXTRA）。
  */
-import { formatNbaPlayerListName } from "@/lib/nba/formatNbaPlayerListName";
+import {
+  formatNbaPlayerListName,
+  nbaPlayerListAliasTokens,
+} from "@/lib/nba/formatNbaPlayerListName";
 import { hasKana, normalizeKanaName } from "@/lib/nba/ask/nbaAskKana";
+import { NBA_PLAYER_KANA_EXTRA } from "@/lib/nba/ask/nbaPlayerKanaExtra";
 import { listNbaPlayerSearchIndex } from "@/lib/nba/nbaStatsSearch";
-import type { NbaStatsSearchBundles, NbaStatsSearchHit } from "@/lib/nba/nbaStatsSearch";
+import type {
+  NbaStatsSearchBundles,
+  NbaStatsSearchHit,
+} from "@/lib/nba/nbaStatsSearch";
 
 function normalize(s: string): string {
   return s
@@ -18,8 +25,25 @@ function normalize(s: string): string {
 
 type Scored = { hit: NbaStatsSearchHit; score: number };
 
+function kanaListForHit(
+  hit: NbaStatsSearchHit,
+  kanaByPlayerId?: ReadonlyMap<string, readonly string[]> | null
+): string[] {
+  const fromApi = kanaByPlayerId?.get(hit.id) ?? [];
+  const full = (hit.matchText || "").trim();
+  const extra = full ? NBA_PLAYER_KANA_EXTRA[full] ?? [] : [];
+  return [
+    ...new Set(
+      [...fromApi, ...extra]
+        .map((k) => normalizeKanaName(k))
+        .filter((k) => k.length >= 1)
+    ),
+  ];
+}
+
 /**
  * 1 文字目から候補を出す。先頭一致を優先（L → L で始まる選手 / ル → ルカ…）。
+ * 略称表示の選手は「シェイ」「ニキール」「sga」「naw」でも出る。
  */
 export function suggestNbaQuizPlayers(
   query: string,
@@ -37,33 +61,34 @@ export function suggestNbaQuizPlayers(
 
   for (const hit of index) {
     let score = 0;
+    const fullName = hit.matchText || hit.name;
 
     if (qKana) {
-      const kanas = kanaByPlayerId?.get(hit.id) ?? [];
-      for (const k of kanas) {
-        const nk = normalizeKanaName(k);
+      for (const nk of kanaListForHit(hit, kanaByPlayerId)) {
         if (!nk) continue;
-        if (nk === qKana) {
-          score = Math.max(score, 100);
-        } else if (nk.startsWith(qKana)) {
-          score = Math.max(score, 90);
-        } else if (qKana.length >= 2 && nk.includes(qKana)) {
+        if (nk === qKana) score = Math.max(score, 100);
+        else if (nk.startsWith(qKana)) score = Math.max(score, 90);
+        else if (qKana.length >= 2 && nk.includes(qKana))
           score = Math.max(score, 40);
-        }
       }
       if (score === 0) continue;
     } else {
-      const full = normalize(hit.matchText || hit.name);
+      const full = normalize(fullName);
       const display = normalize(hit.name);
+      const aliases = nbaPlayerListAliasTokens(fullName, hit.id).map(normalize);
       const parts = full.split(/\s+/).filter(Boolean);
       const first = parts[0] ?? "";
       const last = parts.length > 1 ? parts[parts.length - 1]! : "";
 
-      if (full.startsWith(q) || display.startsWith(q)) score = 100;
-      else if (first.startsWith(q)) score = 90;
+      if (
+        full.startsWith(q) ||
+        display.startsWith(q) ||
+        aliases.some((a) => a === q || a.startsWith(q))
+      ) {
+        score = 100;
+      } else if (first.startsWith(q)) score = 90;
       else if (last.startsWith(q)) score = 85;
       else if (parts.some((p) => p.startsWith(q))) score = 70;
-      // 2 文字以上なら途中一致も弱く拾う（Cur → Curry）
       else if (q.length >= 2 && (full.includes(q) || display.includes(q)))
         score = 40;
       else continue;
@@ -72,7 +97,7 @@ export function suggestNbaQuizPlayers(
     scored.push({
       hit: {
         ...hit,
-        name: formatNbaPlayerListName(hit.matchText || hit.name, hit.id),
+        name: formatNbaPlayerListName(fullName, hit.id),
       },
       score,
     });

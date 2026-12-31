@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cyberAlert } from "../../components/cyberAlert";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import type { MyRankMiniMetric } from "../../../../../app/component/rankings/MyRankCard";
+import type { MyRankMiniMetric } from "../../../../../lib/rankings/buildMyRankMiniMetrics";
 import type { MobileMetric } from "../../../../../lib/rankings/rankingMetrics";
 import type { RankTierGapHint } from "../../../../../lib/rankings/rankTierMilestone";
 import type { EstimatedPeriodUnits } from "../../../../../lib/rankings/estimatePeriodRankingUnits";

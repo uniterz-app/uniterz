@@ -1,3 +1,4 @@
+import { configuredApi, demo } from "../lib/networkTarget";
 /**
  * 画面表示を GA4 へ送る。API secret はクライアントに載せず `/api/analytics/ga4` 経由。
  * 開発ビルドと API ベース URL が無いビルドでは何もしない。
@@ -9,7 +10,7 @@ import * as Device from "expo-device";
 import { AppState, Dimensions, PixelRatio, Platform, type AppStateStatus } from "react-native";
 
 const PAGE_ORIGIN = "https://app.uniterz.app";
-const API_BASE = (process.env.EXPO_PUBLIC_UNITERZ_API_BASE_URL ?? "").replace(
+const API_BASE = (configuredApi ?? "").replace(
   /\/$/,
   ""
 );
@@ -20,7 +21,7 @@ const FLUSH_DELAY_MS = 10_000;
 /** Measurement Protocol の 1 リクエスト上限 */
 const MAX_BATCH = 25;
 
-const enabled = !__DEV__ && API_BASE !== "";
+const enabled = !demo && !__DEV__ && API_BASE !== "";
 
 type QueuedEvent = { name: string; params: Record<string, string | number> };
 
