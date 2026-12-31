@@ -2,21 +2,23 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useFonts, loadAsync as loadFontsAsync } from "expo-font";
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
-import { Oxanium_600SemiBold, Oxanium_700Bold, Oxanium_800ExtraBold } from "@expo-google-fonts/oxanium";
-import { BebasNeue_400Regular } from "@expo-google-fonts/bebas-neue";
-import { Montserrat_700Bold_Italic } from "@expo-google-fonts/montserrat";
-import { AlfaSlabOne_400Regular } from "@expo-google-fonts/alfa-slab-one";
-import { Rajdhani_700Bold } from "@expo-google-fonts/rajdhani";
-import { Michroma_400Regular } from "@expo-google-fonts/michroma";
-import { Orbitron_700Bold, Orbitron_800ExtraBold } from "@expo-google-fonts/orbitron";
-import { Audiowide_400Regular } from "@expo-google-fonts/audiowide";
-import { ChakraPetch_700Bold } from "@expo-google-fonts/chakra-petch";
-import { Exo2_800ExtraBold } from "@expo-google-fonts/exo-2";
-import {
-  NotoSansJP_400Regular,
-  NotoSansJP_600SemiBold,
-  NotoSansJP_700Bold,
-} from "@expo-google-fonts/noto-sans-jp";
+// パッケージ本体から読むと全ての太さがアプリに入るので、使う太さだけを直接読む
+import { Oxanium_600SemiBold } from "@expo-google-fonts/oxanium/600SemiBold";
+import { Oxanium_700Bold } from "@expo-google-fonts/oxanium/700Bold";
+import { Oxanium_800ExtraBold } from "@expo-google-fonts/oxanium/800ExtraBold";
+import { BebasNeue_400Regular } from "@expo-google-fonts/bebas-neue/400Regular";
+import { Montserrat_700Bold_Italic } from "@expo-google-fonts/montserrat/700Bold_Italic";
+import { AlfaSlabOne_400Regular } from "@expo-google-fonts/alfa-slab-one/400Regular";
+import { Rajdhani_700Bold } from "@expo-google-fonts/rajdhani/700Bold";
+import { Michroma_400Regular } from "@expo-google-fonts/michroma/400Regular";
+import { Orbitron_700Bold } from "@expo-google-fonts/orbitron/700Bold";
+import { Orbitron_800ExtraBold } from "@expo-google-fonts/orbitron/800ExtraBold";
+import { Audiowide_400Regular } from "@expo-google-fonts/audiowide/400Regular";
+import { ChakraPetch_700Bold } from "@expo-google-fonts/chakra-petch/700Bold";
+import { Exo2_800ExtraBold } from "@expo-google-fonts/exo-2/800ExtraBold";
+import { NotoSansJP_400Regular } from "@expo-google-fonts/noto-sans-jp/400Regular";
+import { NotoSansJP_600SemiBold } from "@expo-google-fonts/noto-sans-jp/600SemiBold";
+import { NotoSansJP_700Bold } from "@expo-google-fonts/noto-sans-jp/700Bold";
 import { NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
