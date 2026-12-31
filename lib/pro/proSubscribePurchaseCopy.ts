@@ -224,13 +224,13 @@ export function trialConditionLines(
 
 export function purchaseDisclaimer(lang: LocalizedLang | string): string {
   return L(asLang(lang), {
-    ja: "他人の予想は見せません。勝者は断言しません。",
-    en: "We never show others’ picks or declare winners.",
-    ko: "타인의 예측은 보여주지 않습니다. 승자를 단정하지 않습니다.",
-    zh: "不会展示他人预测，也不会断言胜者。",
-    es: "Nunca mostramos picks ajenos ni declaramos ganadores.",
-    pt: "Nunca mostramos palpites de outros nem declaramos vencedores.",
-    fr: "Nous ne montrons jamais les picks des autres ni ne déclarons de gagnants.",
+    ja: "PRO PICK は試合の読みの参考です。勝者を推奨するものではありません。的中を保証しません。他人の予想は見せません。",
+    en: "PRO PICK is a read of the matchup, not a recommendation of a winner. Hits are not guaranteed. We never show other users’ picks.",
+    ko: "PRO PICK은 경기의 참고 읽기입니다. 승자를 추천하지 않으며 적중을 보장하지 않습니다. 다른 사람의 예측은 보여주지 않습니다.",
+    zh: "PRO PICK 仅供赛前参考，不构成胜者推荐，亦不保证命中。不会展示他人预测。",
+    es: "PRO PICK es una lectura del duelo, no una recomendación de ganador. No garantiza aciertos. No mostramos picks ajenos.",
+    pt: "O PRO PICK é uma leitura do confronto, não uma recomendação de vencedor. Não garante acertos. Não mostramos palpites de outros.",
+    fr: "PRO PICK est une lecture du match, pas une reco de vainqueur. Les bons pronos ne sont pas garantis. Nous ne montrons pas les picks des autres.",
   });
 }
 
@@ -675,5 +675,278 @@ export function proSubscribeBackLabel(lang: LocalizedLang | string): string {
     es: "Atrás",
     pt: "Voltar",
     fr: "Retour",
+  });
+}
+
+/** 購入画面の見出し（お試しできるとき）。改行は表示位置で入れる */
+export function proSubscribeHeroTrialTitle(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "7日間無料で\nPro を試す",
+    en: "Try Pro free\nfor 7 days",
+    ko: "7일간 무료로\nPro 체험",
+    zh: "免费试用 Pro\n7 天",
+    es: "Prueba Pro gratis\n7 días",
+    pt: "Teste o Pro grátis\npor 7 dias",
+    fr: "Essayez Pro\n7 jours gratuits",
+  });
+}
+
+/** 購入画面の見出しの下（お試しできるとき） */
+export function proSubscribeHeroTrialSub(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "期間中に解約すれば課金されません。",
+    en: "Cancel during the trial and you won't be charged.",
+    ko: "기간 중 해지하면 과금되지 않습니다.",
+    zh: "试用期内取消不会扣费。",
+    es: "Cancela en la prueba y no se te cobrará.",
+    pt: "Cancele no teste e não será cobrado.",
+    fr: "Annulez pendant l’essai : aucun débit.",
+  });
+}
+
+/** 購入画面の見出し（お試しを使い終えたとき） */
+export function proSubscribeHeroPaidTitle(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "Pro に\nアップグレード",
+    en: "Upgrade\nto Pro",
+    ko: "Pro로\n업그레이드",
+    zh: "升级到\nPro",
+    es: "Hazte\nPro",
+    pt: "Assine\no Pro",
+    fr: "Passez\nà Pro",
+  });
+}
+
+/** おすすめプランの印 */
+export function proSubscribeRecommendedLabel(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "おすすめ",
+    en: "Recommended",
+    ko: "추천",
+    zh: "推荐",
+    es: "Recomendado",
+    pt: "Recomendado",
+    fr: "Conseillé",
+  });
+}
+
+/** Season Pass の価格の横 */
+export function proSubscribeOneTimeLabel(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "1回払い",
+    en: "one-time",
+    ko: "1회 결제",
+    zh: "一次性付款",
+    es: "pago único",
+    pt: "pagamento único",
+    fr: "paiement unique",
+  });
+}
+
+/** Season Pass の行の説明 */
+export function proSubscribeSeasonPlanSub(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: `${seasonPassPeriodShort(lang)}・自動更新なし`,
+    en: `${seasonPassPeriodShort(lang)} · no auto-renew`,
+    ko: `${seasonPassPeriodShort(lang)} · 자동 갱신 없음`,
+    zh: `${seasonPassPeriodShort(lang)} · 不自动续订`,
+    es: `${seasonPassPeriodShort(lang)} · sin renovación`,
+    pt: `${seasonPassPeriodShort(lang)} · sem renovação`,
+    fr: `${seasonPassPeriodShort(lang)} · sans renouvellement`,
+  });
+}
+
+/** お試しできない定期購入の行の説明 */
+export function proSubscribeRenewingPlanSub(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "自動更新・いつでも解約可",
+    en: "Auto-renews · cancel anytime",
+    ko: "자동 갱신 · 언제든 해지 가능",
+    zh: "自动续订 · 可随时取消",
+    es: "Se renueva · cancela cuando quieras",
+    pt: "Renova · cancele quando quiser",
+    fr: "Renouvelé · annulable à tout moment",
+  });
+}
+
+/** 機能一覧の見出し */
+export function proSubscribeFeaturesTitle(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "Pro でできること",
+    en: "What you get with Pro",
+    ko: "Pro로 할 수 있는 것",
+    zh: "Pro 可享功能",
+    es: "Qué incluye Pro",
+    pt: "O que o Pro inclui",
+    fr: "Ce que Pro inclut",
+  });
+}
+
+/** 機能一覧の続きを開く */
+export function proSubscribeMoreFeaturesLabel(
+  lang: LocalizedLang | string,
+  count: number
+): string {
+  return L(asLang(lang), {
+    ja: `ほか${count}個の機能を見る`,
+    en: `See ${count} more`,
+    ko: `기능 ${count}개 더 보기`,
+    zh: `查看其余 ${count} 项功能`,
+    es: `Ver ${count} más`,
+    pt: `Ver mais ${count}`,
+    fr: `Voir ${count} de plus`,
+  });
+}
+
+/** 機能一覧の続きを閉じる */
+export function proSubscribeLessFeaturesLabel(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "閉じる",
+    en: "Show less",
+    ko: "접기",
+    zh: "收起",
+    es: "Ver menos",
+    pt: "Ver menos",
+    fr: "Réduire",
+  });
+}
+
+/** 購入ボタンの上。今日の支払額の見出し */
+export function proSubscribeTodayLabel(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "今日のお支払い",
+    en: "Due today",
+    ko: "오늘 결제 금액",
+    zh: "今日付款",
+    es: "Pagas hoy",
+    pt: "Você paga hoje",
+    fr: "À payer aujourd’hui",
+  });
+}
+
+/** お試し中の今日の支払額（通貨は国ごとに違うので金額で書かない） */
+export function proSubscribeTodayFreeLabel(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "無料",
+    en: "Free",
+    ko: "무료",
+    zh: "免费",
+    es: "Gratis",
+    pt: "Grátis",
+    fr: "Gratuit",
+  });
+}
+
+/** 購入ボタンの下（お試し）。`price` は期間つきのストア価格 */
+export function proSubscribeCtaTrialNote(
+  lang: LocalizedLang | string,
+  price: string
+): string {
+  return L(asLang(lang), {
+    ja: `7日後から ${price}・自動更新・いつでも解約可`,
+    en: `${price} after 7 days. Auto-renews. Cancel anytime.`,
+    ko: `7일 후 ${price} · 자동 갱신 · 언제든 해지 가능`,
+    zh: `7 天后 ${price} · 自动续订 · 可随时取消`,
+    es: `${price} tras 7 días. Se renueva. Cancela cuando quieras.`,
+    pt: `${price} após 7 dias. Renova. Cancele quando quiser.`,
+    fr: `${price} après 7 jours. Renouvelé. Annulable à tout moment.`,
+  });
+}
+
+/** 購入ボタンの下（お試しなしの定期購入） */
+export function proSubscribeCtaPaidNote(
+  lang: LocalizedLang | string,
+  price: string
+): string {
+  return L(asLang(lang), {
+    ja: `${price}・自動更新・いつでも解約可`,
+    en: `${price}. Auto-renews. Cancel anytime.`,
+    ko: `${price} · 자동 갱신 · 언제든 해지 가능`,
+    zh: `${price} · 自动续订 · 可随时取消`,
+    es: `${price}. Se renueva. Cancela cuando quieras.`,
+    pt: `${price}. Renova. Cancele quando quiser.`,
+    fr: `${price}. Renouvelé. Annulable à tout moment.`,
+  });
+}
+
+/** 購入ボタンの下（Season Pass） */
+export function proSubscribeCtaSeasonNote(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "1回払い・自動更新なし・途中解約の返金なし",
+    en: "One-time. No auto-renew. No mid-season refund.",
+    ko: "1회 결제 · 자동 갱신 없음 · 중도 환불 없음",
+    zh: "一次性付款 · 不自动续订 · 中途不退款",
+    es: "Pago único. Sin renovación. Sin reembolso.",
+    pt: "Pagamento único. Sem renovação. Sem reembolso.",
+    fr: "Paiement unique. Sans renouvellement ni remboursement.",
+  });
+}
+
+/** 機能一覧の広告なし */
+export function proSubscribeNoAdsTitle(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "広告なし",
+    en: "No ads",
+    ko: "광고 없음",
+    zh: "无广告",
+    es: "Sin anuncios",
+    pt: "Sem anúncios",
+    fr: "Sans pub",
+  });
+}
+
+/** Pro で消える広告。広告の出る場所を変えたら合わせて直す */
+export function proSubscribeNoAdsDetail(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "バナー広告と、Buzz・QUIZ の動画広告が出ない",
+    en: "No banner ads, and no video ads for Buzz or QUIZ.",
+    ko: "배너 광고와 Buzz·QUIZ 영상 광고가 나오지 않습니다.",
+    zh: "无横幅广告，Buzz、QUIZ 也无视频广告。",
+    es: "Sin banners ni vídeos en Buzz o QUIZ.",
+    pt: "Sem banners nem vídeos no Buzz ou no QUIZ.",
+    fr: "Pas de bannières ni de vidéos sur Buzz ou QUIZ.",
+  });
+}
+
+/** 閉じるボタンの読み上げ */
+export function proSubscribeCloseLabel(
+  lang: LocalizedLang | string
+): string {
+  return L(asLang(lang), {
+    ja: "閉じる",
+    en: "Close",
+    ko: "닫기",
+    zh: "关闭",
+    es: "Cerrar",
+    pt: "Fechar",
+    fr: "Fermer",
   });
 }

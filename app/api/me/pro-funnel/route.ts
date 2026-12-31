@@ -7,6 +7,7 @@ import {
   isProFunnelEvent,
   isProFunnelGameId,
   isProFunnelSource,
+  isProFunnelUi,
   PRO_INSIGHT_OPENS_COLLECTION,
   proFunnelDayKey,
 } from "@/lib/billing/proFunnelEvents";
@@ -21,7 +22,7 @@ async function requireUid(req: Request): Promise<string> {
   return decoded.uid;
 }
 
-/** Pro 導線の計測（表示・タップ・購入・INSIGHT を開いた）。body: { event, source?, plan?, trial?, gameId?, pro? } */
+/** Pro 導線の計測（表示・タップ・購入・INSIGHT を開いた）。body: { event, source?, plan?, trial?, ui?, gameId?, pro? } */
 export async function POST(req: Request) {
   try {
     const uid = await requireUid(req);
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
         ? body.plan
         : null;
     const trial = body?.trial === true;
+    const ui = isProFunnelUi(body?.ui) ? body.ui : null;
     const gameId = isProFunnelGameId(body?.gameId) ? body.gameId : null;
     if (event === "insight_open" && !gameId) {
       return NextResponse.json({ error: "invalid gameId" }, { status: 400 });
@@ -64,12 +66,16 @@ export async function POST(req: Request) {
       entry.trial = trial;
     }
 
+    if (ui) entry.ui = { [ui]: FieldValue.increment(1) };
+
     const daily: Record<string, unknown> = {
       [event]: FieldValue.increment(1),
       updatedAtMs: now,
     };
     if (source) daily[`${event}__${source}`] = FieldValue.increment(1);
     if (plan) daily[`${event}__${plan}${trial ? "_trial" : ""}`] = FieldValue.increment(1);
+
+    if (ui) daily[`${event}__ui_${ui}`] = FieldValue.increment(1);
 
     const batch = db.batch();
     batch.set(userRef, { [event]: entry, updatedAtMs: now }, { merge: true });

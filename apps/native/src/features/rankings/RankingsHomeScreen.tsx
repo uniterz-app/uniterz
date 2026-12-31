@@ -971,7 +971,7 @@ export default function RankingsHomeScreen({ bottomReserveY, landOnMeAt, preview
           <RankingsProLeagueTeaserNative
             language={language}
             onPressSubscribe={() =>
-              openProSubscribeNative()
+              openProSubscribeNative("pro_league")
             }
             onBackToPickUp={() => setNbaBoard("regular")}
           />

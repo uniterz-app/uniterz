@@ -2,6 +2,7 @@
  * Games 初回描画後にだけマウントする起動ホスト。
  * プッシュと計測は MainTab 側で先に載せる。
  */
+import NativeIapBackgroundHost from "../features/billing/NativeIapBackgroundHost";
 import ProfileStatsPrefetchHost from "../features/profile/ProfileStatsPrefetchHost";
 import SquadBattleLaunchPromptHostNative from "../features/squads/SquadBattleLaunchPromptHostNative";
 import ProSkinUnlockLaunchHostNative from "../features/profile/reports/ProSkinUnlockLaunchHostNative";
@@ -14,6 +15,7 @@ import SeasonPredictCrowdLaunchHostNative from "../features/games/predict/season
 export default function DeferredLaunchHostsNative() {
   return (
     <>
+      <NativeIapBackgroundHost />
       <ProfileStatsPrefetchHost />
       <SquadBattleLaunchPromptHostNative />
       <UnitEarnLaunchHostNative />

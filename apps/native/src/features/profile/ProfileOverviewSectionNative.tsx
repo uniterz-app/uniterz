@@ -164,7 +164,7 @@ export default function ProfileOverviewSectionNative({
             </Text>
             <Text style={styles.lockBody}>{divisionCopy.lockBody}</Text>
             <Pressable
-              onPress={() => openProSubscribeNative()}
+              onPress={() => openProSubscribeNative("pro_league")}
               accessibilityRole="button"
               style={({ pressed }) => [styles.lockCta, pressed && styles.lockCtaPressed]}
             >

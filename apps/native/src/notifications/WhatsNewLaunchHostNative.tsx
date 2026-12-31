@@ -152,7 +152,7 @@ export default function WhatsNewLaunchHostNative() {
         onClose={() => setProGateOpen(false)}
         onSeePro={() => {
           setProGateOpen(false);
-          openProSubscribeNative();
+          openProSubscribeNative("whats_new");
         }}
       />
     </>

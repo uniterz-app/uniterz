@@ -1,12 +1,13 @@
 /**
  * Web `ProSubscribePreview`（`/mobile/pro/subscribe`）本番 Get Pro 相当。
- * プラン選択アコーディオン → お試しモーダル → ストア購入（useNativeIap・サーバー検証）→ 成功。
+ * プランを選ぶ（最初は Monthly）→ 下に固定した購入ボタン → ストア購入（useNativeIap・サーバー検証）→ 成功。
  */
 import type { ComponentProps } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Image,
+  type ImageSourcePropType,
   Linking,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -31,39 +32,47 @@ import ProCyberBadgeNative from "../kinetik/ProCyberBadgeNative";
 import ProfileBackEdgeHandleNative from "../ProfileBackEdgeHandleNative";
 import UniterzLogoNative from "../UniterzLogoNative";
 import { useNativeIap } from "../../billing/useNativeIap";
-import { trackProSubscribeViewNative } from "../../billing/proFunnelNative";
+import {
+  trackProPurchaseNative,
+  trackProSubscribeViewNative,
+} from "../../billing/proFunnelNative";
 import { useBottomTabBarInsets } from "../../../navigation/useBottomTabBarInsets";
 import {
-  PRO_SUBSCRIBE_PREVIEW_PLANS,
   proSubscribePreviewPlanById,
   type ProSubscribeFeatureIcon,
   type ProSubscribePreviewPlan,
   type ProSubscribePreviewPlanId,
 } from "../../../../../../lib/pro/proSubscribePreviewPlans";
 import {
-  PRO_SUBSCRIBE_PLAN_DIFF_ROWS,
-  planDiffCellLabel,
-  planDiffColLabel,
-  planDiffRowLabel,
-  planDiffTitle,
   proLegalLinkLabel,
-  proSubscribeAfterTrialPriceNote,
   proSubscribeBackLabel,
   proSubscribeBuyLabel,
   proSubscribeBuyWithoutTrialLabel,
+  proSubscribeCloseLabel,
+  proSubscribeCtaPaidNote,
+  proSubscribeCtaSeasonNote,
+  proSubscribeCtaTrialNote,
+  proSubscribeFeaturesTitle,
+  proSubscribeHeroPaidTitle,
+  proSubscribeHeroTrialSub,
+  proSubscribeHeroTrialTitle,
+  proSubscribeLessFeaturesLabel,
+  proSubscribeMoreFeaturesLabel,
+  proSubscribeNoAdsDetail,
+  proSubscribeNoAdsTitle,
+  proSubscribeOneTimeLabel,
+  proSubscribeRecommendedLabel,
+  proSubscribeRenewingPlanSub,
+  proSubscribeSeasonPlanSub,
+  proSubscribeTodayFreeLabel,
+  proSubscribeTodayLabel,
   proSubscribeCancelInTrialValue,
   proSubscribeChooseSkinLabel,
   proSubscribeFreeThenPrefix,
-  proSubscribeIncludedTitle,
-  proSubscribeLead,
-  proSubscribeNoTrialLiveMicroNote,
   proSubscribeProcessingLabel,
   proSubscribeStartTrialLabel,
   proSubscribeSuccessTitle,
   proSubscribeTrialLiveMicroNote,
-  proSubscribeTrialModalPoints,
-  proSubscribeTrialModalSelected,
-  proSubscribeTrialModalTitle,
   purchaseDisclaimer,
   restorePurchasesLabel,
   seasonPassBlurb,
@@ -73,7 +82,7 @@ import {
   type ProLegalLinkKind,
 } from "../../../../../../lib/pro/proSubscribePurchaseCopy";
 import { DATE_LOCALE } from "../../../../../../lib/i18n/language";
-import { L, resolveLocalizedLang } from "../../../../../../lib/i18n/localize";
+import { L, resolveLocalizedLang, type LocalizedLang } from "../../../../../../lib/i18n/localize";
 import {
   PRIVACY_POLICY_URL,
   TERMS_URL,
@@ -85,7 +94,10 @@ import {
   acquireAppBrandShelfHidden,
   setAppBrandShelfHidden,
 } from "../../../../../../lib/ui/appBrandShelfVisibility";
-import { OXANIUM_700, OXANIUM_800 } from "../reports/reportThemeNative";
+import { JP_600, JP_700, OXANIUM_700, OXANIUM_800 } from "../reports/reportThemeNative";
+import { UNITERZ_PRO_BADGE_GOLD } from "../../../../../../lib/units/uniterzProBadge";
+
+const GET_PRO_HERO = require("../../../../assets/pro/get-pro-hero.jpg") as ImageSourcePropType;
 
 const successCardEntering = new Keyframe({
   0: {
@@ -124,11 +136,39 @@ const successAccentEntering = new Keyframe({
 type Phase = "plans" | "purchasing" | "success";
 type CheckoutKind = "trial" | "paid";
 
+type FeatureKey = ProSubscribeFeatureIcon | "noAds";
+type FeatureItem = { key: FeatureKey; title: string; detail: string };
+
+const PLAN_ORDER: readonly ProSubscribePreviewPlanId[] = [
+  "monthly",
+  "weekly",
+  "season",
+];
+
+/** 最初から見せる機能。残りは「ほか N 個」で開く */
+const TOP_FEATURES: readonly FeatureKey[] = [
+  "insight",
+  "noAds",
+  "alert",
+  "proLeague",
+];
+
+const FIRST_WEEK_FREE = {
+  ja: "最初の7日は無料",
+  en: "First 7 days free",
+  ko: "첫 7일은 무료",
+  zh: "前 7 天免费",
+  es: "Primeros 7 días gratis",
+  pt: "Primeiros 7 dias grátis",
+  fr: "7 premiers jours gratuits",
+};
+
 const FEATURE_ICONS: Record<
-  ProSubscribeFeatureIcon,
+  FeatureKey,
   ComponentProps<typeof MaterialCommunityIcons>["name"]
 > = {
   insight: "lightbulb-outline",
+  noAds: "advertisements-off",
   alert: "bell-outline",
   rank: "chart-bar",
   badge: "medal-outline",
@@ -141,66 +181,30 @@ const FEATURE_ICONS: Record<
 
 type Props = {
   language: string;
+  /** 下部タブの上に重なる画面で開くとき（ルートのモーダルでは付けない） */
+  aboveTabBar?: boolean;
   onClose: () => void;
   onOpenSkin?: (opts?: { fromTrial?: boolean }) => void;
-};
-
-const PLAN_ACCENT: Record<
-  ProSubscribePreviewPlanId,
-  { fill: string; border: string; glow: string; softBg: string }
-> = {
-  weekly: {
-    fill: "#00F5FF",
-    border: "rgba(0,245,255,0.45)",
-    glow: "rgba(0,245,255,0.22)",
-    softBg: "rgba(0,245,255,0.08)",
-  },
-  monthly: {
-    fill: "#B8FF3C",
-    border: "rgba(184,255,60,0.45)",
-    glow: "rgba(184,255,60,0.2)",
-    softBg: "rgba(184,255,60,0.08)",
-  },
-  season: {
-    fill: "#FF8A1A",
-    border: "rgba(255,138,26,0.5)",
-    glow: "rgba(255,138,26,0.22)",
-    softBg: "rgba(255,138,26,0.09)",
-  },
 };
 
 function trialAvailableFor(planId: ProSubscribePreviewPlanId): boolean {
   return planId === "weekly" || planId === "monthly";
 }
 
-function PlanScanLabel({
-  label,
-  accent,
-}: {
-  label: string;
-  accent: string;
-}) {
-  return (
-    <View style={[styles.scanLabel, { backgroundColor: accent }]}>
-      <View style={styles.scanLabelLines} pointerEvents="none" />
-      <Text style={styles.scanLabelText}>{label}</Text>
-    </View>
-  );
-}
-
 export default function ProSubscribePreviewNative({
   language,
+  aboveTabBar = false,
   onClose,
   onOpenSkin,
 }: Props) {
   const lang = resolveLocalizedLang(language);
   const seasonLabel = seasonPassTargetLabel(lang);
-  const seasonBlurbText = seasonPassBlurb(lang);
-  const [planId, setPlanId] = useState<ProSubscribePreviewPlanId | null>(null);
+  const [planId, setPlanId] = useState<ProSubscribePreviewPlanId>("monthly");
+  const [allFeatures, setAllFeatures] = useState(false);
+  const trackedPlansRef = useRef(new Set<ProSubscribePreviewPlanId>(["monthly"]));
   const [phase, setPhase] = useState<Phase>("plans");
   const [checkoutKind, setCheckoutKind] = useState<CheckoutKind>("paid");
-  const [trialModalOpen, setTrialModalOpen] = useState(false);
-  const selected = planId ? proSubscribePreviewPlanById(planId) : null;
+  const selected = proSubscribePreviewPlanById(planId);
   const {
     ready: iapReady,
     purchasing: iapBusy,
@@ -208,11 +212,16 @@ export default function ProSubscribePreviewNative({
     restore,
     trialOfferAvailable,
     storePrice,
-  } = useNativeIap();
+  } = useNativeIap(language);
   const priceFor = (id: ProSubscribePreviewPlanId) =>
     storePrice(id) ?? proSubscribePreviewPlanById(id).price;
-  const { bottomContentReserveY } = useBottomTabBarInsets();
+  const { bottomContentReserveY, insets } = useBottomTabBarInsets();
   const scrollPadBottom = bottomContentReserveY + 24;
+  const checkoutPadBottom = aboveTabBar
+    ? bottomContentReserveY
+    : Math.max(insets.bottom, 12) + 4;
+  /** iOS のモーダルは画面上端から離れて出る。Android は全画面なので時計の下から始める */
+  const topInset = Platform.OS === "android" && !aboveTabBar ? insets.top : 0;
 
   useFocusEffect(
     useCallback(() => {
@@ -228,25 +237,19 @@ export default function ProSubscribePreviewNative({
     };
   }, []);
 
-  function togglePlan(id: ProSubscribePreviewPlanId) {
-    setPlanId((prev) => (prev === id ? null : id));
+  function selectPlan(id: ProSubscribePreviewPlanId) {
+    setPlanId(id);
+    if (trackedPlansRef.current.has(id)) return;
+    trackedPlansRef.current.add(id);
+    trackProPurchaseNative("plan_select", id, showTrialFor(id));
   }
 
   async function checkout(kind: CheckoutKind) {
-    if (!planId || phase === "purchasing") return;
+    if (phase === "purchasing") return;
     setCheckoutKind(kind);
     setPhase("purchasing");
     const ok = await purchase(planId, { trial: kind === "trial" });
     setPhase(ok ? "success" : "plans");
-  }
-
-  function startPaid() {
-    void checkout("paid");
-  }
-
-  function confirmTrial() {
-    setTrialModalOpen(false);
-    void checkout("trial");
   }
 
   /** ストアが「お試し対象外」と返したプランはお試し導線を出さない（判定不可のときは出す） */
@@ -254,7 +257,7 @@ export default function ProSubscribePreviewNative({
     return trialAvailableFor(id) && trialOfferAvailable(id) !== false;
   }
 
-  if (phase === "success" && selected && planId) {
+  if (phase === "success") {
     return (
       <View style={styles.root}>
         <ScrollView
@@ -287,268 +290,229 @@ export default function ProSubscribePreviewNative({
     );
   }
 
+  const trialSelected = showTrialFor(planId);
+  const anyTrial = PLAN_ORDER.some(showTrialFor);
+  const busy = phase === "purchasing" || iapBusy;
+  const priceWithPeriod = `${priceFor(planId)} ${L(lang, selected.period)}`;
+  const features = planFeatures(lang, selected);
+  const shownFeatures = allFeatures
+    ? features
+    : features.slice(0, TOP_FEATURES.length);
+
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, styles.sheet, { paddingTop: topInset }]}>
       <ScrollView
-        contentContainerStyle={[styles.pad, { paddingBottom: scrollPadBottom }]}
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-            <View style={styles.header}>
-              <ProCyberBadgeNative premium />
-              <Text style={styles.h1}>Get Pro</Text>
-              <Text style={styles.lead}>{proSubscribeLead(lang)}</Text>
-            </View>
+        <View style={styles.hero}>
+          <Image
+            source={GET_PRO_HERO}
+            style={styles.heroImage}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+            accessible={false}
+          />
+          <LinearGradient
+            colors={["#080a10", "rgba(8,10,16,0)"]}
+            start={{ x: 0.3, y: 0 }}
+            end={{ x: 0.62, y: 0 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <Text style={styles.heroTitle} accessibilityRole="header">
+            {anyTrial
+              ? proSubscribeHeroTrialTitle(lang)
+              : proSubscribeHeroPaidTitle(lang)}
+          </Text>
+          {anyTrial ? (
+            <Text style={styles.heroSub}>{proSubscribeHeroTrialSub(lang)}</Text>
+          ) : null}
+        </View>
 
-            <PlanDiffTableNative lang={lang} />
-
-            <View style={styles.planList}>
-              {PRO_SUBSCRIBE_PREVIEW_PLANS.map((plan) => {
-                const on = planId === plan.id;
-                const accent = PLAN_ACCENT[plan.id];
-                return (
-                  <View key={plan.id} style={styles.planBlock}>
-                    <Pressable
-                      onPress={() => togglePlan(plan.id)}
-                      style={[
-                        styles.planCard,
-                        {
-                          borderColor: accent.border,
-                          backgroundColor: on
-                            ? accent.softBg
-                            : "rgba(255,255,255,0.03)",
-                        },
-                        on && {
-                          shadowColor: accent.glow,
-                          shadowOpacity: 1,
-                          shadowRadius: 10,
-                          shadowOffset: { width: 0, height: 0 },
-                        },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: on }}
-                    >
-                      <View style={styles.planTopRow}>
-                        <PlanScanLabel
-                          label={plan.label}
-                          accent={accent.fill}
-                        />
-                        <View style={styles.planTopRight}>
-                          {plan.badge || plan.recommended ? (
-                            <View
-                              style={[
-                                styles.planBadge,
-                                plan.badgeHighlight
-                                  ? { backgroundColor: accent.fill }
-                                  : styles.planBadgeMuted,
-                              ]}
-                            >
-                              <Text
-                                style={
-                                  plan.badgeHighlight
-                                    ? styles.planBadgeAccentText
-                                    : styles.planBadgeMutedText
-                                }
-                              >
-                                {plan.badge ? L(lang, plan.badge) : ""}
-                              </Text>
-                            </View>
-                          ) : null}
-                          <Text
-                            style={[
-                              styles.chevron,
-                              on
-                                ? { color: accent.fill, transform: [{ rotate: "180deg" }] }
-                                : null,
-                            ]}
-                          >
-                            ▾
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.priceRow}>
-                        <Text style={styles.price}>{priceFor(plan.id)}</Text>
-                        <Text style={styles.period}>
-                          {plan.id === "season"
-                            ? seasonLabel
-                            : L(lang, plan.period)}
-                        </Text>
-                      </View>
-                      <Text style={styles.blurb}>
-                        {plan.id === "season"
-                          ? seasonBlurbText
-                          : L(lang, plan.blurb)}
+        <View style={styles.planList} accessibilityRole="radiogroup">
+          {PLAN_ORDER.map((id) => {
+            const plan = proSubscribePreviewPlanById(id);
+            const on = planId === id;
+            const season = id === "season";
+            return (
+              <Pressable
+                key={id}
+                disabled={busy}
+                onPress={() => selectPlan(id)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on, disabled: busy }}
+                style={({ pressed }) => [
+                  styles.planRow,
+                  on && styles.planRowOn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={[styles.radio, on && styles.radioOn]}>
+                  {on ? <View style={styles.radioDot} /> : null}
+                </View>
+                <View style={styles.planCopy}>
+                  <View style={styles.planNameRow}>
+                    <Text style={styles.planName}>{plan.label}</Text>
+                    {plan.recommended ? (
+                      <Text style={styles.recommended}>
+                        {proSubscribeRecommendedLabel(lang)}
                       </Text>
-                    </Pressable>
-
-                    {on ? (
-                      <View
-                        style={[
-                          styles.included,
-                          { borderColor: accent.border },
-                        ]}
-                      >
-                        <Text style={[styles.includedTitle, { color: accent.fill }]}>
-                          {proSubscribeIncludedTitle(lang)}
-                        </Text>
-                        {plan.features.map((f) => (
-                          <View key={f.icon} style={styles.featureRow}>
-                            <View
-                              style={[
-                                styles.featureIcon,
-                                {
-                                  borderColor: `${accent.fill}73`,
-                                  backgroundColor: `${accent.fill}26`,
-                                },
-                              ]}
-                            >
-                              <MaterialCommunityIcons
-                                name={FEATURE_ICONS[f.icon]}
-                                size={14}
-                                color={accent.fill}
-                              />
-                            </View>
-                            <View style={styles.featureCopy}>
-                              <Text style={styles.featureTitle}>
-                                {L(lang, f.title)}
-                              </Text>
-                              <Text style={styles.featureDetail}>
-                                {L(lang, f.detail)}
-                              </Text>
-                            </View>
-                          </View>
-                        ))}
-
-                        {showTrialFor(plan.id) ? (
-                          <View style={styles.inlineCta}>
-                            <Pressable
-                              disabled={phase === "purchasing"}
-                              onPress={() => setTrialModalOpen(true)}
-                              style={({ pressed }) => [
-                                styles.primaryBtn,
-                                phase === "purchasing" && styles.primaryBtnDisabled,
-                                pressed &&
-                                  phase !== "purchasing" &&
-                                  styles.primaryBtnPressed,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.primaryBtnText,
-                                  phase === "purchasing" &&
-                                    styles.primaryBtnTextDisabled,
-                                ]}
-                              >
-                                {phase === "purchasing"
-                                  ? proSubscribeProcessingLabel(lang)
-                                  : proSubscribeStartTrialLabel(lang)}
-                              </Text>
-                            </Pressable>
-                            <Text style={styles.afterTrial}>
-                              {proSubscribeAfterTrialPriceNote(
-                                lang,
-                                `${priceFor(plan.id)}${L(lang, plan.period)}`
-                              )}
-                            </Text>
-                            <Pressable
-                              disabled={phase === "purchasing"}
-                              onPress={startPaid}
-                              style={({ pressed }) => [
-                                styles.secondaryBtn,
-                                pressed &&
-                                  phase !== "purchasing" &&
-                                  styles.secondaryBtnPressed,
-                              ]}
-                            >
-                              {({ pressed }) => (
-                                <Text
-                                  style={[
-                                    styles.secondaryBtnText,
-                                    pressed &&
-                                      phase !== "purchasing" &&
-                                      styles.secondaryBtnTextPressed,
-                                  ]}
-                                >
-                                  {proSubscribeBuyWithoutTrialLabel(
-                                    lang,
-                                    plan.label
-                                  )}
-                                </Text>
-                              )}
-                            </Pressable>
-                            <Text style={styles.micro}>
-                              {proSubscribeTrialLiveMicroNote(lang)}
-                            </Text>
-                          </View>
-                        ) : (
-                          <View style={styles.inlineCta}>
-                            <Pressable
-                              disabled={phase === "purchasing"}
-                              onPress={startPaid}
-                              style={({ pressed }) => [
-                                styles.primaryBtn,
-                                phase === "purchasing" && styles.primaryBtnDisabled,
-                                pressed &&
-                                  phase !== "purchasing" &&
-                                  styles.primaryBtnPressed,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.primaryBtnText,
-                                  phase === "purchasing" &&
-                                    styles.primaryBtnTextDisabled,
-                                ]}
-                              >
-                                {phase === "purchasing"
-                                  ? proSubscribeProcessingLabel(lang)
-                                  : proSubscribeBuyLabel(lang, plan.label)}
-                              </Text>
-                            </Pressable>
-                            <Text style={styles.micro}>
-                              {proSubscribeNoTrialLiveMicroNote(lang)}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
                     ) : null}
                   </View>
-                );
-              })}
-            </View>
+                  <Text style={styles.planSub}>
+                    {season
+                      ? proSubscribeSeasonPlanSub(lang)
+                      : showTrialFor(id)
+                        ? L(lang, FIRST_WEEK_FREE)
+                        : proSubscribeRenewingPlanSub(lang)}
+                  </Text>
+                </View>
+                <View style={styles.planPriceCol}>
+                  <Text style={styles.planPrice}>{priceFor(id)}</Text>
+                  <Text style={styles.planUnit}>
+                    {season
+                      ? proSubscribeOneTimeLabel(lang)
+                      : L(lang, plan.period)}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
 
-            <PurchaseFootnotesNative
-              lang={lang}
-              restoreDisabled={!iapReady || iapBusy}
-              onRestore={() => void restore()}
-            />
-          </View>
+        <View style={styles.featureList}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            {proSubscribeFeaturesTitle(lang)}
+          </Text>
+          {shownFeatures.map((f) => (
+            <View key={f.key} style={styles.featureRow}>
+              <MaterialCommunityIcons
+                name={FEATURE_ICONS[f.key]}
+                size={24}
+                color={UNITERZ_PRO_BADGE_GOLD.bright}
+              />
+              <View style={styles.featureCopy}>
+                <Text style={styles.featureTitle}>{f.title}</Text>
+                <Text style={styles.featureDetail}>{f.detail}</Text>
+              </View>
+            </View>
+          ))}
+          <Pressable
+            onPress={() => setAllFeatures((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: allFeatures }}
+            style={({ pressed }) => [styles.moreBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.moreBtnText}>
+              {allFeatures
+                ? proSubscribeLessFeaturesLabel(lang)
+                : proSubscribeMoreFeaturesLabel(
+                    lang,
+                    features.length - TOP_FEATURES.length
+                  )}
+            </Text>
+          </Pressable>
+        </View>
+
+        {trialSelected ? (
+          <Pressable
+            disabled={busy}
+            onPress={() => void checkout("paid")}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.textBtnLabel}>
+              {proSubscribeBuyWithoutTrialLabel(lang, selected.label)}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        <PurchaseFootnotesNative
+          lang={lang}
+          seasonNote={planId === "season" ? seasonPassBlurb(lang) : null}
+          restoreDisabled={!iapReady || busy}
+          onRestore={() => void restore()}
+        />
       </ScrollView>
 
-      <ProfileBackEdgeHandleNative
-        onPress={onClose}
-        accessibilityLabel={proSubscribeBackLabel(lang)}
-      />
+      <View style={[styles.checkout, { paddingBottom: checkoutPadBottom }]}>
+        <View style={styles.todayRow}>
+          <Text style={styles.todayLabel}>{proSubscribeTodayLabel(lang)}</Text>
+          <Text style={styles.todayValue}>
+            {trialSelected ? proSubscribeTodayFreeLabel(lang) : priceFor(planId)}
+          </Text>
+        </View>
+        <Pressable
+          disabled={busy}
+          onPress={() => void checkout(trialSelected ? "trial" : "paid")}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy, busy }}
+          style={({ pressed }) => [
+            styles.primaryBtn,
+            busy && styles.primaryBtnDisabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text
+            style={[styles.primaryBtnText, busy && styles.primaryBtnTextDisabled]}
+          >
+            {busy
+              ? proSubscribeProcessingLabel(lang)
+              : trialSelected
+                ? proSubscribeStartTrialLabel(lang)
+                : proSubscribeBuyLabel(lang, selected.label)}
+          </Text>
+        </Pressable>
+        <Text style={styles.checkoutNote}>
+          {planId === "season"
+            ? proSubscribeCtaSeasonNote(lang)
+            : trialSelected
+              ? proSubscribeCtaTrialNote(lang, priceWithPeriod)
+              : proSubscribeCtaPaidNote(lang, priceWithPeriod)}
+        </Text>
+      </View>
 
-      <Modal
-        visible={trialModalOpen && selected != null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setTrialModalOpen(false)}
+      <Pressable
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel={proSubscribeCloseLabel(lang)}
+        style={({ pressed }) => [
+          styles.closeBtn,
+          { top: topInset + 8 },
+          pressed && styles.pressed,
+        ]}
       >
-        {selected ? (
-          <TrialExplainModal
-            lang={lang}
-            plan={selected}
-            price={priceFor(selected.id)}
-            onClose={() => setTrialModalOpen(false)}
-            onConfirm={confirmTrial}
-          />
-        ) : null}
-      </Modal>
+        <View style={styles.closeCircle}>
+          <MaterialCommunityIcons name="close" size={20} color="#ffffff" />
+        </View>
+      </Pressable>
     </View>
   );
+}
+
+function planFeatures(
+  lang: LocalizedLang,
+  plan: ProSubscribePreviewPlan
+): FeatureItem[] {
+  const items: FeatureItem[] = [
+    ...plan.features.map((f) => ({
+      key: f.icon,
+      title: L(lang, f.title),
+      detail: L(lang, f.detail),
+    })),
+    {
+      key: "noAds",
+      title: proSubscribeNoAdsTitle(lang),
+      detail: proSubscribeNoAdsDetail(lang),
+    },
+  ];
+  const rank = (k: FeatureKey) => {
+    const i = TOP_FEATURES.indexOf(k);
+    return i < 0 ? TOP_FEATURES.length : i;
+  };
+  return items.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
 const LEGAL_URLS: Record<ProLegalLinkKind, string> = {
@@ -557,50 +521,14 @@ const LEGAL_URLS: Record<ProLegalLinkKind, string> = {
   tokushoho: TOKUSHOHO_URL,
 };
 
-function PlanDiffTableNative({
-  lang,
-}: {
-  lang: import("@/lib/i18n/localize").LocalizedLang;
-}) {
-  const cols = ["weekly", "monthly", "season"] as const;
-  return (
-    <View style={styles.diffWrap} accessibilityLabel={planDiffTitle(lang)}>
-      <Text style={styles.diffTitle}>{planDiffTitle(lang)}</Text>
-      <View style={styles.diffHeadRow}>
-        <View style={styles.diffLabelCol} />
-        {cols.map((col) => (
-          <Text key={col} style={styles.diffHeadCell}>
-            {planDiffColLabel(col, lang)}
-          </Text>
-        ))}
-      </View>
-      {PRO_SUBSCRIBE_PLAN_DIFF_ROWS.map((row) => (
-        <View key={row.id} style={styles.diffRow}>
-          <Text style={styles.diffLabel}>{planDiffRowLabel(row, lang)}</Text>
-          {cols.map((col) => {
-            const cell = row[col];
-            const on = cell === "yes";
-            return (
-              <Text
-                key={`${row.id}-${col}`}
-                style={[styles.diffCell, on ? styles.diffCellOn : null]}
-              >
-                {planDiffCellLabel(cell, lang)}
-              </Text>
-            );
-          })}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function PurchaseFootnotesNative({
   lang,
+  seasonNote,
   restoreDisabled,
   onRestore,
 }: {
-  lang: import("@/lib/i18n/localize").LocalizedLang;
+  lang: LocalizedLang;
+  seasonNote: string | null;
   restoreDisabled: boolean;
   onRestore: () => void;
 }) {
@@ -615,6 +543,8 @@ function PurchaseFootnotesNative({
           · {line}
         </Text>
       ))}
+      <Text style={styles.footnoteLine}>{proSubscribeTrialLiveMicroNote(lang)}</Text>
+      {seasonNote ? <Text style={styles.footnoteLine}>· {seasonNote}</Text> : null}
       <Text style={styles.disclaimer}>{purchaseDisclaimer(lang)}</Text>
       <View style={styles.legalRow}>
         {links.map((kind, i) => (
@@ -645,73 +575,6 @@ function PurchaseFootnotesNative({
       >
         <Text style={styles.restoreTxt}>{restorePurchasesLabel(lang)}</Text>
       </Pressable>
-    </View>
-  );
-}
-
-function TrialExplainModal({
-  lang,
-  plan,
-  price,
-  onClose,
-  onConfirm,
-}: {
-  lang: import("@/lib/i18n/localize").LocalizedLang;
-  plan: ProSubscribePreviewPlan;
-  price: string;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const afterPrice = `${price}${L(lang, plan.period)}`;
-  const points = proSubscribeTrialModalPoints(lang, plan.label, afterPrice);
-
-  return (
-    <View style={styles.modalBackdrop}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View style={styles.modalCard}>
-        <Text style={styles.modalTitle}>
-          {proSubscribeTrialModalTitle(lang)}
-        </Text>
-        <Text style={styles.modalSub}>
-          {proSubscribeTrialModalSelected(lang, plan.label)}
-        </Text>
-        <View style={styles.modalPoints}>
-          {points.map((text) => (
-            <View key={text} style={styles.modalPointRow}>
-              <View style={styles.modalPointDot} />
-              <Text style={styles.modalPointText}>{text}</Text>
-            </View>
-          ))}
-        </View>
-        <Pressable
-          onPress={onConfirm}
-          style={({ pressed }) => [
-            styles.modalConfirm,
-            pressed && styles.modalConfirmPressed,
-          ]}
-        >
-          <Text style={styles.modalConfirmText}>OK · GET PRO</Text>
-        </Pressable>
-        <Pressable
-          onPress={onClose}
-          style={({ pressed }) => [
-            styles.modalBack,
-            pressed && styles.modalBackPressed,
-          ]}
-        >
-          <Text style={styles.modalBackText}>
-            {L(lang, {
-              ja: "もどる",
-              en: "Back",
-              ko: "뒤로",
-              zh: "返回",
-              es: "Atrás",
-              pt: "Voltar",
-              fr: "Retour",
-            })}
-          </Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -977,87 +840,43 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingTop: 0,
   },
-  card: {
-    borderRadius: 2,
+  sheet: { backgroundColor: "#080a10" },
+  scroll: { flex: 1 },
+  body: { padding: 16, paddingBottom: 24, gap: 20 },
+  pressed: { opacity: 0.72 },
+  hero: { minHeight: 128, justifyContent: "center", overflow: "hidden", gap: 4 },
+  heroImage: { position: "absolute", top: 0, bottom: 0, right: -56, width: "80%", height: "100%" },
+  heroTitle: {
+    fontFamily: JP_700,
+    fontSize: 24,
+    lineHeight: 32,
+    color: UNITERZ_PRO_BADGE_GOLD.bright,
+  },
+  heroSub: {
+    maxWidth: "60%",
+    fontSize: 13,
+    lineHeight: 19,
+    color: "rgba(255,255,255,0.86)",
+  },
+  closeBtn: {
+    position: "absolute",
+    right: 8,
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  closeCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(8,10,16,0.78)",
     borderWidth: 1,
-    borderColor: "rgba(252,211,77,0.28)",
-    backgroundColor: "rgba(8,10,16,0.98)",
-    paddingHorizontal: 14,
-    paddingVertical: 16,
-  },
-  header: {
-    alignItems: "center",
-    marginBottom: 16,
-    gap: 8,
-  },
-  diffWrap: {
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    backgroundColor: "rgba(0,0,0,0.3)",
-    overflow: "hidden",
-  },
-  diffTitle: {
-    fontFamily: OXANIUM_800,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-    color: "rgba(253,230,138,0.85)",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.1)",
-  },
-  diffHeadRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.08)",
-  },
-  diffLabelCol: {
-    flex: 1.2,
-  },
-  diffHeadCell: {
-    flex: 0.9,
-    fontFamily: OXANIUM_800,
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: "rgba(255,255,255,0.55)",
-    textAlign: "center",
-  },
-  diffRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.06)",
-  },
-  diffLabel: {
-    flex: 1.2,
-    fontSize: 11,
-    lineHeight: 15,
-    color: "rgba(255,255,255,0.7)",
-  },
-  diffCell: {
-    flex: 0.9,
-    fontFamily: OXANIUM_800,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    textAlign: "center",
-    color: "rgba(255,255,255,0.3)",
-  },
-  diffCellOn: {
-    color: "#fde68a",
+    borderColor: "rgba(255,255,255,0.28)",
   },
   footnotes: {
-    marginTop: 18,
     paddingTop: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255,255,255,0.1)",
@@ -1065,24 +884,23 @@ const styles = StyleSheet.create({
   },
   footnoteSectionTitle: {
     fontFamily: OXANIUM_800,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: "800",
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-    color: "rgba(165,243,252,0.8)",
+    letterSpacing: 0.4,
+    color: "#ffffff",
     marginBottom: 4,
   },
   footnoteLine: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    lineHeight: 18,
+    color: "rgba(255,255,255,0.7)",
   },
   disclaimer: {
     marginTop: 10,
     fontSize: 11,
     lineHeight: 16,
     textAlign: "center",
-    color: "rgba(255,255,255,0.4)",
+    color: "rgba(255,255,255,0.7)",
   },
   legalRow: {
     marginTop: 8,
@@ -1101,13 +919,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   legalLink: {
-    fontSize: 11,
-    color: "rgba(165,243,252,0.75)",
+    fontSize: 12,
+    paddingVertical: 14,
+    color: "#a5f3fc",
   },
   restoreBtn: {
-    marginTop: 12,
+    minHeight: 48,
     alignItems: "center",
-    paddingVertical: 10,
+    justifyContent: "center",
   },
   restoreBtnDisabled: {
     opacity: 0.4,
@@ -1120,324 +939,122 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "rgba(34,211,238,0.85)",
   },
-  h1: {
-    fontFamily: OXANIUM_800,
-    fontSize: 22,
-    fontWeight: "800",
-    letterSpacing: 2.8,
-    color: "#ffffff",
-    textTransform: "uppercase",
-  },
-  lead: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: "rgba(255,255,255,0.5)",
-    textAlign: "center",
-  },
-  planList: {
-    gap: 10,
-  },
-  planBlock: {
-    gap: 0,
-  },
-  planCard: {
-    borderWidth: 1,
+  planList: { gap: 8 },
+  planRow: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+    paddingLeft: 12,
+    paddingRight: 16,
     borderRadius: 2,
-    paddingHorizontal: 12,
-    paddingVertical: 14,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.18)",
+    backgroundColor: "rgba(255,255,255,0.03)",
   },
-  planTopRow: {
+  planRowOn: {
+    borderColor: UNITERZ_PRO_BADGE_GOLD.bright,
+    backgroundColor: "rgba(244,223,154,0.1)",
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioOn: { borderColor: UNITERZ_PRO_BADGE_GOLD.bright },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: UNITERZ_PRO_BADGE_GOLD.bright,
+  },
+  planCopy: { flex: 1, minWidth: 0 },
+  planNameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  planName: { fontFamily: OXANIUM_700, fontSize: 16, lineHeight: 22, color: "#ffffff" },
+  recommended: {
+    fontFamily: JP_700,
+    fontSize: 11,
+    lineHeight: 18,
+    paddingHorizontal: 8,
+    borderRadius: 2,
+    overflow: "hidden",
+    color: "#120e08",
+    backgroundColor: UNITERZ_PRO_BADGE_GOLD.bright,
+  },
+  planSub: { fontSize: 12, lineHeight: 18, color: "rgba(255,255,255,0.7)" },
+  planPriceCol: { alignItems: "flex-end" },
+  planPrice: { fontFamily: OXANIUM_800, fontSize: 20, lineHeight: 26, color: "#ffffff" },
+  planUnit: { fontSize: 12, lineHeight: 16, color: "rgba(255,255,255,0.7)" },
+  featureList: { gap: 12 },
+  sectionTitle: { fontFamily: JP_700, fontSize: 16, lineHeight: 24, color: "#ffffff" },
+  featureRow: { flexDirection: "row", gap: 12 },
+  featureCopy: { flex: 1, minWidth: 0 },
+  featureTitle: { fontFamily: JP_700, fontSize: 14, lineHeight: 22, color: "#ffffff" },
+  featureDetail: { fontSize: 13, lineHeight: 20, color: "rgba(255,255,255,0.7)" },
+  moreBtn: {
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+  },
+  moreBtnText: { fontFamily: JP_600, fontSize: 13, color: "#ffffff" },
+  textBtn: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  textBtnLabel: {
+    fontFamily: JP_600,
+    fontSize: 13,
+    color: "rgba(255,255,255,0.86)",
+    textDecorationLine: "underline",
+  },
+  checkout: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    gap: 8,
+    backgroundColor: "#0e121b",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.14)",
+  },
+  todayRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-  },
-  planTopRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  scanLabel: {
-    height: 18,
-    paddingHorizontal: 6,
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  scanLabelLines: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.35,
-    backgroundColor: "transparent",
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: "rgba(0,0,0,0.2)",
-  },
-  scanLabelText: {
-    fontFamily: OXANIUM_800,
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-    color: "#050508",
-    textTransform: "uppercase",
-  },
-  planBadge: {
-    height: 18,
-    paddingHorizontal: 6,
-    borderRadius: 2,
-    justifyContent: "center",
-  },
-  planBadgeMuted: {
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-    backgroundColor: "rgba(0,0,0,0.4)",
-  },
-  planBadgeAccentText: {
-    fontFamily: OXANIUM_800,
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    color: "#120e08",
-    textTransform: "uppercase",
-  },
-  planBadgeMutedText: {
-    fontFamily: OXANIUM_700,
-    fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    color: "rgba(255,255,255,0.7)",
-    textTransform: "uppercase",
-  },
-  chevron: {
-    fontFamily: OXANIUM_800,
-    fontSize: 12,
-    fontWeight: "900",
-    color: "rgba(255,255,255,0.35)",
-  },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-    marginTop: 10,
-  },
-  price: {
-    fontFamily: OXANIUM_800,
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#ffffff",
-  },
-  period: {
-    flexShrink: 1,
-    fontFamily: OXANIUM_700,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    color: "rgba(255,255,255,0.45)",
-  },
-  blurb: {
-    marginTop: 8,
-    fontSize: 11,
-    lineHeight: 16,
-    color: "rgba(255,255,255,0.45)",
-  },
-  included: {
-    borderWidth: 1,
-    borderTopWidth: 0,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  includedTitle: {
-    fontFamily: OXANIUM_800,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    marginBottom: 10,
-  },
-  featureRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    marginBottom: 10,
-  },
-  featureIcon: {
-    width: 24,
-    height: 24,
-    marginTop: 1,
-    borderRadius: 2,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  featureCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  featureTitle: {
-    fontFamily: OXANIUM_800,
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    color: "rgba(255,255,255,0.9)",
-  },
-  featureDetail: {
-    marginTop: 2,
-    fontSize: 12,
-    lineHeight: 17,
-    color: "rgba(255,255,255,0.5)",
-  },
-  inlineCta: {
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.1)",
-    gap: 8,
-  },
-  primaryBtn: {
-    borderRadius: 2,
-    backgroundColor: "#fcd34d",
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  primaryBtnPressed: {
-    transform: [{ scale: 0.94 }],
-    opacity: 0.92,
-  },
-  primaryBtnDisabled: {
-    backgroundColor: "rgba(255,255,255,0.1)",
-  },
-  primaryBtnText: {
-    fontFamily: OXANIUM_800,
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 1.4,
-    color: "#120e08",
-    textTransform: "uppercase",
-  },
-  primaryBtnTextDisabled: {
-    color: "rgba(255,255,255,0.5)",
-  },
-  afterTrial: {
-    textAlign: "center",
-    fontSize: 11,
-    lineHeight: 16,
-    color: "rgba(255,255,255,0.5)",
-  },
-  secondaryBtn: {
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  secondaryBtnPressed: {
-    transform: [{ scale: 0.96 }],
-    opacity: 0.85,
-  },
-  secondaryBtnText: {
-    fontFamily: OXANIUM_700,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    color: "rgba(255,255,255,0.45)",
-    textTransform: "uppercase",
-  },
-  secondaryBtnTextPressed: {
-    color: "rgba(255,255,255,0.85)",
-  },
-  micro: {
-    textAlign: "center",
-    fontSize: 10,
-    lineHeight: 15,
-    color: "rgba(255,255,255,0.35)",
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 40,
-  },
-  modalCard: {
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: "rgba(252,211,77,0.35)",
-    backgroundColor: "rgba(8,10,16,0.99)",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  modalTitle: {
-    fontFamily: OXANIUM_800,
-    fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 1.8,
-    color: "#ffffff",
-    textAlign: "center",
-    textTransform: "uppercase",
-  },
-  modalSub: {
-    marginTop: 8,
-    fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
-    textAlign: "center",
-  },
-  modalPoints: {
-    marginTop: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(0,0,0,0.3)",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
     gap: 12,
   },
-  modalPointRow: {
-    flexDirection: "row",
-    gap: 10,
+  todayLabel: { fontSize: 13, lineHeight: 20, color: "rgba(255,255,255,0.86)" },
+  todayValue: {
+    fontFamily: JP_700,
+    fontSize: 18,
+    lineHeight: 26,
+    color: UNITERZ_PRO_BADGE_GOLD.bright,
   },
-  modalPointDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#fcd34d",
-    marginTop: 7,
-  },
-  modalPointText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
-    color: "rgba(255,255,255,0.8)",
-  },
-  modalConfirm: {
-    marginTop: 16,
+  primaryBtn: {
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
     borderRadius: 2,
     backgroundColor: "#fcd34d",
-    paddingVertical: 12,
-    alignItems: "center",
   },
-  modalConfirmPressed: {
-    transform: [{ scale: 0.94 }],
-    opacity: 0.92,
-  },
-  modalConfirmText: {
-    fontFamily: OXANIUM_800,
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 1.4,
+  primaryBtnDisabled: { backgroundColor: "rgba(255,255,255,0.14)" },
+  primaryBtnText: {
+    fontFamily: JP_700,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: "center",
     color: "#120e08",
-    textTransform: "uppercase",
   },
-  modalBack: {
-    marginTop: 8,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  modalBackPressed: {
-    transform: [{ scale: 0.96 }],
-    opacity: 0.75,
-  },
-  modalBackText: {
-    fontFamily: OXANIUM_700,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    color: "rgba(255,255,255,0.4)",
-    textTransform: "uppercase",
+  primaryBtnTextDisabled: { color: "rgba(255,255,255,0.7)" },
+  checkoutNote: {
+    textAlign: "center",
+    fontSize: 12,
+    lineHeight: 18,
+    color: "rgba(255,255,255,0.76)",
   },
   successWrap: {
     alignItems: "center",

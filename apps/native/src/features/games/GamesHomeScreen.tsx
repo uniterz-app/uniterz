@@ -3436,7 +3436,7 @@ export default function GamesHomeScreen({
           <Pressable
             onPress={() => {
               if (!isProUser) {
-                openProSubscribeNative();
+                openProSubscribeNative("batch_predict");
                 return;
               }
               setBatchMessage(null);

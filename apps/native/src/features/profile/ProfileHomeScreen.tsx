@@ -1913,7 +1913,7 @@ export default function ProfileHomeScreen({
         else if (page === "redeem") navigation.navigate("Redeem");
         else if (page === "announcements") navigation.navigate("Announcements");
         else if (page === "plan") navigation.navigate("PlanStatus");
-        else if (page === "subscribe") openProSubscribeNative();
+        else if (page === "subscribe") openProSubscribeNative("side_menu");
         else if (page === "proSkin") navigation.navigate("ProSkin");
         else if (page === "deleteAccount") navigation.navigate("DeleteAccount");
         else if (page === "guidelines") navigation.navigate("CommunityGuidelines");

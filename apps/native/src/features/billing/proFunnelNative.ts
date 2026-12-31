@@ -5,6 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { auth } from "../../lib/firebase";
 import { getUniterzApiBaseUrl } from "../games/submitPredictionApi";
 import {
+  PRO_SUBSCRIBE_UI_VERSION,
   proFunnelDayKey,
   type ProFunnelEvent,
   type ProFunnelSource,
@@ -14,6 +15,7 @@ type Extra = {
   source?: ProFunnelSource;
   plan?: string;
   trial?: boolean;
+  ui?: string;
   gameId?: string;
   pro?: boolean;
 };
@@ -32,15 +34,29 @@ export function setProSubscribeSourceNative(source: ProFunnelSource): void {
 export function trackProSubscribeViewNative(): void {
   viewSubscribeSource = pendingSubscribeSource;
   pendingSubscribeSource = "other";
-  trackProFunnelNative("subscribe_view", { source: viewSubscribeSource });
+  trackProFunnelNative("subscribe_view", {
+    source: viewSubscribeSource,
+    ui: PRO_SUBSCRIBE_UI_VERSION,
+  });
 }
 
 export function trackProPurchaseNative(
-  event: "purchase_tap" | "purchase_done",
+  event:
+    | "plan_select"
+    | "store_unavailable"
+    | "purchase_tap"
+    | "purchase_cancel"
+    | "purchase_error"
+    | "purchase_done",
   plan: string,
   trial: boolean
 ): void {
-  trackProFunnelNative(event, { source: viewSubscribeSource, plan, trial });
+  trackProFunnelNative(event, {
+    source: viewSubscribeSource,
+    plan,
+    trial,
+    ui: PRO_SUBSCRIBE_UI_VERSION,
+  });
 }
 
 export function trackProFunnelNative(

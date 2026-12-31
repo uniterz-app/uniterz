@@ -115,7 +115,7 @@ export default function ProfileStatsTabNative({
   const handleGateCta = (kind: ReportGateKind) => {
     switch (kind) {
       case "free":
-        openProSubscribeNative();
+        openProSubscribeNative("report_gate");
         break;
       case "monthlyLocked":
         navigation.navigate("PlanChange");

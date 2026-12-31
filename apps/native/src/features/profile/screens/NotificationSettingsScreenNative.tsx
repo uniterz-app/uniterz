@@ -333,7 +333,7 @@ export default function NotificationSettingsScreenNative() {
         onClose={() => setProGateOpen(false)}
         onSeePro={() => {
           setProGateOpen(false);
-          openProSubscribeNative();
+          openProSubscribeNative("notification_gate");
         }}
       />
     </LegalPageLayoutNative>

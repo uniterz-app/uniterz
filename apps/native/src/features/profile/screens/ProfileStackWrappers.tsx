@@ -93,7 +93,7 @@ export function PlanStatusScreenWrapper() {
       language={language}
       uid={fUser?.uid}
       onClose={() => navigation.goBack()}
-      onUpgrade={() => openProSubscribeNative()}
+      onUpgrade={() => openProSubscribeNative("plan_status")}
       apiBase={apiBase}
       onNavigate={(screen) => navigation.navigate(screen)}
     />
@@ -109,6 +109,7 @@ export function ProSubscribeScreenWrapper() {
   return (
     <ProSubscribePreviewNative
       language={language}
+      aboveTabBar
       onClose={() => navigation.goBack()}
       onOpenSkin={(opts) =>
         navigation.navigate(

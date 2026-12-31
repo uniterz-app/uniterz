@@ -158,7 +158,7 @@ export default function PlanChangeScreenNative() {
             <Text style={styles.hint}>{planChangeFreeGateBody(lang)}</Text>
             <PlanSlantCtaNative
               label={planChangeUpgradeCta(lang)}
-              onPress={() => openProSubscribeNative()}
+              onPress={() => openProSubscribeNative("plan_status")}
             />
           </PlanChamferPanelNative>
         </ScrollView>
