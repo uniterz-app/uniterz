@@ -32,6 +32,7 @@ import AppShellNative from "./src/components/AppShellNative";
 import TutorialRestartCoverNative from "./src/features/tutorial/TutorialRestartCoverNative";
 import MaintenanceGateNative from "./src/components/MaintenanceGateNative";
 import CyberAlertProvider from "./src/components/CyberAlertProvider";
+import RootErrorBoundaryNative from "./src/components/RootErrorBoundaryNative";
 import AppStoreUpdatePromptNative from "./src/components/AppStoreUpdatePromptNative";
 import { APP_MESH_BG_FALLBACK } from "../../lib/app/appMeshBackground";
 import { ensureNativeSplashHeld } from "./src/bootstrap/nativeBootSplash";
@@ -88,6 +89,7 @@ export default function App() {
   if (!criticalFontsLoaded) return null;
 
   return (
+    <RootErrorBoundaryNative>
     <ChineseScriptProviderNative>
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: APP_MESH_BG_FALLBACK }}>
       <SafeAreaProvider style={{ flex: 1, backgroundColor: "transparent" }}>
@@ -134,5 +136,6 @@ export default function App() {
       </SafeAreaProvider>
     </GestureHandlerRootView>
     </ChineseScriptProviderNative>
+    </RootErrorBoundaryNative>
   );
 }
