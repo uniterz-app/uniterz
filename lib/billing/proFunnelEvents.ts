@@ -18,8 +18,16 @@ export const PRO_FUNNEL_EVENTS = [
   "insight_teaser_tap",
   /** Pro 購入画面を開いた */
   "subscribe_view",
+  /** 購入画面でプランを選び直した（`plan` 付き。同じ画面で同じプランは 1 回だけ） */
+  "plan_select",
+  /** 購入を押したが、ストアの準備ができていなかった（`purchase_tap` は出ない） */
+  "store_unavailable",
   /** 購入画面で購入 / トライアル開始を押した */
   "purchase_tap",
+  /** ストアの確認画面で利用者がやめた */
+  "purchase_cancel",
+  /** ストア・オファー・サーバー検証のどこかで失敗した */
+  "purchase_error",
   /** ストアの購入が完了した */
   "purchase_done",
   /** 予想フォームで INSIGHT タブを開いた（Pro / Free とも。`gameId` 付き） */
@@ -40,10 +48,29 @@ export const PRO_FUNNEL_SOURCES = [
   "trade_buzz",
   "favorite",
   "pro_skin",
+  /** プロフィールのサイドメニュー */
+  "side_menu",
+  /** プラン確認・プラン変更画面 */
+  "plan_status",
+  /** 週次 / 月次レポートのロック */
+  "report_gate",
+  /** 通知設定の Pro 案内 */
+  "notification_gate",
+  /** 起動時の「新着情報」 */
+  "whats_new",
+  /** GAMES のまとめて予想 */
+  "batch_predict",
   "other",
 ] as const;
 
 export type ProFunnelSource = (typeof PRO_FUNNEL_SOURCES)[number];
+
+/** 購入画面の見た目の版。作り変えたら上げ、版ごとに購入率を比べる（`v1` は未送信） */
+export const PRO_SUBSCRIBE_UI_VERSION = "v2";
+
+export function isProFunnelUi(v: unknown): v is string {
+  return typeof v === "string" && /^v[0-9]{1,2}$/.test(v);
+}
 
 export function isProFunnelEvent(v: unknown): v is ProFunnelEvent {
   return typeof v === "string" && (PRO_FUNNEL_EVENTS as readonly string[]).includes(v);
