@@ -9,6 +9,12 @@ export type NbaQuizStreakRow = {
   photoURL?: string | null;
   bestStreak: number;
   updatedAtMs: number;
+  /** ランキング行と同じ Pro 判定 */
+  plan?: "free" | "pro";
+  /** Pro Skin（users.planProBgVariant） */
+  planProBgVariant?: string;
+  /** 国旗用（users.countryCode） */
+  countryCode?: string | null;
 };
 
 export type NbaQuizStreakBoard = {
