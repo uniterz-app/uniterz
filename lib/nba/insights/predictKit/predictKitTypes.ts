@@ -4,6 +4,7 @@
 import {
   PREDICT_KIT_TOTAL_BAND_PTS,
   type PredictKit,
+  type PredictKitFactor,
   type PredictKitLeanTier,
   type PredictKitPaceTier,
   type PredictKitTeamLine,
@@ -45,6 +46,8 @@ export type ProInsightPredictKit = {
   teams: [ProInsightPredictKitTeam, ProInsightPredictKitTeam];
   /** 期待点差を 1 点以上動かした要因（大きい順） */
   factors: ProInsightPredictKitFactor[];
+  /** 直前の評価を入れる前の UNITERZ の計算（有利側・点差・要因）。入れていなければ無い。`margin` との差が直前の評価 */
+  own?: { teamId: string; margin: number; factors: ProInsightPredictKitFactor[] };
   absences: ProInsightPredictKitAbsence[];
   /** 実力差の今季分の出どころ。cleanSos = ガベージタイム抜き + 相手補正（無ければ平均得失点差） */
   strengthBasis?: "cleanSos";
@@ -81,6 +84,9 @@ export type ProInsightPredictKitRecord = {
   basis?: "backtest";
   /** 検証のあとに始まった試合で、本番の予想を採点して足した数（games に含む） */
   liveGames?: number;
+  /** みんなの多数派と割れた試合（本番の採点だけ）/ そのうち PRO PICK が当たった試合。残りはみんなが当たり */
+  splitGames?: number;
+  splitHits?: number;
 };
 
 export const PREDICT_KIT_RECORD_MIN_GAMES = 20;
@@ -93,6 +99,13 @@ const strList = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string =>
 const FACTOR_KINDS = new Set(["strength", "home", "b2b", "rested", "injury"]);
 const LEAN_TIERS = new Set(["even", "slight", "clear"]);
 const PACE_TIERS = new Set(["low", "mid", "high"]);
+
+const sanitizeFactors = (raw: unknown): ProInsightPredictKitFactor[] =>
+  (Array.isArray(raw) ? (raw as Record<string, unknown>[]) : []).flatMap((f) =>
+    f && FACTOR_KINDS.has(String(f.kind)) && typeof f.teamId === "string" && isNum(f.pts)
+      ? [{ kind: f.kind as ProInsightPredictKitFactor["kind"], teamId: f.teamId, pts: f.pts }]
+      : []
+  );
 
 /** 保存値（Firestore / API）を表示できる形か確かめる。v 違い・欠けがあれば null */
 export function sanitizeProInsightPredictKit(raw: unknown): ProInsightPredictKit | null {
@@ -118,11 +131,12 @@ export function sanitizeProInsightPredictKit(raw: unknown): ProInsightPredictKit
   const home = team(teams[0]);
   const away = team(teams[1]);
   if (!home || !away) return null;
-  const factors = (Array.isArray(k.factors) ? (k.factors as Record<string, unknown>[]) : []).flatMap((f) =>
-    f && FACTOR_KINDS.has(String(f.kind)) && typeof f.teamId === "string" && isNum(f.pts)
-      ? [{ kind: f.kind as ProInsightPredictKitFactor["kind"], teamId: f.teamId, pts: f.pts }]
-      : []
-  );
+  const factors = sanitizeFactors(k.factors);
+  const ownRaw = k.own as Record<string, unknown> | null | undefined;
+  const own =
+    ownRaw && (ownRaw.teamId === home.teamId || ownRaw.teamId === away.teamId) && isNum(ownRaw.margin)
+      ? { teamId: ownRaw.teamId as string, margin: ownRaw.margin, factors: sanitizeFactors(ownRaw.factors) }
+      : null;
   const absences = (Array.isArray(k.absences) ? (k.absences as Record<string, unknown>[]) : []).flatMap((a) =>
     a && typeof a.teamId === "string"
       ? [{ teamId: a.teamId, out: strList(a.out), questionable: strList(a.questionable) }]
@@ -165,6 +179,7 @@ export function sanitizeProInsightPredictKit(raw: unknown): ProInsightPredictKit
     },
     teams: [home, away],
     factors,
+    ...(own ? { own } : {}),
     absences,
     ...(k.strengthBasis === "cleanSos" ? { strengthBasis: "cleanSos" as const } : {}),
     ...(scorers.length ? { scorers } : {}),
@@ -190,11 +205,20 @@ export function sanitizePredictKitRecord(raw: unknown): ProInsightPredictKitReco
         scorerHits: record.scorerHits,
         ...(rec.basis === "backtest" ? { basis: "backtest" as const } : {}),
         ...(isNum(rec.liveGames) && rec.liveGames > 0 ? { liveGames: rec.liveGames } : {}),
+        ...(isNum(rec.splitGames) && rec.splitGames > 0 && isNum(rec.splitHits)
+          ? { splitGames: rec.splitGames, splitHits: rec.splitHits }
+          : {}),
       }
     : null;
 }
 
-type PredictKitResultRow = { p?: number; h?: number; s?: number; t?: number };
+type PredictKitResultRow = { p?: number; h?: number; s?: number; t?: number; d?: number };
+
+/** 割れた試合の成績。`d` の無い古い採点は数えない */
+const splitRecordOf = (rows: PredictKitResultRow[]) => {
+  const split = rows.filter((r) => r.d === 1);
+  return split.length ? { splitGames: split.length, splitHits: split.filter((r) => r.h === 1).length } : {};
+};
 
 /**
  * 検証の成績（〜`kitBacktest.throughMs` に始まった試合）に、それより後に始まった試合の本番の採点を足す。
@@ -222,6 +246,7 @@ export function predictKitCombinedRecordOf(
     scorerHits: backtest.scorerHits + scorer.filter((r) => r.s === 1).length,
     basis: "backtest",
     liveGames: rows.length,
+    ...splitRecordOf(rows),
   };
 }
 
@@ -243,7 +268,7 @@ export function predictKitBacktestRecordOf(raw: unknown): ProInsightPredictKitRe
 
 /** 採点済みの試合ごとの結果（`nbaPredictShadowMeta/{season}.kitResults`）から成績を組む */
 export function predictKitRecordOf(
-  results: Record<string, { p?: number; h?: number; s?: number }> | null | undefined
+  results: Record<string, PredictKitResultRow> | null | undefined
 ): ProInsightPredictKitRecord | null {
   const rows = Object.values(results ?? {}).filter((r) => isNum(r?.p) && (r.h === 0 || r.h === 1));
   if (rows.length < PREDICT_KIT_RECORD_MIN_GAMES) return null;
@@ -256,6 +281,7 @@ export function predictKitRecordOf(
     strongHits: strong.filter((r) => r.h === 1).length,
     scorerGames: scorer.length,
     scorerHits: scorer.filter((r) => r.s === 1).length,
+    ...splitRecordOf(rows),
   };
 }
 
@@ -269,12 +295,12 @@ export function toProInsightPredictKit(input: {
   record?: ProInsightPredictKitRecord | null;
 }): ProInsightPredictKit {
   const { kit, homeTeamId, awayTeamId } = input;
-  const factors = kit.factors.map((f): ProInsightPredictKitFactor => {
+  const toFactor = (f: PredictKitFactor): ProInsightPredictKitFactor => {
     // 得をする側は kind で決まる（f.pts の符号は有利側から見た向き）
     const pts = r1(Math.abs(f.pts));
     if (f.kind === "rest") return { kind: f.rest === "0" ? "b2b" : "rested", teamId: f.teamId, pts };
     return { kind: f.kind, teamId: f.teamId, pts };
-  });
+  };
   const line = (teamId: string, t: PredictKitTeamLine): ProInsightPredictKitTeam => ({
     teamId,
     wins: t.wins,
@@ -300,7 +326,16 @@ export function toProInsightPredictKit(input: {
       leagueTotal: Math.round(kit.score.leagueTotal),
     },
     teams: [line(homeTeamId, kit.teams.home), line(awayTeamId, kit.teams.away)],
-    factors,
+    factors: kit.factors.map(toFactor),
+    ...(kit.own
+      ? {
+          own: {
+            teamId: kit.own.homeMargin >= 0 ? homeTeamId : awayTeamId,
+            margin: r1(Math.abs(kit.own.homeMargin)),
+            factors: kit.own.factors.map(toFactor),
+          },
+        }
+      : {}),
     absences: input.absences,
     ...(input.strengthBasis ? { strengthBasis: input.strengthBasis } : {}),
     ...(input.scorers?.length ? { scorers: input.scorers } : {}),

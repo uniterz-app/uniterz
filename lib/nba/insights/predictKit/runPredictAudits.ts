@@ -8,6 +8,7 @@ import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore"
 import { CURRENT_NBA_SEASON_KEY } from "@/lib/rankings/nbaSeason";
 import { gameProInsightRef } from "@/lib/nba/insights/gameProInsightStore";
 import { normalizeNbaLeadingScorers } from "@/lib/nba/topScorer";
+import { crowdSideOfGame, isProPickSplit } from "@/lib/nba/insights/predictKit/proPickSplit";
 import {
   sanitizeProInsightPredictKit,
   type ProInsightPredictKit,
@@ -104,7 +105,7 @@ export async function runPredictAudits(
     .where("season", "==", seasonKey)
     .where("startAtJst", ">=", Timestamp.fromMillis(nowMs - lookbackDays * 86_400_000))
     .where("startAtJst", "<", Timestamp.fromMillis(nowMs))
-    .select("status", "final", "homeScore", "awayScore", "leadingScorers", "startAtJst")
+    .select("status", "final", "homeScore", "awayScore", "leadingScorers", "startAtJst", "homeTeamId", "awayTeamId", "marketPickCounts")
     .get();
   const finished = snap.docs.filter((d) => {
     const g = d.data();
@@ -157,6 +158,7 @@ export async function runPredictAudits(
         h: kitScore.pickedRight ? 1 : 0,
         ...(scorer ? { s: scorer.hit ? (1 as const) : (0 as const) } : {}),
         ...(g.startAtJst instanceof Timestamp ? { t: g.startAtJst.toMillis() } : {}),
+        d: isProPickSplit(kit, crowdSideOfGame(g), String(g.homeTeamId ?? ""), String(g.awayTeamId ?? "")) ? 1 : 0,
       };
     }
     const audit: PredictAudit = {

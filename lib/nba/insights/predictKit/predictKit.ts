@@ -216,6 +216,8 @@ export type PredictKit = {
   homeMargin: number;
   /** 傾きを 1 点以上動かした要因（有利側から見た点。正 = 有利側を押す） */
   factors: PredictKitFactor[];
+  /** 市場を混ぜる前の UNITERZ の計算。混ぜていなければ無い（`factors` は混ぜたあとの点差に合わせて伸び縮みする） */
+  own?: { homeMargin: number; factors: PredictKitFactor[] };
   pace: PredictKitPaceTier;
   /** 予想合計 − リーグ平均 × 2 */
   totalVsLeague: number;
@@ -347,6 +349,7 @@ export function withPredictKitOutlook(
     favoredWinP: p,
     homeMargin,
     factors,
+    ...(homeMargin !== kit.homeMargin ? { own: { homeMargin: kit.homeMargin, factors: kit.factors } } : {}),
     pace:
       totalVsLeague >= PREDICT_KIT_TOTAL_TIER_PTS
         ? "high"

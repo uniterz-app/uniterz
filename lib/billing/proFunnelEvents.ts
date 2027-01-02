@@ -60,6 +60,8 @@ export const PRO_FUNNEL_SOURCES = [
   "whats_new",
   /** GAMES のまとめて予想 */
   "batch_predict",
+  /** 試合後の PRO PICK の答え合わせ */
+  "pick_review",
   "other",
 ] as const;
 

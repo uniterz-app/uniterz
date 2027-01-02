@@ -75,8 +75,8 @@ export type PredictShadowMeta = {
   simShockSd?: number;
   /** 前回計算したときの、対象チームの欠場状況の指紋 */
   predictKitInjuryKey?: string;
-  /** 採点した試合ごとの本番の予想の材料の結果（p = 有利側の勝つ確率 %・h = 有利側が勝った・s = 得点王の 1 番手が当たった・t = 試合開始 ms） */
-  kitResults?: Record<string, { p: number; h: 0 | 1; s?: 0 | 1; t?: number }>;
+  /** 採点した試合ごとの本番の予想の材料の結果（p = 有利側の勝つ確率 %・h = 有利側が勝った・s = 得点王の 1 番手が当たった・t = 試合開始 ms・d = みんなの多数派と割れた） */
+  kitResults?: Record<string, { p: number; h: 0 | 1; s?: 0 | 1; t?: number; d?: 0 | 1 }>;
 };
 
 export type RefreshPredictKitsResult = {

@@ -17,10 +17,16 @@ import {
 } from "@/lib/nba/predict/matchupInsightCache";
 import {
   GAME_PRO_INSIGHT_FIELDS,
+  gameProInsightRef,
   loadGameProInsight,
 } from "@/lib/nba/insights/gameProInsightStore";
 import { buildProInsightPreviewTeaser } from "@/lib/predict/proInsightPreviewTeaser";
 import { sanitizeProInsightPredictKit } from "@/lib/nba/insights/predictKit/predictKitTypes";
+import {
+  PRO_PICK_REVIEW_GAME_FIELDS,
+  buildProPickReview,
+  finishedNbaScore,
+} from "@/lib/nba/insights/predictKit/proPickReview";
 import {
   hasProPickGameUnlock,
   proPickFirstFreeAvailable,
@@ -92,6 +98,18 @@ async function loadMatchupInsightPayload(gameId: string) {
   };
 }
 
+/** 答え合わせ。確定前の試合は、有料の予想を読む前に null で返す */
+async function loadProPickReview(gameId: string) {
+  const db = getAdminDb();
+  const [snap] = await db.getAll(db.collection("games").doc(gameId), {
+    fieldMask: [...PRO_PICK_REVIEW_GAME_FIELDS],
+  });
+  const game = snap.data() as Record<string, unknown> | undefined;
+  if (!finishedNbaScore(game)) return null;
+  const [insight] = await db.getAll(gameProInsightRef(db, gameId), { fieldMask: ["predictKit"] });
+  return buildProPickReview(game, insight?.data()?.predictKit);
+}
+
 /**
  * GET /api/nba/matchup-insight?gameId=
  *
@@ -103,6 +121,7 @@ async function loadMatchupInsightPayload(gameId: string) {
  * クライアントは narrative を優先。未生成は status: "empty" | "pending"。
  * Free + `teaser=1`: PREVIEW の第 1 段落と、予想の材料があるか・今季の的中率・未読点用 updatedAt だけ `{ locked: true, teaser, hasKit, kitRecord, updatedAt }`。
  *   予想の中身（確率・スコア・得点王）は返さない。どちらも無い試合は 403。
+ * `review=1`: 終わった試合の答え合わせだけ `{ review }`。ログインしていれば無料にも返す。確定前は `review: null`。
  * Pro 判定は毎回。試合共通部分は unstable_cache（書き込み側 ingest で tag を捨てる）。
  */
 export async function GET(req: Request) {
@@ -115,9 +134,6 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const isPro = await assertProUser(uid);
-    const wantsTeaser = searchParams.get("teaser") === "1";
-
     const gameId = (searchParams.get("gameId") ?? "").trim();
     if (!gameId) {
       return NextResponse.json(
@@ -125,6 +141,24 @@ export async function GET(req: Request) {
         { status: 400 }
       );
     }
+
+    if (searchParams.get("review") === "1") {
+      const review = await unstable_cache(
+        () => loadProPickReview(gameId),
+        ["pro-pick-review", "v1", gameId],
+        {
+          revalidate: MATCHUP_INSIGHT_CACHE_REVALIDATE_SEC,
+          tags: [MATCHUP_INSIGHT_CACHE_TAG],
+        }
+      )();
+      return NextResponse.json(
+        { ok: true, gameId, review },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
+    const isPro = await assertProUser(uid);
+    const wantsTeaser = searchParams.get("teaser") === "1";
 
     // Free でも、この試合を解除済み（初回の無料 / 広告）なら Pro と同じ中身を返す
     const db = getAdminDb();
