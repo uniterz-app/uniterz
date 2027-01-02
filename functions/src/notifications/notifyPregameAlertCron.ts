@@ -1,5 +1,10 @@
 import { createHash } from "crypto";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import {
+  FieldValue,
+  getFirestore,
+  Timestamp,
+  type DocumentReference,
+} from "firebase-admin/firestore";
 import {
   sendExpoPushToUids,
   type SendTarget,
@@ -85,6 +90,41 @@ function insightConclusionMaterial(gameData: Record<string, unknown>): unknown {
 const KIT_WIN_PCT_ALERT_DELTA = 10;
 
 type KitAlertState = { fav: string; pct: number };
+
+type PregameState = {
+  injuryFp: string | null;
+  insightFp: string | null;
+  kit: KitAlertState | null;
+};
+
+/**
+ * 前回の状態を書く。予想の材料の基準は `gameProInsights.pushPregameKit` に置き、
+ * 移す前の `pushPregame.kit` は消す。
+ */
+async function savePregameState(
+  gameRef: DocumentReference,
+  insightRef: DocumentReference,
+  next: PregameState,
+  extra: Record<string, unknown>
+): Promise<void> {
+  const batch = getFirestore().batch();
+  batch.set(
+    gameRef,
+    {
+      pushPregame: {
+        injuryFp: next.injuryFp,
+        insightFp: next.insightFp,
+        kit: FieldValue.delete(),
+        ...extra,
+      },
+    },
+    { merge: true }
+  );
+  if (next.kit) {
+    batch.set(insightRef, { pushPregameKit: next.kit }, { merge: true });
+  }
+  await batch.commit();
+}
 
 function kitAlertStateOf(kit: unknown): KitAlertState | null {
   if (!kit || typeof kit !== "object") return null;
@@ -176,10 +216,15 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
 
     const injuryFp = fingerprint(gameData.injuryReport ?? null);
     // Pro Insight は gameProInsights/{id}（移行前は games 上の旧フィールド）。シミュ等の大きい項目は読まない
-    const [insightSnap] = await firestore.getAll(
-      firestore.collection("gameProInsights").doc(gameDoc.id),
-      { fieldMask: ["predictKit", "proInsightNarrative", "proBrief"] }
-    );
+    const insightRef = firestore.collection("gameProInsights").doc(gameDoc.id);
+    const [insightSnap] = await firestore.getAll(insightRef, {
+      fieldMask: [
+        "predictKit",
+        "proInsightNarrative",
+        "proBrief",
+        "pushPregameKit",
+      ],
+    });
     const insightDoc = insightSnap?.data() ?? {};
     const insightFp = fingerprint(
       insightConclusionMaterial({
@@ -199,11 +244,16 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
         }
       | undefined) ?? {};
 
+    // 移す前に games へ書いた控えがあれば引き継ぐ（基準が消えると変化を知らせられない）
+    const legacyKit = prev.kit ?? null;
+    const prevKit =
+      (insightDoc.pushPregameKit as KitAlertState | undefined) ?? legacyKit;
+
     const changed: PregameKind[] = [];
-    const next = {
+    const next: PregameState = {
       injuryFp: prev.injuryFp ?? null,
       insightFp: prev.insightFp ?? null,
-      kit: prev.kit ?? null,
+      kit: prevKit,
     };
 
     if (injuryFp) {
@@ -216,9 +266,9 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
     }
     if (kitState) {
       // 基準は最初に見た値か前回知らせた値。小さな動きが積み重なって閾値を超えたときも 1 回だけ知らせる
-      if (!prev.kit) {
+      if (!prevKit) {
         next.kit = kitState;
-      } else if (isKitShiftBig(prev.kit, kitState)) {
+      } else if (isKitShiftBig(prevKit, kitState)) {
         changed.push("pro_insight_update");
         next.kit = kitState;
       }
@@ -234,19 +284,14 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
     const fingerprintChanged =
       next.injuryFp !== (prev.injuryFp ?? null) ||
       next.insightFp !== (prev.insightFp ?? null) ||
-      JSON.stringify(next.kit) !== JSON.stringify(prev.kit ?? null);
+      legacyKit != null ||
+      JSON.stringify(next.kit) !== JSON.stringify(prevKit);
 
     if (changed.length === 0) {
       if (fingerprintChanged) {
-        await gameDoc.ref.set(
-          {
-            pushPregame: {
-              ...next,
-              baselinedAt: Timestamp.now(),
-            },
-          },
-          { merge: true }
-        );
+        await savePregameState(gameDoc.ref, insightRef, next, {
+          baselinedAt: Timestamp.now(),
+        });
       }
       continue;
     }
@@ -275,15 +320,9 @@ export async function runNotifyPregameAlertCron(): Promise<void> {
       );
     }
 
-    await gameDoc.ref.set(
-      {
-        pushPregame: {
-          ...next,
-          notifiedAt: Timestamp.now(),
-          lastKinds: changed,
-        },
-      },
-      { merge: true }
-    );
+    await savePregameState(gameDoc.ref, insightRef, next, {
+      notifiedAt: Timestamp.now(),
+      lastKinds: changed,
+    });
   }
 }

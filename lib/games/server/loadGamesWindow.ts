@@ -34,6 +34,8 @@ const GAMES_WINDOW_OMIT_FIELDS = [
   "proInsightFacts",
   "proBrief",
   "predictorUids",
+  // 通知処理の内部状態
+  "pushPregame",
 ] as const;
 
 /**
@@ -88,7 +90,6 @@ export const NBA_GAMES_WINDOW_FIELDS = [
   "injuryReport",
   "injuryReportSyncedAt",
   "liveSyncedAt",
-  "pushPregame",
   "pushNotifiedFinalAt",
   "pushNotifiedDeadline10At",
   "pushNotifiedDeadline30At",
