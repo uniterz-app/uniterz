@@ -14,6 +14,7 @@ const OMIT = [
   "proBrief",
   "predictorUids",
   "liveStats",
+  "pushPregame",
 ] as const;
 
 const SLIM_EXTRA = [
